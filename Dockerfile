@@ -5,6 +5,7 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY server.py ./
 COPY public ./public
+COPY certs ./certs
 # /data must be a persistent volume so accounts and alerts survive restarts
 ENV HOST=0.0.0.0 PORT=8080 STOCKPULSE_DATA=/data PYTHONUNBUFFERED=1
 RUN mkdir -p /data

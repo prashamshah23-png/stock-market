@@ -88,6 +88,10 @@ def _pg_connect():
     import pg8000.dbapi
     user, pw, host, port, dbname = _parse_db_url(DATABASE_URL)
     ctx = ssl.create_default_context()
+    # Supabase signs its database certificates with its own root CA; trust it in addition to the usual ones.
+    ca = os.path.join(os.path.dirname(os.path.abspath(__file__)), "certs", "supabase-ca.crt")
+    if os.path.exists(ca):
+        ctx.load_verify_locations(ca)
     if os.environ.get("DB_SSL_NO_VERIFY") == "1":   # still encrypted, but doesn't check the server certificate
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
