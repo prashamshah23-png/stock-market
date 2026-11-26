@@ -77,6 +77,7 @@ function toast(a) {
 let ME = null, S = null, ALERTS = [], es = null, CFG = { invite_required: false, desktop_toasts: true, cloud: false };
 let route = 'watchlist', alertFilter = 'all', sortKey = store.get('sp_sort', 'custom'), sortDir = 1;
 let soundOn = store.get('sp_sound', '1') === '1';
+let deviceNotif = store.get('sp_notify_device', '1') === '1';   // per device/browser, not per account
 let lastPx = {}, openSym = null, chartRange = '1y', chartData = null;
 
 /* ================================================================ AUTH */
@@ -439,7 +440,7 @@ function onAlert(a) {
   else if (route === 'watchlist' && $('#railAlerts')) $('#railAlerts').innerHTML = ALERTS.slice(0, 6).map(alertItem).join('');
   toast(a);
   if (soundOn) beep(a.level);
-  if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+  if (deviceNotif && 'Notification' in window && Notification.permission === 'granted' && document.hidden) {
     try { const n = new Notification(a.title, { body: a.body, icon: '/icon.svg', tag: a.id }); n.onclick = () => { focus(); if (a.symbol !== 'TEST') openDrawer(a.symbol); }; } catch {}
   }
 }
@@ -455,7 +456,12 @@ function beep(level) {
     });
   } catch {}
 }
-async function askNotif() { if ('Notification' in window) { await Notification.requestPermission(); renderView(true); } }
+async function askNotif() {
+  if (!('Notification' in window)) return;
+  const r = await Notification.requestPermission();
+  if (r === 'granted') { deviceNotif = true; store.set('sp_notify_device', '1'); }
+  renderView(true);
+}
 
 /* ---------- settings */
 const NUM = (k, t, h, step = 'any') => `<div class="set"><div><div class="t">${t}</div><div class="h">${h}</div></div><input class="input num" type="number" step="${step}" data-s="${k}" aria-label="${t}"></div>`;
@@ -465,8 +471,10 @@ function settingsView() {
   return `<div id="settingsView"><div class="top"><div><h1>Settings</h1><div class="sub">Changes save automatically.</div></div><div class="spacer"></div><span class="t3" id="saved" style="font-size:13px"></span></div>
   <div class="grid2">
     <section class="panel"><div class="panel-h"><h2>Where to notify me</h2></div><div class="panel-b" style="padding-top:4px">
-      <div class="set"><div><div class="t">Browser notifications</div><div class="h">${p === 'granted' ? 'On. Pop-ups appear when this tab is in the background.' : p === 'denied' ? 'Blocked. Allow notifications for this site in your browser settings.' : 'Get pop-ups while this tab is open in the background.'}</div></div>
-        ${p === 'granted' ? `<span class="chip up">${icon('check', 'style="width:12px;height:12px"')}On</span>` : `<button class="btn sm ${p === 'default' ? 'primary' : ''}" id="bnBtn" ${p === 'denied' || p === 'unsupported' ? 'disabled' : ''}>Turn on</button>`}</div>
+      <div class="set"><div><div class="t">Notifications on this device</div><div class="h">${p === 'granted' ? (deviceNotif ? 'On for this device. Pop-ups appear when StockPulse is in the background.' : 'Off for this device. Your other devices are not affected.') : p === 'denied' ? 'Blocked by your browser. Allow notifications for this site in the browser settings, then come back.' : p === 'unsupported' ? 'This browser does not support notifications.' : 'Get pop-ups on this device while StockPulse is open in the background.'}</div></div>
+        ${p === 'granted' ? `<label class="switch"><input type="checkbox" id="devNotif" ${deviceNotif ? 'checked' : ''} aria-label="Notifications on this device"><i></i></label>` : `<button class="btn sm ${p === 'default' ? 'primary' : ''}" id="bnBtn" ${p === 'denied' || p === 'unsupported' ? 'disabled' : ''}>Turn on</button>`}</div>
+      <div class="set"><div><div class="t">Alert sound on this device</div><div class="h">A short beep when an alert arrives while StockPulse is open.</div></div>
+        <label class="switch"><input type="checkbox" id="devSound" ${soundOn ? 'checked' : ''} aria-label="Alert sound on this device"><i></i></label></div>
       ${CFG.desktop_toasts ? SW('desktop_toast', 'Windows pop-ups', 'Work even with the browser closed, as long as StockPulse is running.') : ''}
       ${SW('quiet', 'Mute everything', 'Alerts are still saved to your Alerts page.')}
       <div class="set" style="flex-direction:column;align-items:stretch"><div><div class="t">${icon('phone', 'style="width:14px;height:14px;vertical-align:-2px;margin-right:4px"')}Phone push (optional, free)</div>
@@ -507,6 +515,8 @@ function bindSettings() {
     catch (e) { toast({ title: 'Could not save', body: e.message, level: 'high' }); }
   }));
   const bn = $('#bnBtn'); if (bn) bn.onclick = askNotif;
+  const dn = $('#devNotif'); if (dn) dn.onchange = () => { deviceNotif = dn.checked; store.set('sp_notify_device', deviceNotif ? '1' : '0'); renderView(true); };
+  const ds = $('#devSound'); if (ds) ds.onchange = () => { soundOn = ds.checked; store.set('sp_sound', soundOn ? '1' : '0'); paintChrome(); if (soundOn) beep('info'); };
   $('#genTopic').onclick = () => { const el = $('[data-s="ntfy_topic"]'); const a = new Uint8Array(6); crypto.getRandomValues(a); el.value = 'stockpulse-' + [...a].map(b => b.toString(36).padStart(2, '0')).join('').slice(0, 10); el.dispatchEvent(new Event('change')); };
   $('#testBtn').onclick = () => api('/api/test-notify', { body: {} });
 }

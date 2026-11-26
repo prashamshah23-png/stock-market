@@ -1,2 +1,2 @@
-# Only needed in the cloud (Postgres). Running locally needs nothing installed.
 pg8000==1.31.2
+scramp==1.4.5
