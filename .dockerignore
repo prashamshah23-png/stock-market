@@ -1,0 +1,7 @@
+data/
+*.bat
+*.md
+__pycache__/
+*.db
+*.db-wal
+*.db-shm

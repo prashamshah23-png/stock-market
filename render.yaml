@@ -1,0 +1,16 @@
+# Render Blueprint: one free web service built from the Dockerfile.
+# Secrets (DATABASE_URL) are entered in the Render dashboard, never committed here.
+services:
+  - type: web
+    name: stockpulse
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: PUBLIC_URL
+        sync: false
+      - key: HOST
+        value: 0.0.0.0
