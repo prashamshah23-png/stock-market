@@ -86,14 +86,27 @@ class Result:
 def _pg_connect():
     import ssl
     import pg8000.dbapi
-    u = urllib.parse.urlparse(DATABASE_URL)
+    user, pw, host, port, dbname = _parse_db_url(DATABASE_URL)
     ctx = ssl.create_default_context()
     if os.environ.get("DB_SSL_NO_VERIFY") == "1":   # still encrypted, but doesn't check the server certificate
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
-    return pg8000.dbapi.connect(user=urllib.parse.unquote(u.username or ""), password=urllib.parse.unquote(u.password or ""),
-                                host=u.hostname, port=u.port or 5432, database=(u.path or "/postgres").lstrip("/") or "postgres",
+    return pg8000.dbapi.connect(user=user, password=pw, host=host, port=port, database=dbname,
                                 ssl_context=ctx, timeout=20)
+
+
+def _parse_db_url(url):
+    """Parse postgres://user:password@host:port/db, tolerating a raw (un-encoded) password
+    that contains @ # / ? : characters: the host is after the LAST @, the user before the FIRST :."""
+    rest = url.split("://", 1)[-1]
+    userinfo, hostpart = rest.rsplit("@", 1)
+    user, _, pw = userinfo.partition(":")
+    if re.fullmatch(r"(?:[A-Za-z0-9._~!$&'()*+,;=-]|%[0-9A-Fa-f]{2})*", pw):
+        pw = urllib.parse.unquote(pw)     # looks percent-encoded (or plain): decode
+    hostport, _, path = hostpart.partition("/")
+    dbname = path.split("?", 1)[0] or "postgres"
+    host, _, port = hostport.rpartition(":") if ":" in hostport else (hostport, "", "")
+    return urllib.parse.unquote(user), pw, host, int(port or 5432), dbname
 
 
 def _pg_sql(sql):
