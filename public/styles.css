@@ -518,3 +518,22 @@ button.chip:hover{background:var(--surface-2)}
   .toasts{top:12px;right:12px}
 }
 .alert .bb{white-space:pre-line}
+
+/* ---------- v5: simpler settings, glossary */
+.notify-panel .panel-b{padding:var(--s5)}
+.nl-row{display:flex;align-items:center;justify-content:space-between;gap:var(--s5);flex-wrap:wrap}
+.nl-title{display:flex;align-items:center;gap:var(--s2);margin:0;font-size:18px}
+.nl-help{margin:var(--s1) 0 0;color:var(--text-2);font-size:14px;max-width:560px}
+.seg-lg button{height:38px;padding:0 var(--s4);font-size:14px;font-weight:600}
+.nl-devices{margin-top:var(--s4);border-top:1px solid var(--line)}
+.presets{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;padding:var(--s3) 0}
+details.adv{margin-top:var(--s5)}
+details.adv summary{display:inline-flex;align-items:center;gap:var(--s2);cursor:pointer;color:var(--text-2);font-weight:600;font-size:14px;padding:var(--s2) var(--s3);border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--surface);list-style:none}
+details.adv summary::-webkit-details-marker{display:none}
+details.adv[open] summary{color:var(--text)}
+.gloss{display:grid;grid-template-columns:auto 1fr;gap:var(--s2) var(--s4);margin:var(--s3) 0}
+.gloss dt{font-weight:600;font-size:14px}
+.gloss dd{margin:0;color:var(--text-2);font-size:14px}
+.linkbtn.small{font-size:13px;margin-left:var(--s2)}
+.chip[title]{cursor:help}
+@media (max-width:760px){.nl-row{align-items:stretch}.seg-lg{width:100%}.seg-lg button{flex:1}.gloss{grid-template-columns:1fr}.gloss dd{margin-bottom:var(--s2)}}

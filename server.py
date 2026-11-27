@@ -50,12 +50,13 @@ DEFAULT_SETTINGS = {
     "desktop_toast": TOASTS_AVAILABLE, "ntfy_topic": "", "quiet": False,
     "scanner_enabled": True, "scanner_notify": True, "min_scanner_score": 3,
     "market": "US",                 # which market the dashboard shows: US or IN (India)
-    "email_alerts": "urgent",       # off | urgent | all
+    "email_alerts": "off",          # off | urgent | all
     "daily_summary": True, "news_alerts": True, "earnings_alerts": True,
     "smart_digest": True,           # bundle small alerts into one notification
+    "notify_level": "off",          # off | important | all - pop-ups, sounds and phone alerts (alerts are always saved)
     "ipo_alerts": True, "ipo_sme": False, "dividend_alerts": True,
 }
-CHOICES = {"market": ("US", "IN", "CRYPTO"), "email_alerts": ("off", "urgent", "all")}
+CHOICES = {"market": ("US", "IN", "CRYPTO"), "email_alerts": ("off", "urgent", "all"), "notify_level": ("off", "important", "all")}
 DEFAULT_WATCH = ["AAPL", "MSFT", "NVDA", "TSLA", "AMZN", "GOOGL", "META", "SPY"]
 UNIVERSE = [
     "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "AVGO", "AMD", "NFLX", "ORCL", "CRM", "ADBE",
@@ -1119,7 +1120,8 @@ def push_user(uid, title, body, url="/", tag=None, urgent=False):
 
 def deliver(uid, a, s, urgent):
     """Send one alert (or a digest) to the user's outside channels: push, ntfy, email, Windows toast."""
-    if s.get("quiet"):
+    level = s.get("notify_level", "off")
+    if s.get("quiet") or level == "off" or (level == "important" and not urgent):
         return
     if s.get("desktop_toast") and TOASTS_AVAILABLE:
         desktop_toast(a["title"], a["body"])

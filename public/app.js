@@ -113,7 +113,7 @@ function cleanUrl() { history.replaceState(null, '', location.pathname + locatio
 /* ---------------------------------------------------------------- app state */
 let ME = null, S = null, ALERTS = [], es = null, CFG = { invite_required: false, desktop_toasts: true, cloud: false };
 let route = 'watchlist', alertFilter = 'all', sortKey = store.get('sp_sort', 'custom'), sortDir = 1;
-let soundOn = store.get('sp_sound', '1') === '1';
+let soundOn = store.get('sp_sound', '0') === '1';
 let deviceNotif = store.get('sp_notify_device', '1') === '1';   // per device/browser, not per account
 let lastPx = {}, openSym = null, chartRange = '1y', chartData = null, chartView = null, chartCur = null;
 let chartOpts = (() => { try { return { type: 'line', sma50: true, sma200: true, vol: true, rsi: false, levels: true, ...JSON.parse(store.get('sp_chart', '{}')) }; } catch { return { type: 'line', sma50: true, sma200: true, vol: true, rsi: false }; } })();
@@ -252,7 +252,7 @@ function dropGuideUI() { $('#chat')?.remove(); $('#chatFab')?.remove(); $('#tour
 function signedOut() { if (ME) toast({ title: 'You were signed out', body: 'Sign in again to keep getting alerts here.', level: 'info' }); renderAuth('login'); }
 
 /* ================================================================ APP SHELL */
-const NAV_BASE = [['watchlist', 'Watchlist', 'list'], ['markets', 'Markets', 'grid'], ['opportunities', 'Setups', 'target'], ['alerts', 'Alerts', 'bell'], ['settings', 'Settings', 'sliders'], ['account', 'Account', 'user']];
+const NAV_BASE = [['watchlist', 'Watchlist', 'list'], ['markets', 'Markets', 'grid'], ['opportunities', 'Ideas', 'target'], ['alerts', 'Alerts', 'bell'], ['settings', 'Settings', 'sliders'], ['account', 'Account', 'user']];
 let NAV = NAV_BASE;
 
 function startApp() {
@@ -387,9 +387,35 @@ function paintStatus() {
 
 /* ---------- watchlist */
 const earnDate = e => { const d = new Date(e.date + 'T12:00:00'); return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + (e.estimate ? ' (est.)' : ''); };
+function chipHelp(t) {
+  if (/Oversold/.test(t)) return 'RSI under 30: the price fell a lot, quickly. Sometimes it bounces back, sometimes it keeps falling.';
+  if (/Overbought/.test(t)) return 'RSI over 70: the price rose a lot, quickly. It may pause or pull back.';
+  if (/in 15m/.test(t)) return 'A sudden move within about 15 minutes. Often caused by news.';
+  if (/day$/.test(t)) return 'A big move today compared with yesterday\'s closing price.';
+  if (/Gap/.test(t)) return 'It opened very differently from yesterday\'s close: something happened overnight.';
+  if (/52-week high/.test(t)) return 'At its highest price of the past year.';
+  if (/52-week low/.test(t)) return 'At its lowest price of the past year.';
+  if (/Golden cross/.test(t)) return 'Its 50-day average price moved above its 200-day average: often read as the trend turning up.';
+  if (/Death cross/.test(t)) return 'Its 50-day average moved below its 200-day average: often read as the trend turning down.';
+  if (/Volume/.test(t)) return 'Far more shares are trading than usual today: people are paying attention.';
+  return t;
+}
+function explainColumns() {
+  modal(`<h2>What the watchlist shows</h2>
+    <dl class="gloss">
+      <dt>Today</dt><dd>A small chart of today's price. The dotted line is yesterday's closing price.</dd>
+      <dt>Price</dt><dd>The latest price, and how much it's up (green ▲) or down (red ▼) since yesterday.</dd>
+      <dt>1 month</dt><dd>How much the price changed over the last month.</dd>
+      <dt>RSI</dt><dd>How fast the price moved over the last 14 days, from 0 to 100. Under 30 = fell fast. Over 70 = rose fast. In between = normal.</dd>
+      <dt>Signals</dt><dd>Things StockPulse noticed today, like a big move or a 1-year high. Hover or tap-and-hold one for an explanation.</dd>
+      <dt>Long-term up / down</dt><dd>Whether the price is above or below its average of the last 200 trading days (about 10 months).</dd>
+    </dl>
+    <p class="help">Tap any stock to see its chart, set price alerts and read the news. None of this is advice to buy or sell.</p>
+    <div class="acts"><button class="btn primary" id="glOk">Got it</button></div>`, w => { $('#glOk', w).onclick = closeModal; });
+}
 function greet() { const h = new Date().getHours(); return h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
 function watchlistShell() {
-  const notif = 'Notification' in window && Notification.permission === 'default';
+  const notif = false;
   return `<div class="top"><div><h1>${greet()}, ${esc(ME.name.split(' ')[0])}</h1><div class="sub" id="upd"></div></div><div class="spacer"></div>
     ${mktToggle()}<button class="btn" id="shareBtn">${icon('share')}Share</button><button class="btn" id="refreshBtn">${icon('refresh')}Refresh</button></div>
     ${guestBanner()}
@@ -398,18 +424,18 @@ function watchlistShell() {
     <div class="stats" id="stats"></div>
     <div class="cols">
       <section class="panel" id="wlPanel">
-        <div class="panel-h"><h2>Watchlist</h2><span class="t3" id="wlCount" style="font-size:13px"></span><div class="spacer"></div>
+        <div class="panel-h"><h2>Watchlist</h2><span class="t3" id="wlCount" style="font-size:13px"></span><button class="linkbtn small" id="explainBtn">What do these mean?</button><div class="spacer"></div>
           <div class="search">${icon('search')}<input class="input" id="addInput" placeholder="${S.market_code === 'CRYPTO' ? 'Add a coin, e.g. Bitcoin' : S.market_code === 'IN' ? 'Add a stock, ETF or mutual fund' : 'Add a stock or ETF'}" autocomplete="off" aria-label="Add to watchlist"><div class="sugg hidden" id="sugg"></div></div>
         </div>
         <div class="thead">
-          <span class="label" data-sort="sym">Stock</span><span class="label" data-sort="chg">Today</span><span class="label" style="text-align:right" data-sort="price">Price</span>
-          <span class="label" style="text-align:right" data-sort="chg1m">1 month</span><span class="label" style="text-align:right" data-sort="rsi">RSI</span><span class="label">Signals</span>
+          <span class="label" data-sort="sym" title="Company and ticker symbol">Stock</span><span class="label" data-sort="chg" title="Price line for today">Today</span><span class="label" style="text-align:right" data-sort="price" title="Latest price and change since yesterday">Price</span>
+          <span class="label" style="text-align:right" data-sort="chg1m" title="Change over the last month">1 month</span><span class="label" style="text-align:right" data-sort="rsi" title="How fast it moved lately: under 30 fell fast, over 70 rose fast">RSI</span><span class="label" title="Things StockPulse noticed today">Signals</span>
         </div>
         <div id="wl"></div>
       </section>
       <aside class="rail" style="display:flex;flex-direction:column;gap:16px">
         <section class="panel"><div class="panel-h"><h2>Latest alerts</h2><div class="spacer"></div><a href="#/alerts" style="font-size:13px">View all</a></div><div id="railAlerts"></div></section>
-        <section class="panel"><div class="panel-h"><h2>Top setups</h2><div class="spacer"></div><a href="#/opportunities" style="font-size:13px">View all</a></div><div id="railOpps"></div></section>
+        <section class="panel"><div class="panel-h"><h2>Ideas to look at</h2><div class="spacer"></div><a href="#/opportunities" style="font-size:13px">View all</a></div><div id="railOpps"></div></section>
       </aside>
     </div>`;
 }
@@ -461,8 +487,8 @@ function paintWatchlist() {
     if (qq.loading) return `<div class="row"><div><div class="sym">${esc(qq.symbol)}</div><div class="nm">Loading…</div></div></div>`;
     const prev = lastPx[qq.symbol]; const tick = prev != null && qq.price != null && prev !== qq.price ? (qq.price > prev ? 'tick-up' : 'tick-down') : '';
     const tg = [w.above ? `above ${money(w.above)}` : '', w.below ? `below ${money(w.below)}` : ''].filter(Boolean).join(' · ');
-    const chips = (qq.signals || []).map(s => `<span class="chip ${s.c === 'neutral' ? '' : s.c}">${esc(s.t)}</span>`).join('');
-    const trend = qq.trend ? `<span class="chip">${qq.trend === 'up' ? 'Above' : 'Below'} 200-day</span>` : '';
+    const chips = (qq.signals || []).map(s => `<span class="chip ${s.c === 'neutral' ? '' : s.c}" title="${esc(chipHelp(s.t))}">${esc(s.t)}</span>`).join('');
+    const trend = qq.trend ? `<span class="chip" title="${qq.trend === 'up' ? 'Above its average price of the last 200 trading days: the long-term trend is up.' : 'Below its average price of the last 200 trading days: the long-term trend is down.'}">${qq.trend === 'up' ? 'Long-term up' : 'Long-term down'}</span>` : '';
     return `<div class="row" data-open="${esc(qq.symbol)}" tabindex="0" role="button" aria-label="${esc(qq.symbol)} details">
       <div style="min-width:0"><div class="sym">${esc(qq.symbol)}</div><div class="nm">${esc(qq.name)}</div>
         ${tg ? `<div class="tg">${icon('target')}${tg}</div>` : ''}${(w.rules || []).length ? `<div class="tg">${icon('sliders')}${w.rules.length} rule${w.rules.length > 1 ? 's' : ''}</div>` : ''}
@@ -490,6 +516,7 @@ function bindWatchlist() {
   $$('.thead [data-sort]').forEach(h => h.onclick = () => { if (sortKey === h.dataset.sort) sortDir *= -1; else { sortKey = h.dataset.sort; sortDir = h.dataset.sort === 'sym' ? 1 : -1; } store.set('sp_sort', sortKey); paintWatchlist(); });
   const rb = $('#refreshBtn'); if (rb) rb.onclick = () => { api('/api/refresh', { body: {} }); toast({ title: 'Refreshing prices…', level: 'info' }); };
   const sb = $('#shareBtn'); if (sb) sb.onclick = shareList;
+  const xb = $('#explainBtn'); if (xb) xb.onclick = explainColumns;
   bindQuickAdd($('#wl')); bindGuest();
   $$('[data-tour]').forEach(b => b.onclick = startTour);
   bindMkt();
@@ -618,7 +645,7 @@ function drawIpos() {
 /* ---------- opportunities */
 function opportunitiesView() {
   const inWl = new Set(S.watchlist.map(w => w.symbol));
-  return `<div class="top"><div><h1>Opportunities</h1><div class="sub">${S.last_scan ? `Scanner checked ~${S.universe_size} major ${esc(S.market_name)} stocks ${ago(S.last_scan)} · ${S.opportunities.length} setups` : 'First scan is running (about a minute)…'}</div></div>
+  return `<div class="top"><div><h1>Ideas</h1><div class="sub">Stocks showing a pattern worth a closer look. ${S.last_scan ? `Checked ~${S.universe_size} big ${esc(S.market_name)} stocks ${ago(S.last_scan)}; ${S.opportunities.length} found.` : 'First check is running (about a minute)…'} These are not buy tips.</div></div>
     <div class="spacer"></div>${mktToggle()}<button class="btn" id="scanBtn">${icon('refresh')}Scan now</button></div>
     <section class="panel"><div class="scroll-x"><table>
       <thead><tr><th class="label">Score</th><th class="label">Stock</th><th class="label r">Price</th><th class="label r">Today</th><th class="label r">1 month</th><th class="label r">RSI</th><th class="label">Why it showed up</th><th></th></tr></thead>
@@ -662,7 +689,7 @@ function paintAlerts() {
   if (!$('#alertList')) return;
   $$('#filters button').forEach(b => b.classList.toggle('on', b.dataset.f === alertFilter));
   const list = ALERTS.filter(a => alertFilter === 'all' || a.level === alertFilter || a.kind === alertFilter);
-  $('#alertSub').textContent = `${ALERTS.length} saved · ${S.unread} unread`;
+  $('#alertSub').textContent = `Everything StockPulse noticed about your stocks · ${ALERTS.length} saved · ${S.unread} unread`;
   $('#alertList').innerHTML = list.length ? list.map(alertItem).join('') : `<div class="empty">${icon('bell', 'style="width:28px;height:28px;color:var(--text-3)"')}<h3>No alerts here yet</h3>They show up here, and as notifications, the moment something happens.</div>`;
   $$('#alertList .alert').forEach(el => el.onclick = () => !['TEST', 'DIGEST'].includes(el.dataset.sym) && openDrawer(el.dataset.sym));
 }
@@ -673,7 +700,10 @@ function onAlert(a) {
   else if (route === 'watchlist' && $('#railAlerts')) $('#railAlerts').innerHTML = ALERTS.slice(0, 6).map(alertItem).join('');
   if (!a.quiet) notifyHere(a);       // quiet = bundled into a digest that arrives separately
 }
+const URGENT_K = ['target', 'rule', 'position', 'ipo', 'test'];
 function notifyHere(a) {
+  const nl = (S && S.settings && S.settings.notify_level) || 'off';
+  if (a.kind !== 'test' && (nl === 'off' || (nl === 'important' && a.level !== 'high' && !URGENT_K.includes(a.kind)))) return;
   toast(a);
   if (soundOn) beep(a.level);
   // with background push on, the service worker already shows the system notification
@@ -751,52 +781,67 @@ function settingsView() {
   const installRow = isStandalone() ? '' : installEvt
     ? `<div class="set"><div><div class="t">${icon('download', 'class="i ti"')}Install StockPulse as an app</div><div class="h">Opens like a normal app with its own icon. Recommended on phones.</div></div><button class="btn sm primary" id="installBtn">Install</button></div>`
     : isIOS() ? `<div class="set"><div><div class="t">${icon('download', 'class="i ti"')}Add to Home Screen</div><div class="h">In Safari tap the Share button, then <b>Add to Home Screen</b>. Open StockPulse from that icon to get notifications on iPhone.</div></div></div>` : '';
-  return `<div id="settingsView"><div class="top"><div><h1>Settings</h1><div class="sub">Changes save automatically.</div></div><div class="spacer"></div><span class="t3" id="saved" style="font-size:13px"></span><a class="btn" href="#/account">${icon('user')}Account</a></div>
-  <div class="grid2">
-    <section class="panel"><div class="panel-h"><h2>Where to notify me</h2></div><div class="panel-b" style="padding-top:4px">
-      <div class="set"><div><div class="t">Notifications on this device</div><div class="h">${devHelp}</div></div>
-        ${p === 'granted' ? `<label class="switch"><input type="checkbox" id="devNotif" ${deviceNotif ? 'checked' : ''} aria-label="Notifications on this device"><i></i></label>` : `<button class="btn sm ${p === 'default' ? 'primary' : ''}" id="bnBtn" ${p === 'denied' || p === 'unsupported' ? 'disabled' : ''}>Turn on</button>`}</div>
-      <div class="set"><div><div class="t">Alert sound on this device</div><div class="h">A short beep when an alert arrives while StockPulse is open.</div></div>
-        <label class="switch"><input type="checkbox" id="devSound" ${soundOn ? 'checked' : ''} aria-label="Alert sound on this device"><i></i></label></div>
-      ${CFG.desktop_toasts ? SW('desktop_toast', 'Windows pop-ups', 'Work even with the browser closed, as long as StockPulse is running.') : ''}
+  const NL = (S.settings.notify_level || 'off');
+  const nlHelp = { off: 'No pop-ups, sounds or phone alerts. Everything still collects quietly on your Alerts page, to read whenever you like.',
+    important: 'Only what you set up yourself: your price targets, your own rules, IPO reminders, plus big drops.',
+    all: 'Every alert. Small ones (news, RSI, volume…) are bundled into one summary so you aren\'t flooded.' }[NL];
+  return `<div id="settingsView"><div class="top"><div><h1>Settings</h1><div class="sub">Choose what you hear about. Everything saves automatically.</div></div><div class="spacer"></div><span class="t3" id="saved" style="font-size:13px"></span><a class="btn" href="#/account">${icon('user')}Account</a></div>
+  <section class="panel notify-panel"><div class="panel-b">
+    <div class="nl-row"><div><h2 class="nl-title">${icon('bell')}Notifications</h2><p class="nl-help" id="nlHelp">${nlHelp}</p></div>
+      <div class="seg seg-lg" id="nlSeg" role="radiogroup" aria-label="Notifications">${[['off', 'Off'], ['important', 'Only important'], ['all', 'Everything']].map(([k, l]) => `<button role="radio" data-nl="${k}" class="${NL === k ? 'on' : ''}" aria-checked="${NL === k}">${l}</button>`).join('')}</div></div>
+    ${NL !== 'off' ? `<div class="nl-devices">
+      <div class="set"><div><div class="t">Pop-ups on this device</div><div class="h">${devHelp}</div></div>
+        ${p === 'granted' ? `<label class="switch"><input type="checkbox" id="devNotif" ${deviceNotif ? 'checked' : ''} aria-label="Pop-ups on this device"><i></i></label>` : `<button class="btn sm ${p === 'default' ? 'primary' : ''}" id="bnBtn" ${p === 'denied' || p === 'unsupported' ? 'disabled' : ''}>Turn on</button>`}</div>
+      <div class="set"><div><div class="t">Sound</div><div class="h">A short beep when an alert arrives while StockPulse is open.</div></div>
+        <label class="switch"><input type="checkbox" id="devSound" ${soundOn ? 'checked' : ''} aria-label="Sound"><i></i></label></div>
       ${installRow}
-      ${SW('smart_digest', 'Smart summary', 'Bundle small alerts (RSI, volume, news…) into one notification per check. Price targets, your rules and big drops still arrive instantly.')}
-      ${SW('quiet', 'Mute everything', 'Alerts are still saved to your Alerts page.')}
-      <div class="set" style="flex-direction:column;align-items:stretch"><div><div class="t">${icon('phone', 'style="width:14px;height:14px;vertical-align:-2px;margin-right:4px"')}Phone push (optional, free)</div>
-        <div class="h">Install the <b>ntfy</b> app, subscribe to a hard-to-guess topic, then paste the same topic here. Anyone who knows the topic can read it, so keep it random.</div></div>
+      ${CFG.desktop_toasts ? SW('desktop_toast', 'Windows pop-ups', 'Work even with the browser closed, as long as StockPulse is running.') : ''}
+    </div>` : ''}
+  </div></section>
+  <div class="grid2" style="margin-top:24px">
+    <section class="panel"><div class="panel-h"><h2>What should I watch for?</h2></div><div class="panel-b" style="padding-top:4px">
+      ${SW('earnings_alerts', 'Earnings days', 'The day before and the day a company you watch reports its results. Prices often jump around then.')}
+      ${SW('news_alerts', 'News', 'Fresh headlines about companies you watch (at most 3 per company a day).')}
+      ${SW('dividend_alerts', 'Dividends and splits', 'When a company you watch pays shareholders or splits its shares.')}
+      ${SW('ipo_alerts', 'New IPOs', 'When a company is about to list on the stock market in your country. Set reminders on the Markets page.')}
+      ${SW('ipo_sme', 'Small company IPOs (India)', 'Smaller, riskier listings (NSE SME). Off unless you want them.')}
+      ${SW('scanner_notify', 'New ideas', 'When StockPulse spots a stock showing a pattern worth a look (the Ideas page).')}
+    </div></section>
+    <section class="panel"><div class="panel-h"><h2>How big a price move counts?</h2></div><div class="panel-b" style="padding-top:4px">
+      <div class="presets"><span class="t3 small">Quick pick:</span>
+        <button class="btn sm" data-preset="quiet">Fewer alerts</button><button class="btn sm" data-preset="normal">Normal</button><button class="btn sm" data-preset="busy">More alerts</button></div>
+      ${NUM('move_pct', 'Big move today (%)', 'Alert when a stock is up or down this much today, and again each time it moves that much more.', '0.5')}
+      ${NUM('spike_pct', 'Sudden jump or drop (%)', 'Moves this much within about 15 minutes. Usually means news.', '0.1')}
+      ${NUM('drop_from_high_pct', 'Falling from today\'s high (%)', 'It rose earlier today but has now dropped this much from its top.', '0.5')}
+      ${NUM('gap_pct', 'Opens very differently (%)', 'Starts the day this much above or below yesterday\'s closing price.', '0.5')}
+      ${NUM('near_52w_pct', 'Near its 1-year high or low (%)', 'How close to the highest or lowest price of the past year counts.', '0.5')}
+      <p class="note">Bigger numbers mean fewer, more important alerts.</p>
+    </div></section>
+  </div>
+  <details class="adv"><summary>${icon('sliders')}Advanced settings</summary>
+  <div class="grid2" style="margin-top:16px">
+    <section class="panel"><div class="panel-h"><h2>Technical signals</h2></div><div class="panel-b" style="padding-top:4px">
+      ${NUM('rsi_low', 'Oversold below (RSI)', 'RSI measures how fast a price moved over 14 days (0-100). Under this = fell a lot, quickly.', '1')}
+      ${NUM('rsi_high', 'Overbought above (RSI)', 'Over this = rose a lot, quickly.', '1')}
+      ${NUM('volume_mult', 'Unusual trading (× normal)', 'Alert when today\'s trading is this many times the usual amount.', '0.1')}
+      ${SW('scanner_enabled', 'Look for new ideas', 'Check the biggest stocks in your market for interesting patterns.')}
+      ${NUM('min_scanner_score', 'Only strong ideas (score)', 'Higher = fewer, stronger ideas.', '1')}
+      ${SW('smart_digest', 'Bundle small alerts', 'Group small alerts into one summary notification. You can read them under Alerts → Summaries.')}
+    </div></section>
+    <section class="panel"><div class="panel-h"><h2>Other ways to be told</h2></div><div class="panel-b" style="padding-top:4px">
+      <div class="set"><div><div class="t">Email</div><div class="h">${CFG.email ? `Sent to ${esc(ME.email)}, at most one email every 5 minutes.` : 'Email isn\'t set up on this site yet.'}</div></div>
+        <select class="input" style="width:auto;min-width:140px" data-s="email_alerts" aria-label="Email alerts" ${CFG.email ? '' : 'disabled'}><option value="off">Off</option><option value="urgent">Important only</option><option value="all">Everything</option></select></div>
+      ${SW('daily_summary', 'Daily summary email', 'After the market closes: how each of your stocks did.')}
+      <div class="set" style="flex-direction:column;align-items:stretch"><div><div class="t">ntfy phone app (optional)</div>
+        <div class="h">Another way to get phone alerts: install the free <b>ntfy</b> app, subscribe to a random topic and paste it here.</div></div>
         <div style="display:flex;gap:8px"><input class="input" data-s="ntfy_topic" placeholder="e.g. stockpulse-k38fh2x9" aria-label="ntfy topic"><button class="btn" id="genTopic">Generate</button></div></div>
-      <div class="set"><div><div class="t">${icon('mail', 'style="width:14px;height:14px;vertical-align:-2px;margin-right:4px"')}Email alerts</div><div class="h">${CFG.email ? `Sent to ${esc(ME.email)}. Alerts that arrive close together are grouped into one email (at most one every 5 minutes).` : 'Email isn\'t set up on this site yet. The site owner can turn it on.'}</div></div>
-        <select class="input" style="width:auto;min-width:140px" data-s="email_alerts" aria-label="Email alerts" ${CFG.email ? '' : 'disabled'}><option value="off">Off</option><option value="urgent">Urgent only</option><option value="all">Everything</option></select></div>
-      ${SW('daily_summary', 'Daily summary email', 'After each market close: how every stock in your watchlist did, plus your alert count.')}
+      ${NUM('poll_open_sec', 'Check prices every (seconds)', 'While the market is open. Minimum 30.', '5')}
+      ${NUM('poll_closed_sec', 'When the market is closed (seconds)', 'Prices barely change then, so this can be slow.', '60')}
       <div style="padding-top:12px"><button class="btn" id="testBtn">${icon('bell')}Send a test notification</button></div>
-    </div></section>
-    <section class="panel"><div class="panel-h"><h2>Price movement</h2></div><div class="panel-b" style="padding-top:4px">
-      ${NUM('move_pct', 'Day move step (%)', 'Alert each time the day move crosses another ±X%.', '0.5')}
-      ${NUM('spike_pct', 'Sudden move (%)', 'Change within about 15 minutes.', '0.1')}
-      ${NUM('drop_from_high_pct', 'Drop from day high (%)', 'Fall from today\'s highest price.', '0.5')}
-      ${NUM('gap_pct', 'Opening gap (%)', 'Open vs yesterday\'s close.', '0.5')}
-      ${NUM('near_52w_pct', 'Near 52-week high/low (%)', 'How close counts as "at" the high or low.', '0.5')}
-    </div></section>
-    <section class="panel"><div class="panel-h"><h2>Signals &amp; scanner</h2></div><div class="panel-b" style="padding-top:4px">
-      ${NUM('rsi_low', 'Oversold below (RSI)', 'Relative Strength Index, 14-day.', '1')}
-      ${NUM('rsi_high', 'Overbought above (RSI)', 'Relative Strength Index, 14-day.', '1')}
-      ${NUM('volume_mult', 'Unusual volume (× average)', 'Projected volume vs the 20-day average.', '0.1')}
-      ${SW('earnings_alerts', 'Earnings alerts', 'A heads-up the day before and the day a stock you watch reports results.')}
-      ${SW('news_alerts', 'News alerts', 'Fresh headlines about stocks you watch (at most 3 per stock a day).')}
-      ${SW('dividend_alerts', 'Dividends and splits', 'When a stock you watch pays a dividend or splits its shares.')}
-      ${SW('ipo_alerts', 'New IPO alerts', 'When a new IPO in your market is coming in the next two weeks. Set reminders on the Markets page.')}
-      ${SW('ipo_sme', 'Include small (SME) IPOs in India', 'Smaller, riskier listings on NSE Emerge. Off by default.')}
-      ${SW('scanner_enabled', 'Opportunity scanner', 'Check the major stocks of your market for setups.')}
-      ${SW('scanner_notify', 'Notify me about new setups', 'Only setups at or above the minimum score.')}
-      ${NUM('min_scanner_score', 'Minimum setup score', 'Higher = fewer, stronger setups.', '1')}
-    </div></section>
-    <section class="panel"><div class="panel-h"><h2>How often to check</h2></div><div class="panel-b" style="padding-top:4px">
-      ${NUM('poll_open_sec', 'While the market is open (seconds)', 'Minimum 30.', '5')}
-      ${NUM('poll_closed_sec', 'While the market is closed (seconds)', 'Prices don\'t change much, so this can be slow.', '60')}
-      <p class="note">US market: 9:30 AM to 4:00 PM New York time (8:00 PM to 2:30 AM India time). Indian market (NSE/BSE): 9:15 AM to 3:30 PM India time. Data comes from Yahoo Finance's public feed, and some exchanges are delayed about 15 minutes. <a href="/status" target="_blank" rel="noopener">Service status</a></p>
+      <p class="note">US market: 9:30 AM to 4:00 PM New York time (8:00 PM to 2:30 AM India time). India (NSE/BSE): 9:15 AM to 3:30 PM. Prices come from Yahoo Finance; some are delayed about 15 minutes. <a href="/status" target="_blank" rel="noopener">Service status</a></p>
       <div id="errBox"></div>
     </div></section>
-  </div></div>`;
+  </div></details></div>`;
 }
 function syncSettings() {
   $$('[data-s]').forEach(el => { if (document.activeElement === el) return; const v = S.settings[el.dataset.s]; if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? ''; });
@@ -808,6 +853,18 @@ function bindSettings() {
     catch (e) { toast({ title: 'Could not save', body: e.message, level: 'high' }); }
   }));
   const bn = $('#bnBtn'); if (bn) bn.onclick = askNotif;
+  $$('#nlSeg [data-nl]').forEach(b => b.onclick = async () => {
+    try { S = await api('/api/settings', { body: { notify_level: b.dataset.nl } }); renderView(true);
+      if (b.dataset.nl !== 'off' && 'Notification' in window && Notification.permission === 'default') toast({ title: 'Notifications are on', body: 'Turn on "Pop-ups on this device" below to get them on this phone or computer.', level: 'info' }); }
+    catch (e) { toast({ title: 'Could not save', body: e.message, level: 'high' }); }
+  });
+  const PRESETS = { quiet: { move_pct: 5, spike_pct: 3, drop_from_high_pct: 6, gap_pct: 5, near_52w_pct: 0.5 },
+    normal: { move_pct: 3, spike_pct: 1.5, drop_from_high_pct: 4, gap_pct: 3, near_52w_pct: 1 },
+    busy: { move_pct: 2, spike_pct: 1, drop_from_high_pct: 3, gap_pct: 2, near_52w_pct: 2 } };
+  $$('[data-preset]').forEach(b => b.onclick = async () => {
+    try { S = await api('/api/settings', { body: PRESETS[b.dataset.preset] }); syncSettings(); toast({ title: 'Saved', body: b.textContent + ' selected.', level: 'info' }); }
+    catch (e) { toast({ title: 'Could not save', body: e.message, level: 'high' }); }
+  });
   const dn = $('#devNotif'); if (dn) dn.onchange = () => dn.checked ? enablePush(false) : disablePush();
   const ib = $('#installBtn'); if (ib) ib.onclick = async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; renderView(true); };
   const ds = $('#devSound'); if (ds) ds.onchange = () => { soundOn = ds.checked; store.set('sp_sound', soundOn ? '1' : '0'); paintChrome(); if (soundOn) beep('info'); };
@@ -1265,7 +1322,7 @@ const TOUR = [
   { sel: '#wlPanel', t: 'Your watchlist', b: 'Live prices, today\'s move and signals for every stock. Tap any stock to see its chart, set price alerts, write notes and see how its signals did in the past.' },
   { sel: '[data-r="markets"]', t: 'Markets and IPOs', b: 'See which sectors are up or down, and upcoming IPOs in the US and India. Tap "Remind me" on an IPO and I\'ll tell you when it opens.' },
   { sel: '[data-r="alerts"]', t: 'Your alerts', b: 'Every alert lands here: price targets, big moves, earnings, news and new setups. Small alerts are bundled so you don\'t get spammed.' },
-  { sel: '[data-r="settings"]', t: 'Get alerts on your phone', b: 'In Settings, turn on "Notifications on this device". Install StockPulse as an app so alerts arrive even when it\'s closed.' },
+  { sel: '[data-r="settings"]', t: 'Notifications are off for now', b: 'Alerts collect quietly on the Alerts page. When you want pop-ups or phone alerts, open Settings and choose "Only important" or "Everything".' },
   { sel: '#chatFab', t: 'Ask me anything', b: 'Tap here any time to chat with me: how to use StockPulse, what RSI means, or the price of a stock.' },
   { t: 'You\'re all set!', b: 'Start by adding a few stocks you care about. You can replay this tour from the Account page.' },
 ];
