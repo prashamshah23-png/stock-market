@@ -658,3 +658,24 @@ th.sortable{cursor:pointer;user-select:none}th.sortable:hover{color:var(--text)}
   .tabbar a{font-size:10.5px}
 }
 .pfstats{grid-template-columns:repeat(3,1fr)}@media (max-width:760px){.pfstats{grid-template-columns:1fr 1fr}}
+
+/* ---------- v8: quick links + pop-ups */
+.jump{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;margin:0 0 var(--s5)}
+.jump a{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--text-2);text-decoration:none;font-size:13px;font-weight:500}
+.jump a:hover{color:var(--text);border-color:var(--primary)}
+.jump a svg.i{width:15px;height:15px}
+.jump a.hl{background:var(--primary-fill);border-color:transparent;color:var(--primary)}
+.inlink{color:var(--primary);text-decoration:underline;text-underline-offset:2px}
+.modal:has(.promo){width:min(520px,100%);padding:28px}
+.promo h2{font-size:24px!important;letter-spacing:-.02em;margin:16px 0 8px!important}
+.promo p{font-size:15px;line-height:1.6}
+.promo-art{display:flex;align-items:center;gap:14px;padding:14px;border-radius:var(--r-panel);background:linear-gradient(135deg,var(--primary-fill),transparent);border:1px solid var(--line)}
+.promo-art img{width:56px;height:56px;border-radius:14px}
+.promo-art b{display:block;font-size:17px}.promo-art span{font-size:13px;color:var(--text-2)}
+.promo-hero{display:flex;align-items:center;gap:16px;padding:20px;border-radius:var(--r-panel);background:linear-gradient(135deg,rgba(46,211,176,.22),transparent);border:1px solid rgba(46,211,176,.35)}
+.promo-hero svg.i{width:40px;height:40px;color:#2ED3B0;stroke-width:2.2}
+.promo-hero span{font-size:22px;font-weight:700;letter-spacing:-.02em}.promo-hero small{display:block;font-size:13px;font-weight:500;color:var(--text-2)}
+.promo-steps{margin:12px 0 4px;padding-left:20px;color:var(--text-2)}.promo-steps li{margin-bottom:6px}
+.promo .acts{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}
+.btn.big{height:48px;padding:0 22px;font-size:15px;flex:1}
+@media (max-width:760px){.jump{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.jump::-webkit-scrollbar{display:none}.jump a{flex:none}.promo .acts{flex-direction:column}}

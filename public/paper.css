@@ -68,3 +68,6 @@ tr.me td{background:var(--primary-fill)}
   .input{font-size:16px;height:46px}
 }
 @media (max-width:440px){.pp-badge{display:none}.pp-brand{font-size:16px}}
+.pp-links{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;margin-top:32px;padding-top:20px;border-top:1px solid var(--line);font-size:14px}
+.pp-links span{color:var(--text-3)}.pp-links a{color:var(--text-2);text-decoration:none}.pp-links a:hover{color:var(--primary)}
+.pp-back{border:1px solid var(--line)!important}

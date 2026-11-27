@@ -133,10 +133,11 @@ function home(v) {
       ${a.positions.map(p => `<tr><td><b class="mono">${esc(label(p.symbol))}</b><div class="t3 small">${esc(p.name)}</div></td><td class="r num">${num(p.qty)}</td><td class="r num">${money(p.avg, c)}</td><td class="r num">${money(p.price, c)}</td>
         <td class="r num ${dir(p.change_pct)}">${pct(p.change_pct)}</td><td class="r num">${money(p.value, c)}</td><td class="r num ${dir(p.pl)}">${smoney(p.pl, c)}<div class="small">${pct(p.pl_pct)}</div></td>
         <td class="r" style="white-space:nowrap"><a class="btn sm" href="#/trade/${encodeURIComponent(p.symbol)}">Buy / sell</a></td></tr>`).join('')}</tbody></table></div>`
-      : `<div class="empty"><h3>You don't own anything yet</h3><p>Pick a stock, coin or commodity and make your first practice trade.</p><a class="btn primary" href="#/trade">Make a trade</a></div>`}</section>
+      : `<div class="empty"><h3>You don't own anything yet</h3><p>Pick a stock, coin or commodity and make your first practice trade. Not sure what to pick? Look at <a href="/#/opportunities">today's ideas</a> or the <a href="/#/tools/screener">stock finder</a>.</p><a class="btn primary" href="#/trade">Make a trade</a></div>`}</section>
     ${a.orders.length ? `<section class="panel" style="margin-top:20px"><div class="panel-h"><h2>Waiting orders</h2></div><div class="scroll-x"><table><tbody>
       ${a.orders.map(o => `<tr><td><b class="mono">${esc(label(o.symbol))}</b></td><td>${o.type === 'stop' ? 'Stop-loss: sell' : o.side === 'buy' ? 'Buy' : 'Sell'} ${num(o.qty)}</td><td class="t2">when price ${o.side === 'buy' || o.type === 'stop' ? 'falls to' : 'rises to'} <b class="num">${money(o.price, c)}</b></td><td class="t3 small">${new Date(o.ts * 1000).toLocaleDateString()}</td><td class="r"><button class="btn quiet sm" data-cancel="${o.id}">Cancel</button></td></tr>`).join('')}</tbody></table></div></section>` : ''}
-    <p class="note">Practice only. Nothing here is real money and no real orders are placed. Prices refresh every 30 seconds.</p>`;
+    <p class="note">Practice only. Nothing here is real money and no real orders are placed. Prices refresh every 30 seconds.</p>
+    ${links()}`;
   bindAcct();
   $$('[data-cancel]').forEach(b => b.onclick = async () => { P = await api('/api/paper/cancel', { body: { id: b.dataset.cancel } }); render(true); toast('Order cancelled'); });
   const eq = a.equity.length ? a.equity.map(e => e[1]) : [a.start];
@@ -175,7 +176,7 @@ function trade(v) {
       <label class="field"><span id="qLbl">How many</span><input class="input num" id="qty" type="number" step="any" min="0" placeholder="e.g. 5"></label>
       <div class="pp-est" id="est"></div>
       <button class="btn primary wide" id="go" disabled>Choose something to trade</button>
-      <p class="t3 small" style="margin:12px 0 0">Practice money only. Real prices from Yahoo Finance (some delayed ~15 min). Market orders fill straight away, even when the market is closed, at the last price.</p>
+      <p class="t3 small" style="margin:12px 0 0">Want alerts when it hits your price? <a href="/">Add it to your StockPulse watchlist</a>. Practice money only. Real prices from Yahoo Finance (some delayed ~15 min). Market orders fill straight away, even when the market is closed, at the last price.</p>
     </form></section></div>`;
   const inp = $('#sym'), sug = $('#sug'); let t = 0;
   inp.oninput = () => { clearTimeout(t); const q = inp.value.trim(); if (!q) { sug.classList.add('hidden'); return; }
@@ -253,6 +254,7 @@ async function submit(e) {
   } catch (x) { toast('Order not placed', x.message, 'high'); go.disabled = false; }
 }
 
+const links = () => `<footer class="pp-links"><span>Also in StockPulse:</span><a href="/">Price alerts</a><a href="/#/portfolio">Real portfolio</a><a href="/#/tools/screener">Stock finder</a><a href="/#/markets/ipos">IPOs</a><a href="/#/markets/econ">Economic calendar</a><a href="/#/tools/learn">Lessons</a><a href="/#/tools/calc">SIP calculator</a></footer>`;
 /* ---------------------------------------------------------------- history, leaderboard, help */
 function history_(v) {
   const a = A(), c = ACCT;
@@ -281,9 +283,9 @@ function how(v) {
     <h3>Order types</h3><p><b>Market</b>: buy or sell right now at the latest price.<br><b>Limit</b>: buy only if the price falls to your number, or sell only if it rises to it. It waits until then.<br><b>Stop-loss</b>: sell automatically if the price falls to your number, to stop a loss growing.</p>
     <p>Waiting orders are checked every minute. You'll get a StockPulse alert when one fills.</p>
     <h3>Rules</h3><p>Stocks are bought in whole shares. Crypto and commodities can be bought in small pieces, so you can buy, say, $100 of Bitcoin. There are no fees and no short-selling. Market orders fill even when the market is closed, at the last price, which real brokers don't do.</p>
-    <h3>Why practise?</h3><p>To learn how prices move, try strategies, and make mistakes without losing anything. Keep a note of why you made each trade (the Journal in StockPulse is good for this), then look back later.</p>
+    <h3>Why practise?</h3><p>To learn how prices move, try strategies, and make mistakes without losing anything. Keep a note of why you made each trade (the Journal on any stock in <a href="/#/watchlist">StockPulse</a> is good for this), then look back later. New to all this? Start with the <a href="/#/tools/learn">beginner lessons</a>.</p>
     <p class="t3 small">This is a learning tool. It never places real orders, and past practice results don't mean you'll make real money.</p>
-    <p><a href="/">← Back to StockPulse alerts</a></p></div></section>`;
+    </div></section>${links()}`;
 }
 
 /* ---------------------------------------------------------------- boot */

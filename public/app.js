@@ -342,6 +342,7 @@ addEventListener('hashchange', () => ME && onRoute());
 function onRoute() {
   const r = (location.hash.match(/^#\/(\w+)/) || [])[1];
   route = NAV.some(n => n[0] === r) ? r : 'watchlist';
+  if (typeof applySubRoute === 'function') applySubRoute();
   $$('[data-r]').forEach(a => a.classList.toggle('on', a.dataset.r === route));
   if (route === 'alerts') loadAlerts();
   renderView(true);
@@ -421,8 +422,9 @@ function greet() { const h = new Date().getHours(); return h < 5 ? 'Good evening
 function watchlistShell() {
   const notif = false;
   return `<div class="top"><div><h1>${greet()}, ${esc(ME.name.split(' ')[0])}</h1><div class="sub" id="upd"></div></div><div class="spacer"></div>
-    ${mktToggle()}<button class="btn" id="shareBtn">${icon('share')}Share</button><button class="btn" id="refreshBtn">${icon('refresh')}Refresh</button></div>
+    ${mktToggle()}<a class="btn" href="/paper">${icon('activity')}Practice trading</a><button class="btn" id="shareBtn">${icon('share')}Share</button><button class="btn" id="refreshBtn">${icon('refresh')}Refresh</button></div>
     ${guestBanner()}
+    ${typeof jumpLinks === 'function' ? jumpLinks() : ''}
     ${notif ? `<div class="banner" id="notifBanner">${icon('bell')}<span style="flex:1">Turn on browser notifications to get pop-ups while this tab is in the background.</span><button class="btn primary sm" id="notifOn">Turn on</button><button class="btn quiet sm icon" id="notifX" aria-label="Dismiss">${icon('x')}</button></div>` : ''}
     <div class="indexes" id="idx"></div>
     <div class="stats" id="stats"></div>
@@ -787,7 +789,7 @@ function settingsView() {
     ? `<div class="set"><div><div class="t">${icon('download', 'class="i ti"')}Install StockPulse as an app</div><div class="h">Opens like a normal app with its own icon. Recommended on phones.</div></div><button class="btn sm primary" id="installBtn">Install</button></div>`
     : isIOS() ? `<div class="set"><div><div class="t">${icon('download', 'class="i ti"')}Add to Home Screen</div><div class="h">In Safari tap the Share button, then <b>Add to Home Screen</b>. Open StockPulse from that icon to get notifications on iPhone.</div></div></div>` : '';
   const NL = (S.settings.notify_level || 'off');
-  const nlHelp = { off: 'No pop-ups, sounds or phone alerts. Everything still collects quietly on your Alerts page, to read whenever you like.',
+  const nlHelp = { off: 'No pop-ups, sounds or phone alerts. Everything still collects quietly on your <a class="inlink" href="#/alerts">Alerts page</a>, to read whenever you like.',
     important: 'Only what you set up yourself: your price targets, your own rules, IPO reminders, plus big drops.',
     all: 'Every alert. Small ones (news, RSI, volume…) are bundled into one summary so you aren\'t flooded.' }[NL];
   return `<div id="settingsView"><div class="top"><div><h1>Settings</h1><div class="sub">Choose what you hear about. Everything saves automatically.</div></div><div class="spacer"></div><span class="t3" id="saved" style="font-size:13px"></span><a class="btn" href="#/account">${icon('user')}Account</a></div>
@@ -808,9 +810,9 @@ function settingsView() {
       ${SW('earnings_alerts', 'Earnings days', 'The day before and the day a company you watch reports its results. Prices often jump around then.')}
       ${SW('news_alerts', 'News', 'Fresh headlines about companies you watch (at most 3 per company a day).')}
       ${SW('dividend_alerts', 'Dividends and splits', 'When a company you watch pays shareholders or splits its shares.')}
-      ${SW('ipo_alerts', 'New IPOs', 'When a company is about to list on the stock market in your country. Set reminders on the Markets page.')}
+      ${SW('ipo_alerts', 'New IPOs', 'When a company is about to list on the stock market in your country. Set reminders on the <a class="inlink" href="#/markets/ipos">IPO page</a>.')}
       ${SW('ipo_sme', 'Small company IPOs (India)', 'Smaller, riskier listings (NSE SME). Off unless you want them.')}
-      ${SW('scanner_notify', 'New ideas', 'When StockPulse spots a stock showing a pattern worth a look (the Ideas page).')}
+      ${SW('scanner_notify', 'New ideas', 'When StockPulse spots a stock showing a pattern worth a look (the <a class="inlink" href="#/opportunities">Ideas page</a>).')}
     </div></section>
     <section class="panel"><div class="panel-h"><h2>How big a price move counts?</h2></div><div class="panel-b" style="padding-top:4px">
       <div class="presets"><span class="t3 small">Quick pick:</span>
@@ -832,7 +834,7 @@ function settingsView() {
       ${NUM('volume_mult', 'Unusual trading (× normal)', 'Alert when today\'s trading is this many times the usual amount.', '0.1')}
       ${SW('scanner_enabled', 'Look for new ideas', 'Check the biggest stocks in your market for interesting patterns.')}
       ${NUM('min_scanner_score', 'Only strong ideas (score)', 'Higher = fewer, stronger ideas.', '1')}
-      ${SW('smart_digest', 'Bundle small alerts', 'Group small alerts into one summary notification. You can read them under Alerts → Summaries.')}
+      ${SW('smart_digest', 'Bundle small alerts', 'Group small alerts into one summary notification. You can read them under <a class="inlink" href="#/alerts">Alerts → Summaries</a>.')}
     </div></section>
     <section class="panel"><div class="panel-h"><h2>Other ways to be told</h2></div><div class="panel-b" style="padding-top:4px">
       <div class="set"><div><div class="t">Email</div><div class="h">${CFG.email ? `Sent to ${esc(ME.email)}, at most one email every 5 minutes.` : 'Email isn\'t set up on this site yet.'}</div></div>

@@ -65,7 +65,7 @@ function paintPortfolio() {
       <td class="r num ${dir(h.pl)}">${h.pl == null ? '—' : (h.pl >= 0 ? '+' : '−') + money(Math.abs(h.pl), 2, h.currency)}<div class="small">${pct(h.pl_pct)}</div></td>
       <td class="r num">${num(h.weight, 1)}%<div class="wbar"><i style="width:${Math.min(100, h.weight)}%"></i></div></td>
       <td class="r" style="white-space:nowrap"><button class="btn quiet sm" data-edit="${h.id}">Edit</button><button class="btn quiet sm icon" data-del="${h.id}" aria-label="Remove">${icon('x')}</button></td></tr>`).join('')}</tbody></table></div>`
-    : `<div class="empty"><h3>No holdings yet</h3><p>Add the shares, coins or funds you own above, and StockPulse shows what they're worth and how much you've made or lost.</p></div>`;
+    : `<div class="empty"><h3>No holdings yet</h3><p>Add the shares, coins or funds you own above, and StockPulse shows what they're worth and how much you've made or lost.</p><p>Don't own any yet? <a href="/paper">Practise with pretend money</a> or <a href="#/tools/learn">learn the basics</a>.</p></div>`;
   $$('#pfList [data-open]').forEach(b => b.onclick = () => openDrawer(b.dataset.open));
   $$('#pfList [data-del]').forEach(b => b.onclick = async () => { if (!confirm('Remove this holding?')) return; PF = await api('/api/portfolio/delete', { body: { id: b.dataset.del } }); paintPortfolio(); });
   $$('#pfList [data-edit]').forEach(b => b.onclick = () => {
@@ -119,7 +119,7 @@ function paintTools() {
   if (toolTab === 'screener') { body.innerHTML = screenerShell(); bindMkt(); loadScreener(); }
   else if (toolTab === 'calc') { body.innerHTML = calcShell(); bindCalc(); }
   else if (toolTab === 'learn') { renderLearn(body); }
-  else { body.innerHTML = '<div class="empty">Putting your report together…</div>'; api('/api/weekly').then(r => { body.innerHTML = `<section class="panel"><div class="panel-h"><h2>${esc(r.title)}</h2></div><div class="panel-b"><div class="weekly">${esc(r.body)}</div><p class="note">This report is also sent to you every Sunday morning (turn it off in Settings). It covers your watchlist, your portfolio, and what's coming up next week.</p></div></section>`; }).catch(e => body.innerHTML = `<div class="empty">${esc(e.message)}</div>`); }
+  else { body.innerHTML = '<div class="empty">Putting your report together…</div>'; api('/api/weekly').then(r => { body.innerHTML = `<section class="panel"><div class="panel-h"><h2>${esc(r.title)}</h2></div><div class="panel-b"><div class="weekly">${esc(r.body)}</div><p class="note">This report is also sent to you every Sunday morning (turn it off in <a href="#/settings">Settings</a>). It covers your watchlist, your portfolio, and what's coming up next week.</p></div></section>`; }).catch(e => body.innerHTML = `<div class="empty">${esc(e.message)}</div>`); }
 }
 function screenerShell() {
   return `<div class="top" style="margin-bottom:12px">${mktToggle()}</div>
@@ -212,7 +212,7 @@ function renderLearn(body, openId) {
   }
   const l = LESSONS.find(x => x.id === openId), idx = LESSONS.indexOf(l);
   body.innerHTML = `<button class="btn quiet sm" id="lBack">← All lessons</button><article class="panel lessonbody"><div class="panel-b"><div class="label">Lesson ${idx + 1} of ${LESSONS.length}</div><h2>${esc(l.title)}</h2>${l.body}
-    <h3>Quick quiz</h3><div id="quiz">${l.quiz.map((q, qi) => `<div class="qq" data-q="${qi}"><p><b>${esc(q.q)}</b></p>${q.o.map((o, oi) => `<button class="btn sm qopt" data-o="${oi}">${esc(o)}</button>`).join('')}<p class="qwhy hidden"></p></div>`).join('')}</div>
+    <p class="t2 small">Ready to try it for real, without real money? <a href="/paper">Open Practice trading</a>.</p><h3>Quick quiz</h3><div id="quiz">${l.quiz.map((q, qi) => `<div class="qq" data-q="${qi}"><p><b>${esc(q.q)}</b></p>${q.o.map((o, oi) => `<button class="btn sm qopt" data-o="${oi}">${esc(o)}</button>`).join('')}<p class="qwhy hidden"></p></div>`).join('')}</div>
     <div style="display:flex;gap:8px;margin-top:16px">${LESSONS[idx + 1] ? `<button class="btn primary" id="lNext">Next lesson</button>` : ''}</div></div></article>`;
   $('#lBack').onclick = () => renderLearn(body);
   if ($('#lNext')) $('#lNext').onclick = () => renderLearn(body, LESSONS[idx + 1].id);
@@ -272,7 +272,7 @@ async function paintMarketsExtra(tab) {
         <section class="panel"><div class="scroll-x"><table><thead><tr><th class="label">Stock</th><th class="label">Who</th><th class="label">Did</th><th class="label r">Shares</th><th class="label r">Value</th><th class="label">Date</th></tr></thead><tbody>
         ${rows.slice(0, 120).map(d => `<tr><td><button class="linkbtn" data-open="${esc(d.symbol)}"><b class="mono">${esc(label(d.symbol))}</b></button>${d.name ? `<div class="t3" style="font-size:12px">${esc(d.name)}</div>` : ''}</td><td class="small">${esc(d.who)}<div class="t3">${esc(d.kind)}</div></td>
           <td><span class="chip ${d.side === 'buy' ? 'up' : 'down'}">${d.side === 'buy' ? 'Bought' : 'Sold'}</span></td><td class="r num">${num(d.qty, 0)}</td><td class="r num">${money(d.value, 0, d.currency)}</td><td class="small t2">${esc(d.date || '')}</td></tr>`).join('') || '<tr><td colspan="6"><div class="empty">Nothing yet. This list refreshes every few hours.</div></td></tr>'}</tbody></table></div></section>
-        <p class="note">${dealMk === 'US' ? 'Insiders are a company\'s own bosses and directors; they must report when they trade its shares. Insider buying is often seen as confidence. Selling is common (taxes, planned sales) and means less. Shows the stocks people watch on StockPulse plus a few big names.' : 'Bulk deals: one buyer or seller trading more than 0.5% of a company\'s shares in a day. Block deals: big trades of at least ₹10 crore done in a special window. From NSE, updated daily.'} You'll get an alert when this happens in a stock you watch (turn off in Settings).</p>`;
+        <p class="note">${dealMk === 'US' ? 'Insiders are a company\'s own bosses and directors; they must report when they trade its shares. Insider buying is often seen as confidence. Selling is common (taxes, planned sales) and means less. Shows the stocks people watch on StockPulse plus a few big names.' : 'Bulk deals: one buyer or seller trading more than 0.5% of a company\'s shares in a day. Block deals: big trades of at least ₹10 crore done in a special window. From NSE, updated daily.'} You'll get an alert when this happens in a stock you watch (turn off in <a href="#/settings">Settings</a>).</p>`;
       $$('[data-dm]', b).forEach(x => x.onclick = () => { dealMk = x.dataset.dm; draw(); });
       $$('[data-open]', b).forEach(x => x.onclick = () => openDrawer(x.dataset.open));
     };
@@ -392,3 +392,59 @@ document.addEventListener('click', e => {
   else if (a.dataset.act === 'rerender') { e.preventDefault(); renderView(true); }
   else if (a.dataset.act === 'authback') renderAuth('login');
 });
+
+/* ================================================================ LINKS between pages */
+// deep links like #/markets/econ or #/tools/calc open the right tab
+function applySubRoute() {
+  const sub = (location.hash.match(/^#\/\w+\/(\w+)/) || [])[1];
+  if (!sub) return;
+  if (route === 'markets' && ['sectors', 'ipos', 'econ', 'deals', 'popular'].includes(sub)) { mktTab = sub; store.set('sp_mtab', sub); }
+  if (route === 'tools' && ['screener', 'calc', 'learn', 'weekly'].includes(sub)) { toolTab = sub; store.set('sp_tool', sub); }
+}
+const jumpLinks = () => `<nav class="jump" aria-label="Quick links"><span class="t3 small">Jump to:</span>
+  <a href="#/portfolio">${icon('briefcase')}My portfolio</a><a href="#/markets/ipos">${icon('rocket')}IPOs</a><a href="#/markets/econ">${icon('calendar')}Economic calendar</a>
+  <a href="#/opportunities">${icon('target')}Ideas</a><a href="#/tools/screener">${icon('search')}Stock finder</a><a href="#/tools/calc">${icon('gauge')}SIP calculator</a>
+  <a href="#/tools/learn">${icon('book')}Learn the basics</a><a href="/paper" class="hl">${icon('activity')}Practice trading</a></nav>`;
+
+/* ================================================================ POP-UPS: install the app, try practice trading */
+const promoAge = k => Date.now() - (+store.get(k, '0') || 0);
+const DAY = 864e5;
+let promoBusy = false;
+function promoReady() {
+  return ME && S && !promoBusy && !$('#tour') && !$('#modal') && !$('#drawer') && store.get('sp_tour_done', '') === '1' && document.visibilityState === 'visible';
+}
+function showInstallPromo() {
+  promoBusy = true; store.set('sp_install_seen', Date.now());
+  const ios = isIOS(), android = /android/i.test(navigator.userAgent);
+  const how = installEvt ? '' : ios
+    ? `<ol class="promo-steps"><li>Tap the <b>Share</b> button at the bottom of Safari <span class="t3">(square with an arrow)</span></li><li>Scroll down and tap <b>Add to Home Screen</b></li><li>Tap <b>Add</b>. StockPulse is now on your home screen.</li></ol>`
+    : android ? `<ol class="promo-steps"><li>Tap the <b>⋮</b> menu at the top right of Chrome</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b></li><li>Tap <b>Install</b></li></ol>`
+    : `<ol class="promo-steps"><li>In Chrome or Edge, click the <b>install icon</b> at the right end of the address bar <span class="t3">(a screen with a down arrow)</span></li><li>Or open the browser menu and choose <b>Install StockPulse</b></li></ol>`;
+  modal(`<div class="promo"><div class="promo-art"><img src="/icon-192.png" alt=""><div><b>StockPulse</b><span>Free · no app store needed</span></div></div>
+    <h2>Install the StockPulse app</h2>
+    <p class="t2">Get it on your ${ios || android ? 'home screen' : 'computer'} in seconds. It opens like a normal app, loads faster, and can send alerts to your ${ios || android ? 'phone' : 'device'} even when it's closed.</p>
+    ${how}
+    <div class="acts">${installEvt ? `<button class="btn primary big" id="prInstall">${icon('download')}Install now</button>` : `<button class="btn primary big" data-act="close">Got it</button>`}<button class="btn quiet" id="prLater">Maybe later</button></div></div>`, w => {
+    const done = () => { closeModal(); promoBusy = false; };
+    $('#prLater', w).onclick = done;
+    if ($('#prInstall', w)) $('#prInstall', w).onclick = async () => { installEvt.prompt(); const c = await installEvt.userChoice; installEvt = null; done(); if (c.outcome === 'accepted') toast({ title: 'StockPulse installed', body: 'Open it from your home screen or app list.', level: 'info' }); };
+    w.addEventListener('click', e => { if (e.target === w || e.target.dataset.act === 'close') promoBusy = false; });
+  });
+}
+function showPaperPromo() {
+  promoBusy = true; store.set('sp_paper_seen', Date.now());
+  modal(`<div class="promo"><div class="promo-hero">${icon('activity')}<span>$10,000 + ₹1,00,000<small>practice money</small></span></div>
+    <h2>Want to try paper trading?</h2>
+    <p class="t2">Buy and sell real stocks, crypto and gold with <b>pretend money</b> at real live prices. Learn how trading works without risking a rupee. It uses your StockPulse account, so you can start right away.</p>
+    <div class="acts"><a class="btn primary big" href="/paper" id="prGo">${icon('activity')}Yes, take me there</a><button class="btn quiet" id="prNo">Not now</button></div></div>`, w => {
+    $('#prNo', w).onclick = () => { closeModal(); promoBusy = false; };
+    w.addEventListener('click', e => { if (e.target === w) promoBusy = false; });
+  });
+}
+let promoTick = 0;
+setInterval(() => {
+  promoTick++;
+  if (!promoReady() || promoTick < 2) return;
+  if (!isStandalone() && promoAge('sp_install_seen') > 3 * DAY) return showInstallPromo();
+  if (promoAge('sp_paper_seen') > 7 * DAY && promoAge('sp_install_seen') > 40000) return showPaperPromo();
+}, 5000);
