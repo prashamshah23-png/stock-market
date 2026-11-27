@@ -56,7 +56,7 @@ DEFAULT_SETTINGS = {
     "notify_level": "off",          # off | important | all - pop-ups, sounds and phone alerts (alerts are always saved)
     "ipo_alerts": True, "ipo_sme": False, "dividend_alerts": True,
 }
-CHOICES = {"market": ("US", "IN", "CRYPTO"), "email_alerts": ("off", "urgent", "all"), "notify_level": ("off", "important", "all")}
+CHOICES = {"market": ("US", "IN", "CRYPTO", "COMMOD"), "email_alerts": ("off", "urgent", "all"), "notify_level": ("off", "important", "all")}
 DEFAULT_WATCH = ["AAPL", "MSFT", "NVDA", "TSLA", "AMZN", "GOOGL", "META", "SPY"]
 UNIVERSE = [
     "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "AVGO", "AMD", "NFLX", "ORCL", "CRM", "ADBE",
@@ -69,6 +69,9 @@ IN_UNIVERSE = [s + ".NS" for s in (
     "LT", "AXISBANK", "ASIANPAINT", "MARUTI", "SUNPHARMA", "TITAN", "BAJFINANCE", "WIPRO", "HCLTECH", "ULTRACEMCO",
     "NESTLEIND", "TATASTEEL", "POWERGRID", "NTPC", "ONGC", "ADANIENT", "M&M", "JSWSTEEL", "COALINDIA", "TECHM",
     "DRREDDY", "CIPLA", "BAJAJFINSV", "HEROMOTOCO", "EICHERMOT", "BRITANNIA", "DIVISLAB", "GRASIM", "INDUSINDBK", "HINDALCO")]
+COMMODITIES = [("GC=F", "Gold", "per ounce"), ("SI=F", "Silver", "per ounce"), ("HG=F", "Copper", "per pound"),
+               ("PL=F", "Platinum", "per ounce"), ("PA=F", "Palladium", "per ounce"), ("ALI=F", "Aluminium", "per tonne"),
+               ("CL=F", "Crude oil (WTI)", "per barrel"), ("BZ=F", "Brent crude oil", "per barrel"), ("NG=F", "Natural gas", "per MMBtu")]
 MARKETS = {
     "US": {"name": "US", "indexes": ["SPY", "QQQ", "DIA", "IWM"], "watch": DEFAULT_WATCH, "universe": UNIVERSE, "currency": "USD"},
     "IN": {"name": "India", "indexes": ["^NSEI", "^BSESN", "^NSEBANK", "^CNXIT"],
@@ -79,8 +82,10 @@ MARKETS = {
                "universe": [c + "-USD" for c in ("BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "AVAX", "LINK", "DOT",
                                                   "LTC", "TRX", "BCH", "XLM", "UNI", "ATOM", "NEAR", "APT", "ARB", "OP")],
                "currency": "USD"},
+    "COMMOD": {"name": "Commodities", "indexes": ["GC=F", "SI=F", "HG=F", "CL=F"],
+               "watch": [c[0] for c in COMMODITIES], "universe": [c[0] for c in COMMODITIES], "currency": "USD"},
 }
-INDEXES = MARKETS["US"]["indexes"] + MARKETS["IN"]["indexes"] + MARKETS["CRYPTO"]["indexes"]
+INDEXES = MARKETS["US"]["indexes"] + MARKETS["IN"]["indexes"] + MARKETS["CRYPTO"]["indexes"] + MARKETS["COMMOD"]["indexes"]
 SECTORS = {
     "US": [("XLK", "Technology"), ("XLF", "Financials"), ("XLV", "Health care"), ("XLE", "Energy"), ("XLY", "Consumer discretionary"),
            ("XLP", "Consumer staples"), ("XLI", "Industrials"), ("XLB", "Materials"), ("XLU", "Utilities"), ("XLRE", "Real estate"),
@@ -91,14 +96,18 @@ SECTORS = {
     "CRYPTO": [(c + "-USD", n) for c, n in (("BTC", "Bitcoin"), ("ETH", "Ethereum"), ("SOL", "Solana"), ("BNB", "BNB"), ("XRP", "XRP"),
                ("DOGE", "Dogecoin"), ("ADA", "Cardano"), ("AVAX", "Avalanche"), ("LINK", "Chainlink"), ("DOT", "Polkadot"),
                ("LTC", "Litecoin"), ("TRX", "Tron"))],
+    "COMMOD": [(c[0], c[1]) for c in COMMODITIES],
 }
 INDEX_NAMES = {"^NSEI": "NIFTY 50", "^BSESN": "SENSEX", "^NSEBANK": "BANK NIFTY", "^CNXIT": "NIFTY IT"}
+INDEX_NAMES.update({c[0]: f"{c[1]} ({c[2]})" for c in COMMODITIES})
 
 
 def market_of(sym):
     s = sym.upper()
     if s.endswith(("-USD", "-INR", "-EUR", "-USDT")):
         return "CRYPTO"
+    if s.endswith("=F"):
+        return "COMMOD"
     return "IN" if s.endswith((".NS", ".BO")) or s.startswith(("^NSE", "^BSE", "^CNX")) else "US"
 
 lock = threading.RLock()
@@ -1455,7 +1464,7 @@ def run_scanner():
     for uid in users:
         watched |= {w["symbol"] for w in get_cfg(uid)["watchlist"]}
     from concurrent.futures import ThreadPoolExecutor
-    syms = list(dict.fromkeys(UNIVERSE + IN_UNIVERSE + MARKETS["CRYPTO"]["universe"] + sorted(s for s in watched if not s.startswith("^"))))
+    syms = list(dict.fromkeys(UNIVERSE + IN_UNIVERSE + MARKETS["CRYPTO"]["universe"] + MARKETS["COMMOD"]["universe"] + sorted(s for s in watched if not s.startswith("^"))))
     with ThreadPoolExecutor(max_workers=4) as ex:
         found = [r for r in ex.map(lambda sy: _quiet(scan_symbol, sy), syms) if r]
     found.sort(key=lambda o: (-o["score"], o["rsi"] or 50))
@@ -1508,7 +1517,7 @@ def poll_all():
             log_error(f"{sym}: {err}")
             continue
         if sym in INDEX_NAMES:
-            m["name"] = INDEX_NAMES[sym]
+            m["name"] = INDEX_NAMES[sym]   # e.g. "Gold (per ounce)"
         with lock:
             state["market_data"][sym] = m
             if sym in INDEXES:

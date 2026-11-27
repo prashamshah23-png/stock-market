@@ -317,7 +317,7 @@ async function shareList() {
     });
   } catch (e) { toast({ title: 'Could not share', body: e.message, level: 'high' }); }
 }
-const mktToggle = () => `<div class="seg mkt" role="group" aria-label="Market">${[['US', 'US'], ['IN', 'India'], ['CRYPTO', 'Crypto']].map(([k, l]) => `<button data-mkt="${k}" class="${S.market_code === k ? 'on' : ''}" aria-pressed="${S.market_code === k}">${l}</button>`).join('')}</div>`;
+const mktToggle = () => `<div class="seg mkt" role="group" aria-label="Market">${[['US', 'US'], ['IN', 'India'], ['CRYPTO', 'Crypto'], ['COMMOD', 'Commodities']].map(([k, l]) => `<button data-mkt="${k}" class="${S.market_code === k ? 'on' : ''}" aria-pressed="${S.market_code === k}">${l}</button>`).join('')}</div>`;
 function bindMkt() {
   $$('[data-mkt]').forEach(b => b.onclick = async () => {
     if (S.market_code === b.dataset.mkt) return;
@@ -425,7 +425,7 @@ function watchlistShell() {
     <div class="cols">
       <section class="panel" id="wlPanel">
         <div class="panel-h"><h2>Watchlist</h2><span class="t3" id="wlCount" style="font-size:13px"></span><button class="linkbtn small" id="explainBtn">What do these mean?</button><div class="spacer"></div>
-          <div class="search">${icon('search')}<input class="input" id="addInput" placeholder="${S.market_code === 'CRYPTO' ? 'Add a coin, e.g. Bitcoin' : S.market_code === 'IN' ? 'Add a stock, ETF or mutual fund' : 'Add a stock or ETF'}" autocomplete="off" aria-label="Add to watchlist"><div class="sugg hidden" id="sugg"></div></div>
+          <div class="search">${icon('search')}<input class="input" id="addInput" placeholder="${S.market_code === 'COMMOD' ? 'Add a commodity, e.g. gold' : S.market_code === 'CRYPTO' ? 'Add a coin, e.g. Bitcoin' : S.market_code === 'IN' ? 'Add a stock, ETF or mutual fund' : 'Add a stock or ETF'}" autocomplete="off" aria-label="Add to watchlist"><div class="sugg hidden" id="sugg"></div></div>
         </div>
         <div class="thead">
           <span class="label" data-sort="sym" title="Company and ticker symbol">Stock</span><span class="label" data-sort="chg" title="Price line for today">Today</span><span class="label" style="text-align:right" data-sort="price" title="Latest price and change since yesterday">Price</span>
@@ -459,7 +459,7 @@ function paintWatchlist() {
   $('#upd').textContent = S.last_poll ? `Prices updated ${ago(S.last_poll)} · checking every ${S.market.open ? S.settings.poll_open_sec + ' seconds' : Math.round(S.settings.poll_closed_sec / 60) + ' minutes'}` : 'Fetching first prices…';
   // indexes
   $('#idx').innerHTML = (S.indexes.length ? S.indexes : [1, 2, 3, 4].map(() => ({ symbol: '', name: 'Loading…' }))).map(i => `
-    <div class="idx" data-open="${esc(i.symbol)}" tabindex="0" role="button" aria-label="${esc(i.name || i.symbol)} details"><div class="l"><div class="s">${esc(i.symbol.startsWith('^') || !i.symbol ? i.name : i.symbol)}</div><div class="p num">${money(i.price)}</div></div>
+    <div class="idx" data-open="${esc(i.symbol)}" tabindex="0" role="button" aria-label="${esc(i.name || i.symbol)} details"><div class="l"><div class="s">${esc(i.symbol.startsWith('^') || /=F$/.test(i.symbol) || !i.symbol ? (COMMOD_NAMES[i.symbol] || i.name) : i.symbol)}</div><div class="p num">${money(i.price)}</div></div>
     ${spark(i.spark, i.prev_close, 72, 28)}<span class="delta ${dir(i.change_pct)}" style="min-width:72px">${arrow(i.change_pct)}${pct(i.change_pct)}</span></div>`).join('');
   // stats
   const q = S.quotes.filter(x => x.price != null), pos = q.filter(x => x.position);
@@ -475,7 +475,7 @@ function paintWatchlist() {
     st += `<div class="stat"><div class="label">Watching</div><div class="v num">${S.quotes.length}</div><div class="d t3">Add shares in a stock's details to track P&amp;L</div></div>
            <div class="stat"><div class="label">Advancers / decliners</div><div class="v num"><span class="up">${adv}</span> <span class="t3">/</span> <span class="down">${q.length - adv}</span></div><div class="d t3">in your watchlist today</div></div>`;
   }
-  st += `<div class="stat"><div class="label">Biggest mover</div><div class="v"><span class="mono">${mover ? esc(mover.symbol) : '—'}</span></div><div class="d num ${mover ? dir(mover.change_pct) : ''}">${mover ? arrow(mover.change_pct) + pct(mover.change_pct) + ' today' : '—'}</div></div>
+  st += `<div class="stat"><div class="label">Biggest mover</div><div class="v"><span class="mono">${mover ? esc(COMMOD_NAMES[mover.symbol] || mover.symbol) : '—'}</span></div><div class="d num ${mover ? dir(mover.change_pct) : ''}">${mover ? arrow(mover.change_pct) + pct(mover.change_pct) + ' today' : '—'}</div></div>
          <div class="stat"><div class="label">Unread alerts</div><div class="v num ${S.unread ? '' : 't3'}" style="${S.unread ? 'color:var(--signal)' : ''}">${S.unread}</div><div class="d t3">${S.opportunities.length} setups found by the scanner</div></div>`;
   $('#stats').innerHTML = st;
   // rows
@@ -490,7 +490,7 @@ function paintWatchlist() {
     const chips = (qq.signals || []).map(s => `<span class="chip ${s.c === 'neutral' ? '' : s.c}" title="${esc(chipHelp(s.t))}">${esc(s.t)}</span>`).join('');
     const trend = qq.trend ? `<span class="chip" title="${qq.trend === 'up' ? 'Above its average price of the last 200 trading days: the long-term trend is up.' : 'Below its average price of the last 200 trading days: the long-term trend is down.'}">${qq.trend === 'up' ? 'Long-term up' : 'Long-term down'}</span>` : '';
     return `<div class="row" data-open="${esc(qq.symbol)}" tabindex="0" role="button" aria-label="${esc(qq.symbol)} details">
-      <div style="min-width:0"><div class="sym">${esc(qq.symbol)}</div><div class="nm">${esc(qq.name)}</div>
+      <div style="min-width:0"><div class="sym">${esc(COMMOD_NAMES[qq.symbol] || qq.symbol)}</div><div class="nm">${esc(qq.name)}</div>
         ${tg ? `<div class="tg">${icon('target')}${tg}</div>` : ''}${(w.rules || []).length ? `<div class="tg">${icon('sliders')}${w.rules.length} rule${w.rules.length > 1 ? 's' : ''}</div>` : ''}
         ${qq.earnings ? `<div class="tg" style="color:var(--signal)">${icon('calendar')}Earnings ${earnDate(qq.earnings)}</div>` : ''}${qq.position ? `<div class="nm num ${dir(qq.position.pnl)}">${qq.position.shares} sh · ${arrow(qq.position.pnl)}${pct(qq.position.pnl_pct)}</div>` : ''}
         ${qq.error ? `<div class="err">${esc(qq.error)}</div>` : ''}</div>
@@ -589,7 +589,7 @@ function drawSectors() {
   const b = $('#mBody'); if (!b || mktTab !== 'sectors') return;
   const list = (SECT && SECT.sectors) || [], k = heatPeriod;
   const src = S.market_code === 'US' ? 'US sectors are tracked through their sector funds (XLK for technology, XLF for financials…).'
-    : S.market_code === 'IN' ? 'India sectors use the NSE sector indices (NIFTY IT, BANK NIFTY…).' : 'The 12 largest coins.';
+    : S.market_code === 'IN' ? 'India sectors use the NSE sector indices (NIFTY IT, BANK NIFTY…).' : S.market_code === 'COMMOD' ? 'Metals and energy, priced in US dollars (futures).' : 'The 12 largest coins.';
   b.innerHTML = `<div class="ctools"><div class="seg" id="hp">${[['change_pct', 'Today'], ['chg_5d', '5 days'], ['chg_1m', '1 month']].map(([kk, l]) => `<button data-k="${kk}" class="${kk === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="spacer"></div><span class="t3 small">${SECT && SECT.updated ? 'Updated ' + ago(SECT.updated) : 'Loading…'}</span></div>
     <div class="heat">${list.length ? [...list].sort((a, c) => (c[k] ?? -999) - (a[k] ?? -999)).map(x => `<button class="cell" data-open="${esc(x.symbol)}" style="${heatStyle(x[k])}">
@@ -1081,7 +1081,7 @@ function paintDrawerHead() {
   const chg = q.change_pct ?? q.day_chg;
   const cur = chartCur = q.currency || (/\.(NS|BO)$/.test(openSym) || /^\^(NSE|BSE|CNX)/.test(openSym) ? 'INR' : S.currency);
   const m = (v, d) => money(v, d, cur);
-  h.innerHTML = `<div style="flex:1;min-width:0"><div class="mono" style="font-size:18px;font-weight:600">${esc(openSym.startsWith('^') && q.name ? q.name : openSym)}</div><div class="t3" style="font-size:13px">${esc(q.name || '')}${q.exchange ? ' · ' + esc(q.exchange) : ''}</div>
+  h.innerHTML = `<div style="flex:1;min-width:0"><div class="mono" style="font-size:18px;font-weight:600">${esc((openSym.startsWith('^') || /=F$/.test(openSym)) && q.name ? q.name : openSym)}</div><div class="t3" style="font-size:13px">${esc(q.name || '')}${q.exchange ? ' · ' + esc(q.exchange) : ''}</div>
       ${q.earnings ? `<span class="pill earn" style="margin-top:6px">Earnings ${earnDate(q.earnings)}</span>` : ''}</div>
     <div style="text-align:right"><div class="bigpx num ${dir(chg)}">${m(q.price)}</div><div class="num ${dir(chg)}" style="font-size:14px;font-weight:600">${arrow(chg)}${q.change != null ? signed(q.change) + ' ' : ''}(${pct(chg)}) today</div></div>
     <button class="btn quiet icon" id="dClose" aria-label="Close">${icon('x')}</button>`;
@@ -1116,7 +1116,7 @@ function zoomChart(f, centerFrac = 0.5) {
   drawChart();
 }
 let drag = null, hoverIdx = null;
-const mkOf = x => /-(USD|INR|EUR|USDT)$/.test(x) ? 'CRYPTO' : /\.(NS|BO)$/.test(x) || /^\^(NSE|BSE|CNX)/.test(x) ? 'IN' : 'US';
+const mkOf = x => /=F$/.test(x) ? 'COMMOD' : /-(USD|INR|EUR|USDT)$/.test(x) ? 'CRYPTO' : /\.(NS|BO)$/.test(x) || /^\^(NSE|BSE|CNX)/.test(x) ? 'IN' : 'US';
 let CMP = [], LEVELS = null;   // CMP: [{sym, data}] other stocks drawn as % change
 const CMP_COLORS = ['--primary', '--signal', '--violet'];
 function alignTo(t, other) {      // other stock's close at (or just before) each of our timestamps
@@ -1300,12 +1300,14 @@ async function loadNews(sym) {
 
 /* ================================================================ GUIDE: tour + assistant */
 const GUIDE_IMG = '/guide.webp';
+const COMMOD_NAMES = { 'GC=F': 'Gold', 'SI=F': 'Silver', 'HG=F': 'Copper', 'CL=F': 'Crude oil', 'PL=F': 'Platinum', 'NG=F': 'Natural gas', 'PA=F': 'Palladium', 'BZ=F': 'Brent oil', 'ALI=F': 'Aluminium' };
 const POPULAR = {
   US: ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'TSLA', 'META', 'SPY'],
   IN: ['RELIANCE.NS', 'TCS.NS', 'HDFCBANK.NS', 'INFY.NS', 'ICICIBANK.NS', 'SBIN.NS', 'ITC.NS', 'BHARTIARTL.NS'],
   CRYPTO: ['BTC-USD', 'ETH-USD', 'SOL-USD', 'XRP-USD', 'BNB-USD', 'DOGE-USD'],
+  COMMOD: ['GC=F', 'SI=F', 'HG=F', 'CL=F', 'PL=F', 'NG=F'],
 };
-const quickAdd = () => `<div class="quick"><span class="t3 small">Popular:</span>${(POPULAR[S.market_code] || POPULAR.US).filter(s => !S.watchlist.some(w => w.symbol === s)).map(s => `<button class="chip mono" data-qa="${esc(s)}">${icon('plus')}${esc(s.replace(/\.NS$|-USD$/, ''))}</button>`).join('')}</div>`;
+const quickAdd = () => `<div class="quick"><span class="t3 small">Popular:</span>${(POPULAR[S.market_code] || POPULAR.US).filter(s => !S.watchlist.some(w => w.symbol === s)).map(s => `<button class="chip mono" data-qa="${esc(s)}">${icon('plus')}${esc(COMMOD_NAMES[s] || s.replace(/\.NS$|-USD$/, ''))}</button>`).join('')}</div>`;
 function bindQuickAdd(root = document) {
   $$('[data-qa]', root).forEach(b => b.onclick = async () => {
     b.disabled = true;
@@ -1317,7 +1319,7 @@ function bindQuickAdd(root = document) {
 /* ---------- guided tour */
 const TOUR = [
   { t: 'Hi, welcome to StockPulse!', b: 'I\'m your guide. In about a minute I\'ll show you around. StockPulse watches prices for you and tells you the moment something important happens. It never buys or sells anything.' },
-  { sel: '.mkt', t: 'Pick your market', b: 'Switch between US stocks, Indian stocks (NSE/BSE, plus mutual funds) and Crypto. Each market keeps its own watchlist.' },
+  { sel: '.mkt', t: 'Pick your market', b: 'Switch between US stocks, Indian stocks (NSE/BSE, plus mutual funds), Crypto, and Commodities like gold, silver, copper and oil. Each keeps its own watchlist.' },
   { sel: '#addInput', t: 'Add stocks to watch', b: 'Type a company name or ticker here. Or tap one of the popular picks below the list to start quickly.' },
   { sel: '#wlPanel', t: 'Your watchlist', b: 'Live prices, today\'s move and signals for every stock. Tap any stock to see its chart, set price alerts, write notes and see how its signals did in the past.' },
   { sel: '[data-r="markets"]', t: 'Markets and IPOs', b: 'See which sectors are up or down, and upcoming IPOs in the US and India. Tap "Remind me" on an IPO and I\'ll tell you when it opens.' },
