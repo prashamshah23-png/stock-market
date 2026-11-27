@@ -269,3 +269,44 @@ th.r,td.r{text-align:right}
   .top h1{font-size:20px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- v2 additions: market toggle, modal, chart tools, rules, backtest, status, admin */
+.mkt{display:inline-flex}
+.top .mkt .seg button{height:30px;padding:0 12px}
+select.input{appearance:auto;padding:0 8px}
+.modal-wrap{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.55)}
+.modal{width:min(480px,100%);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-panel);box-shadow:var(--shadow);padding:20px 22px}
+.modal h2{margin:0 0 6px;font-size:18px}
+.modal .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.copyrow{display:flex;gap:8px;margin-top:12px}
+.copyrow .input{font-family:var(--mono,ui-monospace,monospace);font-size:13px}
+.ctools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.ctools .spacer{flex:1}
+.tog{height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--text-3);font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.tog i{width:8px;height:8px;border-radius:50%;display:inline-block;background:currentColor;opacity:.5}
+.tog.on{color:var(--text);border-color:var(--text-3)}
+.tog.on i{opacity:1}
+.chart canvas.tall{height:360px}
+.chart canvas{touch-action:pan-y;cursor:crosshair}
+.zoomhint{font-size:12px;color:var(--text-3)}
+.rules .rule{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.rules .rule span{flex:1}
+.ruleform{display:grid;grid-template-columns:1.6fr .9fr .9fr .9fr auto;gap:8px;margin-top:10px;align-items:end}
+.bt td,.bt th{padding:8px 10px;font-size:13px}
+.bt td.r,.bt th.r{text-align:right}
+.bt .lbl{font-weight:500}
+.bt tr.base td{color:var(--text-3)}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--surface-3);font-size:12px;color:var(--text-2)}
+.pill.earn{background:var(--signal-fill);color:var(--signal)}
+.statuspage{max-width:760px;margin:0 auto;padding:40px 20px}
+.statuspage .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;margin-bottom:24px}
+.statuspage .brand img{width:28px;height:28px}
+.sthead{display:flex;align-items:center;gap:12px;padding:18px 20px;border-radius:var(--r-panel);border:1px solid var(--line);background:var(--surface);margin-bottom:16px}
+.sthead .big{font-size:20px;font-weight:700}
+.stdot{width:12px;height:12px;border-radius:50%;background:var(--up);box-shadow:0 0 0 4px var(--up-fill)}
+.stdot.bad{background:var(--down);box-shadow:0 0 0 4px var(--down-fill)}
+.strow{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px}
+.strow:last-child{border-bottom:none}
+.strow b{font-weight:500}
+.adm-users td{font-size:13px;padding:8px 12px}
+@media (max-width:760px){.ruleform{grid-template-columns:1fr 1fr}.ruleform .btn{grid-column:span 2}.chart canvas.tall{height:300px}}

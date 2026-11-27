@@ -30,6 +30,13 @@ HOST = os.environ.get("HOST", "127.0.0.1")
 SIGNUP_CODE = os.environ.get("SIGNUP_CODE", "").strip()     # if set, new accounts need this invite code
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")    # e.g. https://stockpulse.up.railway.app
 CLOUD = HOST not in ("127.0.0.1", "localhost") or bool(PUBLIC_URL)
+# Address used in emails (password reset links). Render sets RENDER_EXTERNAL_URL automatically.
+SITE_URL = (PUBLIC_URL or os.environ.get("RENDER_EXTERNAL_URL", "") or f"http://localhost:{_arg('--port') or os.environ.get('PORT', '8765')}").rstrip("/")
+# Email (optional): any SMTP provider, e.g. Brevo (free 300/day) or Gmail with an app password.
+SMTP = {k: os.environ.get("SMTP_" + k.upper(), "").strip() for k in ("host", "port", "user", "password", "from")}
+EMAIL_ON = bool(SMTP["host"] and SMTP["from"])
+ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
+STARTED = time.time()
 TOASTS_AVAILABLE = os.name == "nt" and not CLOUD
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"}
 COOKIE = "sp_session"
@@ -39,27 +46,50 @@ PBKDF2_ITERS = 310_000
 DEFAULT_SETTINGS = {
     "move_pct": 3.0, "spike_pct": 1.5, "drop_from_high_pct": 4.0, "gap_pct": 3.0,
     "rsi_low": 30, "rsi_high": 70, "volume_mult": 2.0, "near_52w_pct": 1.0,
-    "poll_open_sec": 60, "poll_closed_sec": 600,
+    "poll_open_sec": 30, "poll_closed_sec": 600,
     "desktop_toast": TOASTS_AVAILABLE, "ntfy_topic": "", "quiet": False,
     "scanner_enabled": True, "scanner_notify": True, "min_scanner_score": 3,
+    "market": "US",                 # which market the dashboard shows: US or IN (India)
+    "email_alerts": "urgent",       # off | urgent | all
+    "daily_summary": True, "news_alerts": True, "earnings_alerts": True,
 }
+CHOICES = {"market": ("US", "IN"), "email_alerts": ("off", "urgent", "all")}
 DEFAULT_WATCH = ["AAPL", "MSFT", "NVDA", "TSLA", "AMZN", "GOOGL", "META", "SPY"]
-INDEXES = ["SPY", "QQQ", "DIA", "IWM"]
 UNIVERSE = [
     "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "AVGO", "AMD", "NFLX", "ORCL", "CRM", "ADBE",
     "INTC", "QCOM", "MU", "PLTR", "UBER", "SHOP", "COIN", "JPM", "BAC", "GS", "V", "MA", "PYPL", "BRK-B",
     "UNH", "LLY", "JNJ", "PFE", "MRK", "ABBV", "XOM", "CVX", "WMT", "COST", "HD", "NKE", "MCD", "KO", "PEP",
     "DIS", "BA", "CAT", "GE", "SPY", "QQQ", "IWM", "DIA",
 ]
+IN_UNIVERSE = [s + ".NS" for s in (
+    "RELIANCE", "TCS", "HDFCBANK", "INFY", "ICICIBANK", "HINDUNILVR", "ITC", "SBIN", "BHARTIARTL", "KOTAKBANK",
+    "LT", "AXISBANK", "ASIANPAINT", "MARUTI", "SUNPHARMA", "TITAN", "BAJFINANCE", "WIPRO", "HCLTECH", "ULTRACEMCO",
+    "NESTLEIND", "TATASTEEL", "POWERGRID", "NTPC", "ONGC", "ADANIENT", "M&M", "JSWSTEEL", "COALINDIA", "TECHM",
+    "DRREDDY", "CIPLA", "BAJAJFINSV", "HEROMOTOCO", "EICHERMOT", "BRITANNIA", "DIVISLAB", "GRASIM", "INDUSINDBK", "HINDALCO")]
+MARKETS = {
+    "US": {"name": "US", "indexes": ["SPY", "QQQ", "DIA", "IWM"], "watch": DEFAULT_WATCH, "universe": UNIVERSE, "currency": "USD"},
+    "IN": {"name": "India", "indexes": ["^NSEI", "^BSESN", "^NSEBANK", "^CNXIT"],
+           "watch": ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS", "ICICIBANK.NS", "SBIN.NS", "ITC.NS", "BHARTIARTL.NS"],
+           "universe": IN_UNIVERSE, "currency": "INR"},
+}
+INDEXES = MARKETS["US"]["indexes"] + MARKETS["IN"]["indexes"]
+INDEX_NAMES = {"^NSEI": "NIFTY 50", "^BSESN": "SENSEX", "^NSEBANK": "BANK NIFTY", "^CNXIT": "NIFTY IT"}
+
+
+def market_of(sym):
+    s = sym.upper()
+    return "IN" if s.endswith((".NS", ".BO")) or s in MARKETS["IN"]["indexes"] else "US"
 
 lock = threading.RLock()
 db_lock = threading.RLock()
 wake = threading.Event()
 clients = []  # list of (user_id, queue.Queue)
 state = {"market_data": {}, "quotes": {}, "opportunities": [], "indexes": {},
-         "market": {"open": False, "label": "Waiting for data", "next_change": None},
-         "last_poll": None, "last_scan": None, "errors": []}
+         "markets": {k: {"open": False, "label": "Waiting for data", "next_change": None, "last_end": None} for k in MARKETS},
+         "last_poll": None, "last_scan": None, "last_news": None, "errors": [], "earnings": {},
+         "poll_stats": {"symbols": 0, "failed": 0, "seconds": None}, "error_times": []}
 daily_cache = {}
+long_cache = {}   # sym -> (ts, 5y daily bars) for backtests
 login_failures = {}  # key -> [timestamps]
 
 
@@ -74,7 +104,9 @@ CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, user_id INTEGER
 CREATE TABLE IF NOT EXISTS alerts(id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, ts {real}, symbol TEXT, kind TEXT,
   title TEXT, body TEXT, level TEXT, read INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS alerts_user ON alerts(user_id, ts);
-CREATE TABLE IF NOT EXISTS fired(user_id INTEGER, key TEXT, ts {real}, PRIMARY KEY(user_id, key))
+CREATE TABLE IF NOT EXISTS fired(user_id INTEGER, key TEXT, ts {real}, PRIMARY KEY(user_id, key));
+CREATE TABLE IF NOT EXISTS resets(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires {real}, used INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS shares(id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, title TEXT, symbols TEXT NOT NULL, created {real})
 """
 
 
@@ -208,11 +240,27 @@ def user_from_token(token):
     return rows[0] if rows else None
 
 
+def is_admin(u):
+    """The site owner: anyone listed in ADMIN_EMAILS, otherwise the first account ever created."""
+    if not u:
+        return False
+    if ADMIN_EMAILS:
+        return u["email"].lower() in ADMIN_EMAILS
+    first = q("SELECT MIN(id) m FROM users")
+    return bool(first) and first[0]["m"] == u["id"]
+
+
+def me_payload(u):
+    return {**u, "admin": is_admin(u)} if u else None
+
+
 def get_cfg(uid):
     rows = q("SELECT config FROM users WHERE id=?", (uid,))
     cfg = json.loads(rows[0]["config"]) if rows else {}
     cfg.setdefault("watchlist", [{"symbol": s} for s in DEFAULT_WATCH])
     cfg["settings"] = {**DEFAULT_SETTINGS, **cfg.get("settings", {})}
+    if cfg["settings"]["poll_open_sec"] == 60 and not cfg.get("_poll_v2"):   # old default, now faster
+        cfg["settings"]["poll_open_sec"] = 30
     return cfg
 
 
@@ -326,6 +374,22 @@ def rsi(closes, n=14):
     return 100.0 if al == 0 else 100 - 100 / (1 + ag / al)
 
 
+def rsi_series(closes, n=14):
+    out = [None] * len(closes)
+    if len(closes) < n + 1:
+        return out
+    gains = sum(max(closes[i] - closes[i - 1], 0) for i in range(1, n + 1))
+    losses = sum(max(closes[i - 1] - closes[i], 0) for i in range(1, n + 1))
+    ag, al = gains / n, losses / n
+    out[n] = 100.0 if al == 0 else 100 - 100 / (1 + ag / al)
+    for i in range(n + 1, len(closes)):
+        d = closes[i] - closes[i - 1]
+        ag = (ag * (n - 1) + max(d, 0)) / n
+        al = (al * (n - 1) + max(-d, 0)) / n
+        out[i] = 100.0 if al == 0 else 100 - 100 / (1 + ag / al)
+    return [round(v, 2) if v is not None else None for v in out]
+
+
 def get_daily(sym, max_age=900):
     c = daily_cache.get(sym)
     if c and time.time() - c[0] < max_age:
@@ -401,6 +465,212 @@ def fetch_market(sym):
     }
 
 
+# =============================================================== backtest
+SIGNALS = [
+    ("oversold", "Oversold (RSI under 30)"),
+    ("overbought", "Overbought (RSI over 70)"),
+    ("golden", "Golden cross (50-day over 200-day)"),
+    ("death", "Death cross (50-day under 200-day)"),
+    ("high52", "New 52-week high"),
+    ("dip_up", "Sharp 4% drop in an uptrend"),
+    ("pullback50", "Pullback to the 50-day average in an uptrend"),
+]
+HORIZONS = (5, 20, 60)
+
+
+def backtest(sym):
+    """How did the price move 5/20/60 trading days after each signal, over the last ~5 years?"""
+    c = long_cache.get(sym)
+    if c and time.time() - c[0] < 6 * 3600:
+        return c[1]
+    b = bars(yf_chart(sym, "5y", "1d"))
+    closes = [r["c"] for r in b]
+    highs = [r["h"] for r in b]
+    s50, s200, rs = sma_series(closes, 50), sma_series(closes, 200), rsi_series(closes)
+    hits = {k: [] for k, _ in SIGNALS}
+    last = {k: -999 for k, _ in SIGNALS}
+    for i in range(200, len(closes)):
+        p, up = closes[i], s200[i] is not None and closes[i] > s200[i]
+        cond = {
+            "oversold": rs[i] is not None and rs[i] < 30,
+            "overbought": rs[i] is not None and rs[i] > 70,
+            "golden": s50[i] > s200[i] and s50[i - 1] <= s200[i - 1],
+            "death": s50[i] < s200[i] and s50[i - 1] >= s200[i - 1],
+            "high52": p >= max(highs[max(0, i - 252):i]),
+            "dip_up": up and (p / closes[i - 1] - 1) <= -0.04,
+            "pullback50": up and s50[i] > s200[i] and abs(p / s50[i] - 1) < 0.01 and closes[i - 5] > s50[i - 5] * 1.03,
+        }
+        for k, on in cond.items():
+            if on and i - last[k] >= 10:      # ignore repeats within two weeks
+                hits[k].append(i); last[k] = i
+
+    def stats(idxs):
+        out = {}
+        for h in HORIZONS:
+            rets = [(closes[i + h] / closes[i] - 1) * 100 for i in idxs if i + h < len(closes)]
+            out[str(h)] = {"n": len(rets), "avg": round(sum(rets) / len(rets), 2) if rets else None,
+                           "win": round(100 * sum(r > 0 for r in rets) / len(rets)) if rets else None}
+        return out
+
+    res = {"symbol": sym, "from": b[200]["t"] if len(b) > 200 else None, "to": b[-1]["t"] if b else None,
+           "baseline": stats(range(200, len(closes))),
+           "signals": [{"key": k, "label": lbl, "count": len(hits[k]), "last": b[hits[k][-1]]["t"] if hits[k] else None,
+                        "stats": stats(hits[k])} for k, lbl in SIGNALS]}
+    long_cache[sym] = (time.time(), res)
+    return res
+
+
+# =============================================================== earnings + news
+def refresh_earnings():
+    """Upcoming earnings dates for the next ~10 days from Yahoo's public calendar."""
+    now = int(time.time() * 1000)
+    found = {}
+    url = ("https://query1.finance.yahoo.com/ws/screeners/v1/finance/calendar-events?" + urllib.parse.urlencode(
+        {"countPerDay": 100, "economicEventsHighImportanceOnly": "true", "economicEventsRegionFilter": "",
+         "modules": "earnings", "startDate": now - 86400_000, "endDate": now + 10 * 86400_000}))
+    j = http_json(url, timeout=20)
+    for day in (((j.get("finance") or {}).get("result") or {}).get("earnings") or []):
+        for r in day.get("records") or []:
+            t = (r.get("ticker") or "").upper()
+            if t and r.get("startDateTime"):
+                found[t] = {"date": day.get("timestampString"), "ts": r["startDateTime"] / 1000,
+                            "estimate": bool(r.get("dateIsEstimate")), "quarter": r.get("quarter"), "eps_est": r.get("epsEstimate")}
+    with lock:
+        state["earnings"] = found
+
+
+news_count = {}   # (sym, day) -> alerts sent today
+
+
+def check_news():
+    users = all_users()
+    cfgs = {uid: get_cfg(uid) for uid in users}
+    watchers = {}
+    for uid, cfg in cfgs.items():
+        if cfg["settings"].get("news_alerts"):
+            for w in cfg["watchlist"]:
+                if not w["symbol"].startswith("^"):
+                    watchers.setdefault(w["symbol"], []).append(uid)
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    for sym in list(watchers)[:80]:
+        try:
+            j = http_json("https://query1.finance.yahoo.com/v1/finance/search?" + urllib.parse.urlencode(
+                {"q": sym, "quotesCount": 0, "newsCount": 6}))
+        except Exception:
+            continue
+        for n in j.get("news", []):
+            ts, uuid = n.get("providerPublishTime") or 0, n.get("uuid")
+            if not uuid or time.time() - ts > 3 * 3600 or sym not in [t.upper() for t in n.get("relatedTickers") or []]:
+                continue
+            if news_count.get((sym, day), 0) >= 3:
+                break
+            sent = False
+            for uid in watchers[sym]:
+                sent |= fire(uid, f"{sym}|news|{uuid}", sym, "news", f"{sym} in the news", f"{n.get('title')} ({n.get('publisher')})",
+                             "info", permanent=True, settings=cfgs[uid]["settings"], link=n.get("link"))
+            if sent:
+                news_count[(sym, day)] = news_count.get((sym, day), 0) + 1
+        time.sleep(0.3)
+    for k in [k for k in news_count if k[1] != day]:
+        news_count.pop(k, None)
+    with lock:
+        state["last_news"] = time.time()
+
+
+# =============================================================== email
+email_queue = {}      # uid -> [alerts]
+email_last = {}       # uid -> last send time
+
+
+def send_email(to, subject, text, html_body=None):
+    import smtplib, ssl
+    from email.message import EmailMessage
+    msg = EmailMessage()
+    msg["From"], msg["To"], msg["Subject"] = SMTP["from"], to, subject
+    msg.set_content(text)
+    if html_body:
+        msg.add_alternative(html_body, subtype="html")
+    port = int(SMTP["port"] or 587)
+    ctx = ssl.create_default_context()
+    if port == 465:
+        s = smtplib.SMTP_SSL(SMTP["host"], port, context=ctx, timeout=20)
+    else:
+        s = smtplib.SMTP(SMTP["host"], port, timeout=20)
+        s.starttls(context=ctx)
+    try:
+        if SMTP["user"]:
+            s.login(SMTP["user"], SMTP["password"])
+        s.send_message(msg)
+    finally:
+        s.quit()
+
+
+def email_shell(title, inner):
+    import html as H
+    link = f'<p style="margin:24px 0 0"><a href="{SITE_URL}" style="color:#2F6FDB">Open StockPulse</a> · '\
+           f'<a href="{SITE_URL}/#/settings" style="color:#6B7480">Email settings</a></p>'
+    return (f'<div style="font-family:Inter,Segoe UI,Arial,sans-serif;max-width:560px;margin:0 auto;color:#1A1F27">'
+            f'<h2 style="font-size:18px;margin:0 0 12px">{H.escape(title)}</h2>{inner}{link}'
+            f'<p style="color:#6B7480;font-size:12px;margin-top:16px">StockPulse watches prices and sends alerts. It never trades, and its signals are not financial advice.</p></div>')
+
+
+def flush_emails():
+    import html as H
+    for uid in list(email_queue):
+        items = email_queue.get(uid) or []
+        if not items or time.time() - email_last.get(uid, 0) < 300:   # at most one email per 5 minutes, batched
+            continue
+        email_queue[uid] = []
+        rows = q("SELECT email FROM users WHERE id=?", (uid,))
+        if not rows:
+            continue
+        subject = items[0]["title"] if len(items) == 1 else f"{len(items)} StockPulse alerts: {items[0]['title']}"
+        text = "\n\n".join(f"{a['title']}\n{a['body']}" for a in items) + f"\n\n{SITE_URL}"
+        inner = "".join(f'<div style="border-left:3px solid {"#E5484D" if a["level"] == "high" else "#F5A524" if a["level"] == "opportunity" else "#9AA3AE"};'
+                        f'padding:6px 12px;margin:0 0 10px"><b>{H.escape(a["title"])}</b><br><span style="color:#4A5260">{H.escape(a["body"])}</span></div>'
+                        for a in items)
+        try:
+            send_email(rows[0]["email"], subject[:150], text, email_shell("Your StockPulse alerts", inner))
+            email_last[uid] = time.time()
+        except Exception as e:
+            log_error(f"Email failed: {e}")
+
+
+def daily_summaries(mk, session_day):
+    """One email per user after a market closes: how their watchlist did today."""
+    import html as H
+    for uid in all_users():
+        cfg = get_cfg(uid)
+        s = cfg["settings"]
+        syms = [w["symbol"] for w in cfg["watchlist"] if market_of(w["symbol"]) == mk]
+        if not syms or not s.get("daily_summary") or s.get("email_alerts") == "off":
+            continue
+        if x("INSERT OR IGNORE INTO fired VALUES (?,?,?)", (uid, f"summary|{mk}|{session_day}", time.time())).rowcount == 0:
+            continue
+        rows = q("SELECT email FROM users WHERE id=?", (uid,))
+        quotes = [state["market_data"].get(sym) for sym in syms]
+        quotes = [m for m in quotes if m and m.get("price") is not None]
+        if not rows or not quotes:
+            continue
+        quotes.sort(key=lambda m: -(m["change_pct"] or 0))
+        n_alerts = q("SELECT COUNT(*) n FROM alerts WHERE user_id=? AND ts>?", (uid, time.time() - 86400))[0]["n"]
+        trs = "".join(f'<tr><td style="padding:4px 12px 4px 0;font-family:monospace">{H.escape(m["symbol"])}</td>'
+                      f'<td style="padding:4px 12px;text-align:right">{H.escape(fmt(m["price"], m["currency"]))}</td>'
+                      f'<td style="padding:4px 0;text-align:right;color:{"#12A150" if m["change_pct"] >= 0 else "#E5484D"}">'
+                      f'{"▲" if m["change_pct"] >= 0 else "▼"} {m["change_pct"]:+.2f}%</td></tr>' for m in quotes)
+        best, worst = quotes[0], quotes[-1]
+        name = MARKETS[mk]["name"]
+        inner = (f'<p style="color:#4A5260">The {name} market has closed. Best: <b>{H.escape(best["symbol"])}</b> {best["change_pct"]:+.2f}%. '
+                 f'Worst: <b>{H.escape(worst["symbol"])}</b> {worst["change_pct"]:+.2f}%. You got {n_alerts} alert(s) in the last 24 hours.</p>'
+                 f'<table style="border-collapse:collapse;font-size:14px">{trs}</table>')
+        text = f"{name} market closed.\n" + "\n".join(f"{m['symbol']}: {fmt(m['price'], m['currency'])} ({m['change_pct']:+.2f}%)" for m in quotes)
+        try:
+            send_email(rows[0]["email"], f"Your {name} watchlist today: {best['symbol']} {best['change_pct']:+.1f}%, {worst['symbol']} {worst['change_pct']:+.1f}%",
+                       text, email_shell(f"Your {name} watchlist today", inner))
+        except Exception as e:
+            log_error(f"Summary email failed: {e}")
+
+
 # =============================================================== notifications
 def send_to_user(uid, event, data):
     msg = f"event: {event}\ndata: {json.dumps(data)}\n\n"
@@ -449,7 +719,7 @@ def ntfy_push(topic, title, body, level):
         log_error(f"Phone push failed: {e}")
 
 
-def fire(uid, key, symbol, kind, title, body, level="info", permanent=False, settings=None):
+def fire(uid, key, symbol, kind, title, body, level="info", permanent=False, settings=None, link=None):
     k = ("T|" if permanent else "") + key
     cur = x("INSERT OR IGNORE INTO fired VALUES (?,?,?)", (uid, k, time.time()))
     if cur.rowcount == 0:
@@ -457,6 +727,8 @@ def fire(uid, key, symbol, kind, title, body, level="info", permanent=False, set
     a = {"id": f"{int(time.time()*1000)}{random.randint(100,999)}", "ts": time.time(), "symbol": symbol, "kind": kind,
          "title": title, "body": body, "level": level, "read": False}
     x("INSERT INTO alerts VALUES (?,?,?,?,?,?,?,?,0)", (a["id"], uid, a["ts"], symbol, kind, title, body, level))
+    if link:
+        a["link"] = link
     send_to_user(uid, "alert", a)
     s = settings or get_cfg(uid)["settings"]
     if not s.get("quiet"):
@@ -464,6 +736,9 @@ def fire(uid, key, symbol, kind, title, body, level="info", permanent=False, set
             desktop_toast(title, body)
         if s.get("ntfy_topic"):
             threading.Thread(target=ntfy_push, args=(s["ntfy_topic"], title, body, level), daemon=True).start()
+        mode = s.get("email_alerts", "urgent")
+        if EMAIL_ON and kind != "test" and (mode == "all" or (mode == "urgent" and (level == "high" or kind in ("target", "rule")))):
+            email_queue.setdefault(uid, []).append(a)
     print(f"[alert u{uid}] {title} - {body}", flush=True)
     return True
 
@@ -471,15 +746,77 @@ def fire(uid, key, symbol, kind, title, body, level="info", permanent=False, set
 def log_error(msg):
     with lock:
         state["errors"] = (state["errors"] + [{"ts": time.time(), "msg": msg}])[-20:]
+        state["error_times"] = [t for t in state["error_times"] if time.time() - t < 3600] + [time.time()]
     print("[error]", msg, flush=True)
 
 
 # =============================================================== alert rules (per user)
-def fmt(p):
-    return f"${p:,.2f}" if p is not None else "-"
+CUR_SIGN = {"USD": "$", "INR": "₹", "EUR": "€", "GBP": "£", "JPY": "¥"}
+
+
+def fmt(p, cur="USD"):
+    if p is None:
+        return "-"
+    return f"{CUR_SIGN[cur]}{p:,.2f}" if cur in CUR_SIGN else f"{p:,.2f} {cur}"
+
+
+RULE_METRICS = {
+    "price": "Price", "change_pct": "Today's change (%)", "rsi": "RSI (14)", "rel_vol": "Volume vs average (×)",
+    "from_sma50": "Distance from 50-day average (%)", "from_sma200": "Distance from 200-day average (%)",
+    "from_high52": "Distance from 52-week high (%)", "chg_5d": "5-day change (%)",
+}
+
+
+def clean_rules(rules):
+    out = []
+    for r in (rules if isinstance(rules, list) else [])[:10]:
+        try:
+            metric, op, val = str(r.get("metric")), str(r.get("op")), float(r.get("value"))
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if metric in RULE_METRICS and op in ("above", "below"):
+            out.append({"id": str(r.get("id") or secrets.token_hex(4))[:12], "metric": metric, "op": op, "value": val,
+                        "repeat": "daily" if r.get("repeat") == "daily" else "once"})
+    return out
+
+
+_fmt = fmt
+
+
+def apply_rules(uid, item, m, snap, s):
+    """User-defined rules like 'RSI below 25' or 'price above 250'."""
+    price, day, sym = m["price"], m["_day"], m["symbol"]
+    pct = lambda a, b: (a / b - 1) * 100 if a and b else None
+    vals = {"price": price, "change_pct": m["change_pct"], "rsi": m["rsi"], "rel_vol": snap.get("rel_vol"),
+            "from_sma50": pct(price, m["sma50"]), "from_sma200": pct(price, m["sma200"]),
+            "from_high52": pct(price, m["high52"]), "chg_5d": m["chg_5d"]}
+    for r in item.get("rules") or []:
+        v = vals.get(r["metric"])
+        if v is None:
+            continue
+        if (r["op"] == "above" and v >= r["value"]) or (r["op"] == "below" and v <= r["value"]):
+            label = RULE_METRICS[r["metric"]]
+            label = label[0].lower() + label[1:] if label[1:2].islower() else label   # "RSI" stays capitalised
+            shown = fmt(v, m["currency"]) if r["metric"] == "price" else f"{v:.2f}"
+            target = fmt(r["value"], m["currency"]) if r["metric"] == "price" else f"{r['value']:g}"
+            key = f"{sym}|rule|{r['id']}|{r['op']}|{r['value']}" + (f"|{day}" if r["repeat"] == "daily" else "")
+            fire(uid, key, sym, "rule", f"{sym}: {label} is {r['op']} {target}",
+                 f"Now {shown}. Price {fmt(price, m['currency'])} ({m['change_pct']:+.2f}% today).", "high",
+                 permanent=r["repeat"] != "daily", settings=s)
+    e = state["earnings"].get(sym.upper())
+    if e:
+        snap["earnings"] = e
+        days = (datetime.strptime(e["date"], "%Y-%m-%d").date() - datetime.now(timezone.utc).date()).days if e.get("date") else None
+        if s.get("earnings_alerts") and days is not None and 0 <= days <= 1:
+            when = "today" if days == 0 else "tomorrow"
+            fire(uid, f"{sym}|earn|{e['date']}", sym, "earnings", f"{sym} reports earnings {when}",
+                 f"Expected {e['date']}{' (estimated date)' if e.get('estimate') else ''}"
+                 + (f". Analysts expect EPS of {e['eps_est']}." if e.get("eps_est") is not None else ".")
+                 + " Prices often move sharply around earnings.", "info", permanent=True, settings=s)
 
 
 def evaluate(uid, item, m, s):
+    fmt = lambda p, _c=m.get("currency") or "USD": _fmt(p, _c)
     sym = m["symbol"]
     snap = {k: v for k, v in m.items() if not k.startswith("_")}
     sig = snap["signals"] = []
@@ -507,6 +844,7 @@ def evaluate(uid, item, m, s):
             F(f"{sym}|take|{day}", sym, "position", f"{sym} reached your take-profit level",
               f"Position {pnl_pct:+.1f}% ({fmt(price)} vs cost {fmt(cost)})", "high")
     if not ib:
+        apply_rules(uid, item, m, snap, s)
         return snap
 
     step = float(s["move_pct"])
@@ -569,6 +907,7 @@ def evaluate(uid, item, m, s):
                 sig.append({"t": f"Volume {mult:.1f}x", "c": "neutral"})
     if m["sma200"]:
         snap["trend"] = "up" if price > m["sma200"] else "down"
+    apply_rules(uid, item, m, snap, s)
     return snap
 
 
@@ -606,6 +945,7 @@ def scan_symbol(sym):
     if not setups:
         return None
     return {"symbol": sym, "name": meta.get("shortName") or sym, "price": price, "day_chg": day_chg, "rsi": r,
+            "market": market_of(sym), "currency": meta.get("currency") or "USD",
             "trend": "up" if up else "down", "chg_1m": ind["chg_1m"], "setups": setups, "score": score, "ts": time.time()}
 
 
@@ -614,15 +954,10 @@ def run_scanner():
     watched = set()
     for uid in users:
         watched |= {w["symbol"] for w in get_cfg(uid)["watchlist"]}
-    found = []
-    for sym in dict.fromkeys(UNIVERSE + sorted(watched)):
-        try:
-            r = scan_symbol(sym)
-            if r:
-                found.append(r)
-        except Exception:
-            pass
-        time.sleep(0.25)
+    from concurrent.futures import ThreadPoolExecutor
+    syms = list(dict.fromkeys(UNIVERSE + IN_UNIVERSE + sorted(s for s in watched if not s.startswith("^"))))
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        found = [r for r in ex.map(lambda sy: _quiet(scan_symbol, sy), syms) if r]
     found.sort(key=lambda o: (-o["score"], o["rsi"] or 50))
     with lock:
         state["opportunities"] = found
@@ -632,10 +967,10 @@ def run_scanner():
         s = get_cfg(uid)["settings"]
         if s.get("scanner_enabled") and s.get("scanner_notify"):
             for o in found:
-                if o["score"] >= int(s.get("min_scanner_score", 3)):
+                if o["score"] >= int(s.get("min_scanner_score", 3)) and o["market"] == s.get("market", "US"):
                     fire(uid, f"{o['symbol']}|scan|{'|'.join(o['setups'])}|{day}", o["symbol"], "opportunity",
                          f"New setup: {o['symbol']}, {o['setups'][0].lower()}",
-                         f"{fmt(o['price'])} ({o['day_chg']:+.1f}% today), RSI {o['rsi']:.0f}, score {o['score']}",
+                         f"{fmt(o['price'], o['currency'])} ({o['day_chg']:+.1f}% today), RSI {(o['rsi'] or 0):.0f}, score {o['score']}",
                          "opportunity", settings=s)
         send_to_user(uid, "state", public_state(uid))
 
@@ -648,55 +983,99 @@ def poll_all():
     for uid, cfg in cfgs.items():
         for item in cfg["watchlist"]:
             watchers.setdefault(item["symbol"], []).append((uid, item))
-    any_open, nxt = False, None
-    for sym in dict.fromkeys(INDEXES + list(watchers)):
+    from concurrent.futures import ThreadPoolExecutor
+    t0 = time.time()
+    syms = list(dict.fromkeys(INDEXES + list(watchers)))
+
+    def get(sym):
         try:
-            m = fetch_market(sym)
-            with lock:
-                state["market_data"][sym] = m
-                if sym in INDEXES:
-                    state["indexes"][sym] = {k: m[k] for k in ("symbol", "name", "price", "change_pct", "spark", "prev_close")}
-            ss = m["session"]
-            if ss["open"]:
-                any_open = True
-            if ss["start"] and ss["end"]:
-                nxt = ss["end"] if ss["open"] else (ss["start"] if ss["start"] > time.time() else nxt)
-            for uid, item in watchers.get(sym, []):
-                snap = evaluate(uid, item, m, cfgs[uid]["settings"])
-                with lock:
-                    state["quotes"].setdefault(uid, {})[sym] = snap
+            return sym, fetch_market(sym), None
         except Exception as e:
+            return sym, None, e
+
+    with ThreadPoolExecutor(max_workers=6) as ex:     # fetch in parallel: much faster than one at a time
+        results = list(ex.map(get, syms))
+    failed = 0
+    for sym, m, err in results:
+        if err is not None:
+            failed += 1
             for uid, _ in watchers.get(sym, []):
                 with lock:
                     old = state["quotes"].setdefault(uid, {}).get(sym, {"symbol": sym, "name": sym})
-                    old["error"] = str(e)
+                    old["error"] = str(err)
                     state["quotes"][uid][sym] = old
-            log_error(f"{sym}: {e}")
-        time.sleep(0.15)
+            log_error(f"{sym}: {err}")
+            continue
+        if sym in INDEX_NAMES:
+            m["name"] = INDEX_NAMES[sym]
+        with lock:
+            state["market_data"][sym] = m
+            if sym in INDEXES:
+                state["indexes"][sym] = {k: m[k] for k in ("symbol", "name", "price", "change_pct", "spark", "prev_close", "currency")}
+        for uid, item in watchers.get(sym, []):
+            try:
+                snap = evaluate(uid, item, m, cfgs[uid]["settings"])
+            except Exception as e:
+                log_error(f"{sym} rules: {e}")
+                continue
+            with lock:
+                state["quotes"].setdefault(uid, {})[sym] = snap
+    any_open = False
+    for mk, info in MARKETS.items():          # market status comes from the market's main index
+        m = state["market_data"].get(info["indexes"][0])
+        if not m:
+            continue
+        ss, now = m["session"], time.time()
+        nxt = ss["end"] if ss["open"] else (ss["start"] if ss["start"] and ss["start"] > now else None)
+        any_open |= ss["open"]
+        with lock:
+            state["markets"][mk] = {"open": ss["open"], "label": "Market open" if ss["open"] else "Market closed",
+                                    "next_change": nxt, "last_end": ss["end"] if ss["end"] and ss["end"] <= now else None}
     with lock:
-        state["market"] = {"open": any_open, "label": "Market open" if any_open else "Market closed", "next_change": nxt}
         state["last_poll"] = time.time()
+        state["poll_stats"] = {"symbols": len(syms), "failed": failed, "seconds": round(time.time() - t0, 1)}
     for uid in users:
         send_to_user(uid, "state", public_state(uid))
     return any_open
 
 
+summaries_done = set()
+
+
 def engine():
-    last_scan = 0
+    last_scan = last_earn = last_news = 0
     while True:
         try:
             is_open = poll_all()
         except Exception:
             traceback.print_exc(); is_open = False
         users = all_users()
-        s = get_cfg(users[0])["settings"] if users else DEFAULT_SETTINGS
-        if users and time.time() - last_scan > (900 if is_open else 3600):
-            last_scan = time.time()
+        now = time.time()
+        if users and now - last_scan > (900 if is_open else 3600):
+            last_scan = now
             threading.Thread(target=lambda: _safe(run_scanner), daemon=True).start()
-        x("DELETE FROM fired WHERE ts<? AND key NOT LIKE 'T|%'", (time.time() - 10 * 86400,))
-        x("DELETE FROM sessions WHERE expires<?", (time.time(),))
-        x("DELETE FROM alerts WHERE ts<?", (time.time() - 60 * 86400,))   # keep 60 days of alert history
-        wake.wait(max(30, int(s["poll_open_sec"] if is_open else s["poll_closed_sec"])))
+        if users and now - last_earn > 6 * 3600:
+            last_earn = now
+            threading.Thread(target=lambda: _safe(refresh_earnings), daemon=True).start()
+        if users and now - last_news > (1200 if is_open else 3600):
+            last_news = now
+            threading.Thread(target=lambda: _safe(check_news), daemon=True).start()
+        if EMAIL_ON:
+            _safe(flush_emails)
+            for mk, st in state["markets"].items():     # daily summary within 6 hours after each close
+                if st.get("last_end") and not st["open"] and now - st["last_end"] < 6 * 3600:
+                    day = datetime.fromtimestamp(st["last_end"], timezone.utc).strftime("%Y-%m-%d")
+                    if (mk, day) in summaries_done:
+                        continue
+                    summaries_done.add((mk, day))
+                    threading.Thread(target=lambda mk=mk, day=day: _safe(lambda: daily_summaries(mk, day)), daemon=True).start()
+        x("DELETE FROM fired WHERE ts<? AND key NOT LIKE 'T|%'", (now - 10 * 86400,))
+        x("DELETE FROM sessions WHERE expires<?", (now,))
+        x("DELETE FROM resets WHERE expires<?", (now,))
+        x("DELETE FROM alerts WHERE ts<?", (now - 60 * 86400,))   # keep 60 days of alert history
+        # check as often as the most eager user asks (minimum 30 seconds while a market is open)
+        polls = [get_cfg(u)["settings"]["poll_open_sec" if is_open else "poll_closed_sec"] for u in users[:200]] or [600]
+        wake.wait(max(30, int(min(polls))))
         wake.clear()
 
 
@@ -707,22 +1086,79 @@ def _safe(fn):
         traceback.print_exc()
 
 
+def _quiet(fn, *a):
+    try:
+        return fn(*a)
+    except Exception:
+        return None
+
+
 def public_state(uid):
     cfg = get_cfg(uid)
+    mk = cfg["settings"].get("market", "US")
     unread = q("SELECT COUNT(*) n FROM alerts WHERE user_id=? AND read=0", (uid,))[0]["n"]
     with lock:
         uq = state["quotes"].get(uid, {})
         return {
-            "watchlist": cfg["watchlist"], "settings": cfg["settings"],
-            "quotes": [uq.get(w["symbol"], {"symbol": w["symbol"], "name": w["symbol"], "loading": True}) for w in cfg["watchlist"]],
-            "opportunities": state["opportunities"], "indexes": [state["indexes"][s] for s in INDEXES if s in state["indexes"]],
-            "market": state["market"], "last_poll": state["last_poll"], "last_scan": state["last_scan"],
-            "unread": unread, "errors": state["errors"][-5:],
+            "watchlist": cfg["watchlist"], "settings": cfg["settings"], "market_code": mk,
+            "currency": MARKETS[mk]["currency"], "market_name": MARKETS[mk]["name"],
+            "quotes": [uq.get(w["symbol"], {"symbol": w["symbol"], "name": w["symbol"], "loading": True})
+                       for w in cfg["watchlist"] if market_of(w["symbol"]) == mk],
+            "opportunities": [o for o in state["opportunities"] if o.get("market", "US") == mk],
+            "universe_size": len(MARKETS[mk]["universe"]),
+            "indexes": [state["indexes"][s] for s in MARKETS[mk]["indexes"] if s in state["indexes"]],
+            "market": state["markets"][mk], "last_poll": state["last_poll"], "last_scan": state["last_scan"],
+            "unread": unread, "errors": state["errors"][-5:], "rule_metrics": RULE_METRICS,
+        }
+
+
+def admin_stats():
+    now = time.time()
+    users = q("SELECT id, email, name, created, config FROM users ORDER BY created DESC")
+    popular, markets = {}, {"US": 0, "IN": 0}
+    rows = []
+    for u in users:
+        cfg = json.loads(u["config"] or "{}")
+        wl = [w["symbol"] for w in cfg.get("watchlist", [])]
+        for s in wl:
+            popular[s] = popular.get(s, 0) + 1
+        mk = (cfg.get("settings") or {}).get("market", "US")
+        markets[mk] = markets.get(mk, 0) + 1
+        rows.append({"id": u["id"], "name": u["name"], "email": u["email"], "created": u["created"], "stocks": len(wl), "market": mk})
+    last_seen = {r["user_id"]: r["m"] for r in q("SELECT user_id, MAX(created) m FROM sessions GROUP BY user_id")}
+    for r in rows:
+        r["last_sign_in"] = last_seen.get(r["id"])
+    count = lambda sql, *a: q(sql, a)[0]["n"]
+    return {
+        "users": len(users), "new_7d": sum(1 for u in users if now - u["created"] < 7 * 86400),
+        "active_sessions": count("SELECT COUNT(DISTINCT user_id) n FROM sessions WHERE expires>?", now),
+        "online_now": len({uid for uid, _ in clients}),
+        "alerts_24h": count("SELECT COUNT(*) n FROM alerts WHERE ts>?", now - 86400),
+        "alerts_7d": count("SELECT COUNT(*) n FROM alerts WHERE ts>?", now - 7 * 86400),
+        "shares": count("SELECT COUNT(*) n FROM shares"),
+        "popular": sorted(popular.items(), key=lambda kv: -kv[1])[:15], "markets": markets,
+        "user_list": rows[:200], "errors": state["errors"][-10:], "status": status_payload(),
+    }
+
+
+def status_payload():
+    now = time.time()
+    lp = state["last_poll"]
+    healthy = bool(lp and now - lp < 900)
+    with lock:
+        errs = len([t for t in state["error_times"] if now - t < 3600])
+        return {
+            "ok": healthy, "uptime": round(now - STARTED), "last_poll": lp, "poll_age": round(now - lp) if lp else None,
+            "poll": state["poll_stats"], "errors_last_hour": errs, "last_error": state["errors"][-1] if state["errors"] else None,
+            "markets": {k: {"name": MARKETS[k]["name"], "open": v["open"], "next_change": v["next_change"]} for k, v in state["markets"].items()},
+            "last_scan": state["last_scan"], "last_news": state["last_news"], "earnings_known": len(state["earnings"]),
+            "database": "Postgres" if PG else "SQLite", "email": EMAIL_ON,
         }
 
 
 # =============================================================== http
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("index.html", "text/html; charset=utf-8"),
+          "/status": ("index.html", "text/html; charset=utf-8"),
           "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/styles.css": ("styles.css", "text/css; charset=utf-8"),
           "/manifest.json": ("manifest.json", "application/manifest+json"), "/icon.svg": ("icon.svg", "image/svg+xml")}
 
@@ -783,14 +1219,31 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/healthz":
                 return self.send_json({"ok": True, "users": len(all_users()), "last_poll": state["last_poll"]})
             if path == "/api/auth/config":
-                return self.send_json({"invite_required": bool(SIGNUP_CODE), "desktop_toasts": TOASTS_AVAILABLE, "cloud": CLOUD})
+                return self.send_json({"invite_required": bool(SIGNUP_CODE), "desktop_toasts": TOASTS_AVAILABLE, "cloud": CLOUD,
+                                       "email": EMAIL_ON})
             if path == "/api/auth/me":
                 u = self.user()
-                return self.send_json({"user": u}) if u else self.send_json({"user": None}, 401)
+                return self.send_json({"user": me_payload(u)}) if u else self.send_json({"user": None}, 401)
+            if path == "/api/status":
+                return self.send_json(status_payload())
+            if path.startswith("/api/shared/"):
+                sid = path.rsplit("/", 1)[1][:24]
+                rows = q("SELECT s.title, s.symbols, s.created, u.name FROM shares s JOIN users u ON u.id=s.user_id WHERE s.id=?", (sid,))
+                if not rows:
+                    return self.send_json({"error": "This shared watchlist doesn't exist or was removed"}, 404)
+                r = rows[0]
+                return self.send_json({"id": sid, "title": r["title"], "owner": r["name"].split(" ")[0], "symbols": json.loads(r["symbols"]),
+                                       "created": r["created"]})
             u = self.user()
             if not u:
                 return self.send_json({"error": "Please sign in"}, 401)
             uid = u["id"]
+            if path.startswith("/api/backtest/"):
+                return self.send_json(backtest(urllib.parse.unquote(path.rsplit("/", 1)[1]).upper()))
+            if path == "/api/admin":
+                if not is_admin(u):
+                    return self.send_json({"error": "Only the site owner can see this"}, 403)
+                return self.send_json(admin_stats())
             if path == "/api/state":
                 return self.send_json(public_state(uid))
             if path == "/api/alerts":
@@ -818,19 +1271,21 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": str(e)}, 500)
 
     def history(self, sym, rng):
-        if rng == "5d":
-            b = bars(yf_chart(sym, "5d", "15m")); c = [r["c"] for r in b]
-            return self.send_json({"t": [r["t"] for r in b], "c": c, "sma50": [None] * len(c), "sma200": [None] * len(c)})
+        def pack(b, s50, s200, rs):
+            return {"t": [r["t"] for r in b], "o": [r["o"] for r in b], "h": [r["h"] for r in b], "l": [r["l"] for r in b],
+                    "c": [r["c"] for r in b], "v": [r["v"] for r in b], "sma50": s50, "sma200": s200, "rsi": rs}
+        if rng in ("1d", "5d"):
+            b = bars(yf_chart(sym, rng, "5m" if rng == "1d" else "15m")); c = [r["c"] for r in b]
+            return self.send_json(pack(b, [None] * len(c), [None] * len(c), rsi_series(c)))
         if rng == "5y":
             b = bars(yf_chart(sym, "5y", "1wk")); c = [r["c"] for r in b]
-            return self.send_json({"t": [r["t"] for r in b], "c": c, "sma50": sma_series(c, 10), "sma200": sma_series(c, 40)})
+            return self.send_json(pack(b, sma_series(c, 10), sma_series(c, 40), rsi_series(c)))
         full = get_daily(sym)["bars"]
-        n = {"1mo": 22, "6mo": 126}.get(rng, 252)
+        n = {"1mo": 22, "3mo": 63, "6mo": 126}.get(rng, 252)
         b = full[-n:]
         c_full = [r["c"] for r in full]
         off = len(full) - len(b)
-        return self.send_json({"t": [r["t"] for r in b], "c": [r["c"] for r in b],
-                               "sma50": sma_series(c_full, 50)[off:], "sma200": sma_series(c_full, 200)[off:]})
+        return self.send_json(pack(b, sma_series(c_full, 50)[off:], sma_series(c_full, 200)[off:], rsi_series(c_full)[off:]))
 
     def do_POST(self):
         path = urllib.parse.urlparse(self.path).path
@@ -877,7 +1332,7 @@ class Handler(BaseHTTPRequestHandler):
                 migrate_legacy(uid)
             token, age = new_session(uid, self.headers.get("User-Agent"), True)
             wake.set()
-            return self.send_json({"user": user_from_token(token)}, cookie=self.cookie(token, age))
+            return self.send_json({"user": me_payload(user_from_token(token))}, cookie=self.cookie(token, age))
         if path == "/api/auth/login":
             email = str(data.get("email", "")).strip().lower()
             pw = str(data.get("password", ""))
@@ -890,7 +1345,40 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": "Email or password is incorrect"}, 401)
             login_failures.pop(key, None)
             token, age = new_session(rows[0]["id"], self.headers.get("User-Agent"), bool(data.get("remember", True)))
-            return self.send_json({"user": user_from_token(token)}, cookie=self.cookie(token, age))
+            return self.send_json({"user": me_payload(user_from_token(token))}, cookie=self.cookie(token, age))
+        if path == "/api/auth/forgot":
+            email = str(data.get("email", "")).strip().lower()[:200]
+            key = f"{self.client_ip()}|forgot"
+            if rate_limited(key):
+                return self.send_json({"error": "Too many requests. Try again in 10 minutes."}, 429)
+            login_failures.setdefault(key, []).append(time.time())
+            if not EMAIL_ON:
+                return self.send_json({"error": "Password reset by email isn't set up on this site yet. Ask the site owner for help."}, 503)
+            rows = q("SELECT id FROM users WHERE email=?", (email,)) if EMAIL_RE.match(email) else []
+            if rows:   # same answer either way, so nobody can test which emails have accounts
+                token = secrets.token_urlsafe(32)
+                x("INSERT INTO resets VALUES (?,?,?,0)", (tok_hash(token), rows[0]["id"], time.time() + 3600))
+                link = f"{SITE_URL}/?reset={token}"
+                inner = (f'<p>Someone (hopefully you) asked to reset your StockPulse password.</p>'
+                         f'<p><a href="{link}" style="display:inline-block;background:#2F6FDB;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Choose a new password</a></p>'
+                         f'<p style="color:#6B7480">This link works once and expires in 1 hour. If you didn\'t ask for this, ignore this email; your password stays the same.</p>')
+                threading.Thread(target=lambda: _safe(lambda: send_email(
+                    email, "Reset your StockPulse password", f"Reset your password (link expires in 1 hour):\n{link}\n\nIf you didn't ask for this, ignore this email.",
+                    email_shell("Reset your password", inner))), daemon=True).start()
+            return self.send_json({"ok": True})
+        if path == "/api/auth/reset":
+            token, pw = str(data.get("token", "")), str(data.get("password", ""))
+            if len(pw) < 8:
+                return self.send_json({"error": "Use at least 8 characters", "field": "password"}, 400)
+            rows = q("SELECT user_id FROM resets WHERE token_hash=? AND used=0 AND expires>?", (tok_hash(token), time.time()))
+            if not rows:
+                return self.send_json({"error": "This reset link has expired or was already used. Ask for a new one."}, 400)
+            uid = rows[0]["user_id"]
+            x("UPDATE resets SET used=1 WHERE token_hash=?", (tok_hash(token),))
+            x("UPDATE users SET pw=? WHERE id=?", (hash_pw(pw), uid))
+            x("DELETE FROM sessions WHERE user_id=?", (uid,))
+            token2, age = new_session(uid, self.headers.get("User-Agent"), True)
+            return self.send_json({"user": me_payload(user_from_token(token2))}, cookie=self.cookie(token2, age))
         if path == "/api/auth/logout":
             t = self.token()
             if t:
@@ -922,7 +1410,7 @@ class Handler(BaseHTTPRequestHandler):
             row = q("SELECT pw FROM users WHERE id=?", (uid,))[0]
             if not check_pw(str(data.get("password", "")), row["pw"]):
                 return self.send_json({"error": "Password is incorrect", "field": "password"}, 400)
-            for t in ("sessions", "alerts", "fired"):
+            for t in ("sessions", "alerts", "fired", "resets", "shares"):
                 x(f"DELETE FROM {t} WHERE user_id=?", (uid,))
             x("DELETE FROM users WHERE id=?", (uid,))
             with lock:
@@ -947,6 +1435,10 @@ class Handler(BaseHTTPRequestHandler):
             sym = urllib.parse.unquote(path.rsplit("/", 1)[1]).upper()
             for w in cfg["watchlist"]:
                 if w["symbol"] == sym:
+                    if "rules" in data:
+                        w["rules"] = clean_rules(data["rules"])
+                        if not w["rules"]:
+                            w.pop("rules")
                     for k in ("above", "below", "shares", "cost", "stop_pct", "take_pct", "notes"):
                         if k not in data:
                             continue
@@ -978,10 +1470,37 @@ class Handler(BaseHTTPRequestHandler):
                         continue
                 else:
                     v = str(v)[:200]
+                    if k in CHOICES and v not in CHOICES[k]:
+                        continue
                 cfg["settings"][k] = v
             cfg["settings"]["poll_open_sec"] = max(30, cfg["settings"]["poll_open_sec"])
+            cfg["_poll_v2"] = True
+            mk = cfg["settings"]["market"]
+            if "market" in data and not any(market_of(w["symbol"]) == mk for w in cfg["watchlist"]):
+                cfg["watchlist"] += [{"symbol": s} for s in MARKETS[mk]["watch"]]   # first visit: start with popular stocks
             set_cfg(uid, cfg); wake.set()
             return self.send_json(public_state(uid))
+        if path == "/api/share":
+            mk = cfg["settings"]["market"]
+            syms = [w["symbol"] for w in cfg["watchlist"] if market_of(w["symbol"]) == mk][:60]
+            if not syms:
+                return self.send_json({"error": "Add some stocks to your watchlist first"}, 400)
+            sid = secrets.token_urlsafe(8)
+            title = str(data.get("title") or f"{u['name'].split(' ')[0]}'s {MARKETS[mk]['name']} watchlist")[:80]
+            x("INSERT INTO shares VALUES (?,?,?,?,?)", (sid, uid, title, json.dumps(syms), time.time()))
+            return self.send_json({"id": sid, "url": f"{SITE_URL}/?list={sid}", "count": len(syms), "title": title})
+        if path.startswith("/api/shared/") and path.endswith("/import"):
+            sid = path.split("/")[3][:24]
+            rows = q("SELECT symbols FROM shares WHERE id=?", (sid,))
+            if not rows:
+                return self.send_json({"error": "This shared watchlist doesn't exist or was removed"}, 404)
+            have = {w["symbol"] for w in cfg["watchlist"]}
+            new = [s for s in json.loads(rows[0]["symbols"]) if s not in have][:60]
+            cfg["watchlist"] += [{"symbol": s} for s in new]
+            if new:   # show the market the imported stocks belong to
+                cfg["settings"]["market"] = market_of(new[0])
+            set_cfg(uid, cfg); wake.set()
+            return self.send_json({"added": len(new), "state": public_state(uid)})
         if path == "/api/test-notify":
             fire(uid, f"test|{time.time()}", "TEST", "test", "StockPulse test alert", "Your notifications are working.", "info")
             return self.send_json({"ok": True})
