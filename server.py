@@ -12,7 +12,7 @@ import sqlite3, hashlib, hmac, secrets
 import urllib.request, urllib.parse, urllib.error
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from http.cookies import SimpleCookie
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 def _arg(name):
     return sys.argv[sys.argv.index(name) + 1] if name in sys.argv and sys.argv.index(name) + 1 < len(sys.argv) else None
@@ -52,8 +52,10 @@ DEFAULT_SETTINGS = {
     "market": "US",                 # which market the dashboard shows: US or IN (India)
     "email_alerts": "urgent",       # off | urgent | all
     "daily_summary": True, "news_alerts": True, "earnings_alerts": True,
+    "smart_digest": True,           # bundle small alerts into one notification
+    "ipo_alerts": True, "ipo_sme": False, "dividend_alerts": True,
 }
-CHOICES = {"market": ("US", "IN"), "email_alerts": ("off", "urgent", "all")}
+CHOICES = {"market": ("US", "IN", "CRYPTO"), "email_alerts": ("off", "urgent", "all")}
 DEFAULT_WATCH = ["AAPL", "MSFT", "NVDA", "TSLA", "AMZN", "GOOGL", "META", "SPY"]
 UNIVERSE = [
     "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "AVGO", "AMD", "NFLX", "ORCL", "CRM", "ADBE",
@@ -71,14 +73,32 @@ MARKETS = {
     "IN": {"name": "India", "indexes": ["^NSEI", "^BSESN", "^NSEBANK", "^CNXIT"],
            "watch": ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS", "ICICIBANK.NS", "SBIN.NS", "ITC.NS", "BHARTIARTL.NS"],
            "universe": IN_UNIVERSE, "currency": "INR"},
+    "CRYPTO": {"name": "Crypto", "indexes": ["BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD"],
+               "watch": ["BTC-USD", "ETH-USD", "SOL-USD", "BNB-USD", "XRP-USD", "DOGE-USD", "ADA-USD", "AVAX-USD"],
+               "universe": [c + "-USD" for c in ("BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "AVAX", "LINK", "DOT",
+                                                  "LTC", "TRX", "BCH", "XLM", "UNI", "ATOM", "NEAR", "APT", "ARB", "OP")],
+               "currency": "USD"},
 }
-INDEXES = MARKETS["US"]["indexes"] + MARKETS["IN"]["indexes"]
+INDEXES = MARKETS["US"]["indexes"] + MARKETS["IN"]["indexes"] + MARKETS["CRYPTO"]["indexes"]
+SECTORS = {
+    "US": [("XLK", "Technology"), ("XLF", "Financials"), ("XLV", "Health care"), ("XLE", "Energy"), ("XLY", "Consumer discretionary"),
+           ("XLP", "Consumer staples"), ("XLI", "Industrials"), ("XLB", "Materials"), ("XLU", "Utilities"), ("XLRE", "Real estate"),
+           ("XLC", "Communication"), ("SMH", "Semiconductors")],
+    "IN": [("^CNXIT", "IT"), ("^NSEBANK", "Banks"), ("NIFTY_FIN_SERVICE.NS", "Financial services"), ("^CNXPHARMA", "Pharma"),
+           ("^CNXAUTO", "Auto"), ("^CNXFMCG", "FMCG"), ("^CNXMETAL", "Metals"), ("^CNXENERGY", "Energy"), ("^CNXREALTY", "Realty"),
+           ("^CNXMEDIA", "Media"), ("^CNXINFRA", "Infrastructure"), ("^CNXPSUBANK", "PSU banks")],
+    "CRYPTO": [(c + "-USD", n) for c, n in (("BTC", "Bitcoin"), ("ETH", "Ethereum"), ("SOL", "Solana"), ("BNB", "BNB"), ("XRP", "XRP"),
+               ("DOGE", "Dogecoin"), ("ADA", "Cardano"), ("AVAX", "Avalanche"), ("LINK", "Chainlink"), ("DOT", "Polkadot"),
+               ("LTC", "Litecoin"), ("TRX", "Tron"))],
+}
 INDEX_NAMES = {"^NSEI": "NIFTY 50", "^BSESN": "SENSEX", "^NSEBANK": "BANK NIFTY", "^CNXIT": "NIFTY IT"}
 
 
 def market_of(sym):
     s = sym.upper()
-    return "IN" if s.endswith((".NS", ".BO")) or s in MARKETS["IN"]["indexes"] else "US"
+    if s.endswith(("-USD", "-INR", "-EUR", "-USDT")):
+        return "CRYPTO"
+    return "IN" if s.endswith((".NS", ".BO")) or s.startswith(("^NSE", "^BSE", "^CNX")) else "US"
 
 lock = threading.RLock()
 db_lock = threading.RLock()
@@ -87,7 +107,8 @@ clients = []  # list of (user_id, queue.Queue)
 state = {"market_data": {}, "quotes": {}, "opportunities": [], "indexes": {},
          "markets": {k: {"open": False, "label": "Waiting for data", "next_change": None, "last_end": None} for k in MARKETS},
          "last_poll": None, "last_scan": None, "last_news": None, "errors": [], "earnings": {},
-         "poll_stats": {"symbols": 0, "failed": 0, "seconds": None}, "error_times": []}
+         "poll_stats": {"symbols": 0, "failed": 0, "seconds": None}, "error_times": [],
+         "ipos": [], "ipos_updated": None, "sectors": {}, "sectors_updated": None}
 daily_cache = {}
 long_cache = {}   # sym -> (ts, 5y daily bars) for backtests
 login_failures = {}  # key -> [timestamps]
@@ -106,7 +127,9 @@ CREATE TABLE IF NOT EXISTS alerts(id TEXT PRIMARY KEY, user_id INTEGER NOT NULL,
 CREATE INDEX IF NOT EXISTS alerts_user ON alerts(user_id, ts);
 CREATE TABLE IF NOT EXISTS fired(user_id INTEGER, key TEXT, ts {real}, PRIMARY KEY(user_id, key));
 CREATE TABLE IF NOT EXISTS resets(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires {real}, used INTEGER DEFAULT 0);
-CREATE TABLE IF NOT EXISTS shares(id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, title TEXT, symbols TEXT NOT NULL, created {real})
+CREATE TABLE IF NOT EXISTS shares(id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, title TEXT, symbols TEXT NOT NULL, created {real});
+CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY, user_id INTEGER NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created {real}, agent TEXT)
 """
 
 
@@ -275,11 +298,104 @@ def all_users():
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
-def rate_limited(key):
+def rate_limited(key, limit=5, window=600):
     now = time.time()
-    arr = [t for t in login_failures.get(key, []) if now - t < 600]
+    arr = [t for t in login_failures.get(key, []) if now - t < window]
     login_failures[key] = arr
-    return len(arr) >= 5
+    return len(arr) >= limit
+
+
+# =============================================================== security helpers
+def kv_get(k, default=None):
+    rows = q("SELECT v FROM kv WHERE k=?", (k,))
+    return rows[0]["v"] if rows else default
+
+
+def kv_set(k, v):
+    if x("UPDATE kv SET v=? WHERE k=?", (v, k)).rowcount == 0:
+        x("INSERT OR IGNORE INTO kv VALUES (?,?)", (k, v))
+
+
+def kv_init(k, make):
+    """Create a value once (e.g. a secret key) and keep it in the database forever."""
+    v = kv_get(k)
+    if v is None:
+        x("INSERT OR IGNORE INTO kv VALUES (?,?)", (k, make()))
+        v = kv_get(k)
+    return v
+
+
+SERVER_SECRET = kv_init("server_secret", lambda: secrets.token_hex(32)).encode()
+SYMBOL_RE = re.compile(r"^[A-Z0-9^][A-Z0-9.\-^=&_]{0,19}$")
+COMMON_PASSWORDS = {"password", "password1", "12345678", "123456789", "1234567890", "qwerty123", "qwertyuiop", "iloveyou",
+                    "11111111", "00000000", "abc12345", "password123", "welcome1", "admin123", "letmein1", "football",
+                    "sunshine", "princess", "baseball", "trustno1", "superman", "stockpulse", "passw0rd", "12341234"}
+DISPOSABLE = {"mailinator.com", "guerrillamail.com", "10minutemail.com", "tempmail.com", "temp-mail.org", "yopmail.com",
+              "trashmail.com", "sharklasers.com", "getnada.com", "dispostable.com", "maildrop.cc", "throwawaymail.com",
+              "fakeinbox.com", "mintemail.com", "emailondeck.com", "mohmal.com", "tempail.com", "burnermail.io"}
+
+
+def form_token():
+    """Signed timestamp the sign-up form must send back: stops bots that post instantly or replay forms."""
+    ts = str(int(time.time()))
+    return ts + "." + hmac.new(SERVER_SECRET, ts.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def form_token_ok(tok):
+    try:
+        ts, sig = str(tok).split(".", 1)
+        good = hmac.compare_digest(sig, hmac.new(SERVER_SECRET, ts.encode(), hashlib.sha256).hexdigest()[:32])
+        age = time.time() - int(ts)
+        return good and 2 <= age <= 3 * 3600
+    except Exception:
+        return False
+
+
+def password_problem(pw, email=""):
+    if len(pw) < 8:
+        return "Use at least 8 characters"
+    if len(pw) > 200:
+        return "That password is too long"
+    if pw.lower() in COMMON_PASSWORDS or (email and pw.lower() == email.split("@")[0].lower()):
+        return "That password is too easy to guess. Try a longer phrase."
+    return None
+
+
+class RateLimiter:
+    """Per-IP request budget across the whole API (sliding one-minute window)."""
+    def __init__(self, per_min):
+        self.per_min, self.hits, self.lock = per_min, {}, threading.Lock()
+
+    def allow(self, ip):
+        now = time.time()
+        with self.lock:
+            arr = [t for t in self.hits.get(ip, []) if now - t < 60]
+            if len(arr) >= self.per_min:
+                self.hits[ip] = arr
+                return False
+            arr.append(now)
+            self.hits[ip] = arr
+            if len(self.hits) > 5000:   # forget idle visitors
+                self.hits = {k: v for k, v in self.hits.items() if v and now - v[-1] < 60}
+            return True
+
+
+api_limiter = RateLimiter(240)
+
+# Web push keys are created on first start and kept in the database (never typed in by anyone).
+try:
+    sys.path.insert(0, ROOT)      # webpush.py sits next to this file
+    import webpush
+    _vk = kv_init("vapid", lambda: json.dumps(dict(zip(("private", "public"), webpush.new_vapid_keys()))))
+    VAPID = json.loads(_vk)
+    PUSH_ON = True
+except Exception as _e:      # cryptography not installed: push stays off, everything else works
+    print("[push] disabled:", _e, flush=True)
+    VAPID, PUSH_ON = None, False
+
+GOOGLE_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+GOOGLE_ON = bool(GOOGLE_ID and GOOGLE_SECRET)
 
 
 def migrate_legacy(uid):
@@ -309,8 +425,10 @@ def http_json(url, timeout=15):
         return json.load(r)
 
 
-def yf_chart(sym, rng, interval):
+def yf_chart(sym, rng, interval, events=""):
     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?range={rng}&interval={interval}&includePrePost=false"
+    if events:
+        url += "&events=" + urllib.parse.quote(events)
     for attempt in range(3):
         try:
             j = http_json(url)
@@ -394,8 +512,13 @@ def get_daily(sym, max_age=900):
     c = daily_cache.get(sym)
     if c and time.time() - c[0] < max_age:
         return c[1]
-    res = yf_chart(sym, "2y", "1d")
-    parsed = {"bars": bars(res), "meta": res.get("meta", {})}
+    res = yf_chart(sym, "2y", "1d", events="div,split")
+    ev = res.get("events") or {}
+    parsed = {"bars": bars(res), "meta": res.get("meta", {}),
+              "dividends": sorted(({"date": d.get("date"), "amount": d.get("amount")} for d in (ev.get("dividends") or {}).values()),
+                                  key=lambda d: d["date"] or 0),
+              "splits": sorted(({"date": d.get("date"), "ratio": d.get("splitRatio") or f"{d.get('numerator')}:{d.get('denominator')}"}
+                                for d in (ev.get("splits") or {}).values()), key=lambda d: d["date"] or 0)}
     daily_cache[sym] = (time.time(), parsed)
     return parsed
 
@@ -444,7 +567,10 @@ def fetch_market(sym):
     prev = meta.get("chartPreviousClose") or meta.get("previousClose")
     tp = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
     s0, s1 = tp.get("start"), tp.get("end")
-    ind = analyze_daily(get_daily(sym), price, s0)
+    daily = get_daily(sym)
+    ind = analyze_daily(daily, price, s0)
+    divs = [d for d in daily.get("dividends", []) if d["date"] and time.time() - d["date"] < 366 * 86400]
+    div_info = {"last": divs[-1], "yield": round(sum(d["amount"] or 0 for d in divs) / price * 100, 2) if price else None} if divs else None
     now = time.time()
     return {
         "symbol": sym, "name": meta.get("shortName") or meta.get("longName") or sym,
@@ -460,7 +586,8 @@ def fetch_market(sym):
         "spark": [round(b["c"], 4) for b in ib],
         "session": {"start": s0, "end": s1, "open": bool(s0 and s1 and s0 <= now < s1)},
         "updated": now, "error": None,
-        "_cross": ind.get("cross"), "_ib": ib,
+        "_cross": ind.get("cross"), "_ib": ib, "dividend": div_info,
+        "_divs": daily.get("dividends", [])[-3:], "_splits": daily.get("splits", [])[-2:],
         "_day": datetime.fromtimestamp(ib[-1]["t"] if ib else now, timezone.utc).strftime("%Y-%m-%d"),
     }
 
@@ -573,8 +700,121 @@ def check_news():
         time.sleep(0.3)
     for k in [k for k in news_count if k[1] != day]:
         news_count.pop(k, None)
+    flush_digests()
     with lock:
         state["last_news"] = time.time()
+
+
+# =============================================================== IPOs
+IST, NYT = timezone(timedelta(hours=5, minutes=30)), timezone(timedelta(hours=-5))
+
+
+def _round(v):
+    try:
+        return f"{float(v):.2f}"
+    except (TypeError, ValueError):
+        return None
+
+
+def _nse_date(v):
+    try:
+        return datetime.strptime(v.strip(), "%d-%b-%Y").strftime("%Y-%m-%d")
+    except Exception:
+        return None
+
+
+def refresh_ipos():
+    """Upcoming IPOs: US from Yahoo's IPO calendar, India from NSE (mainboard + SME)."""
+    out = []
+    now = int(time.time() * 1000)
+    try:
+        j = http_json("https://query1.finance.yahoo.com/ws/screeners/v1/finance/calendar-events?" + urllib.parse.urlencode(
+            {"countPerDay": 100, "economicEventsHighImportanceOnly": "true", "economicEventsRegionFilter": "", "modules": "ipoInfo",
+             "startDate": now - 5 * 86400_000, "endDate": now + 45 * 86400_000}), timeout=20)
+        for day in (((j.get("finance") or {}).get("result") or {}).get("ipoEvents") or []):
+            for r in day.get("records") or []:
+                nm = (r.get("companyShortName") or "")
+                if not r.get("ticker") or str(r.get("dealType", "")).lower() == "withdrawn" or r.get("exchangeShortName") == "NYSEArca"                         or re.search(r"(Trust|ETF|Fund)", nm):
+                    continue
+                out.append({"id": f"US|{r['ticker']}|{r.get('dealId', '')}", "market": "US", "name": r.get("companyShortName") or r["ticker"],
+                            "symbol": r["ticker"], "exchange": r.get("exchangeShortName") or "", "segment": "Mainboard",
+                            "open_date": None, "close_date": None, "list_date": day.get("timestampString"),
+                            "price": None, "size": None, "status": r.get("dealType") or "Expected"})
+    except Exception as e:
+        log_error(f"US IPO calendar: {str(e)[:120]}")
+    hdr = {**UA, "Accept": "application/json", "Referer": "https://www.nseindia.com/market-data/all-upcoming-issues-ipo"}
+    seen = set()
+    for url in ("https://www.nseindia.com/api/ipo-current-issue", "https://www.nseindia.com/api/all-upcoming-issues?category=ipo"):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=hdr), timeout=15) as r:
+                rows = json.load(r)
+            for r in rows if isinstance(rows, list) else []:
+                sym = (r.get("symbol") or "").strip()
+                if not sym or sym in seen:
+                    continue
+                seen.add(sym)
+                sme = str(r.get("series") or r.get("segment") or "").upper() == "SME"
+                try:
+                    size = int(float(r.get("issueSize") or 0))
+                except ValueError:
+                    size = None
+                out.append({"id": f"IN|{sym}", "market": "IN", "name": (r.get("companyName") or sym).strip(), "symbol": sym,
+                            "exchange": "NSE" + (" SME" if sme else ""), "segment": "SME" if sme else "Mainboard",
+                            "open_date": _nse_date(r.get("issueStartDate") or ""), "close_date": _nse_date(r.get("issueEndDate") or ""),
+                            "list_date": None, "price": (r.get("issuePrice") or "").replace("Rs.", "₹").strip() or None,
+                            "size": size, "status": r.get("status") or "", "subscribed": _round(r.get("noOfTime"))})
+        except Exception as e:
+            log_error(f"India IPO list: {str(e)[:120]}")
+    key = lambda i: i.get("open_date") or i.get("list_date") or "9999"
+    out.sort(key=key)
+    with lock:
+        if out:
+            state["ipos"] = out
+            state["ipos_updated"] = time.time()
+    # tell people about brand-new IPOs in their market
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    for uid in all_users():
+        st = get_cfg(uid)["settings"]
+        if not st.get("ipo_alerts"):
+            continue
+        for i in out:
+            when = i["open_date"] or i["list_date"]
+            if i["market"] != st.get("market", "US") or not when or when < day:
+                continue
+            if when > (datetime.now(timezone.utc) + timedelta(days=14)).strftime("%Y-%m-%d"):
+                continue   # announce when it's within two weeks
+            if i["segment"] == "SME" and not st.get("ipo_sme"):
+                continue
+            detail = (f"Opens {i['open_date']}, closes {i['close_date']}" + (f", price {i['price']}" if i["price"] else "")) if i["open_date"]                 else f"Expected to list {i['list_date']} on {i['exchange']}"
+            fire(uid, f"ipo|new|{i['id']}", i["symbol"], "ipo_new", f"New IPO: {i['name']}",
+                 detail + ". Tap Markets → IPOs to set a reminder.", "info", permanent=True, settings=st)
+    flush_digests()
+
+
+def check_ipo_reminders():
+    today_in, today_us = datetime.now(IST).strftime("%Y-%m-%d"), datetime.now(NYT).strftime("%Y-%m-%d")
+    tomorrow_us = (datetime.now(NYT) + timedelta(days=1)).strftime("%Y-%m-%d")
+    ipos = {i["id"]: i for i in state.get("ipos", [])}
+    for uid in all_users():
+        cfg = get_cfg(uid)
+        for iid in list((cfg.get("ipo_reminders") or {}).keys()):
+            i = ipos.get(iid) or cfg["ipo_reminders"][iid]
+            nm = i["name"]
+            if i["market"] == "IN":
+                if i.get("open_date") == today_in:
+                    fire(uid, f"ipo|open|{iid}", i["symbol"], "ipo", f"IPO opens today: {nm}",
+                         f"Apply by {i.get('close_date')}" + (f". Price band {i['price']}" if i.get("price") else "") + ". Apply through your broker or bank app.",
+                         "high", permanent=True)
+                if i.get("close_date") == today_in:
+                    fire(uid, f"ipo|close|{iid}", i["symbol"], "ipo", f"Last day to apply: {nm} IPO",
+                         "Applications close today" + (f" (subscribed {i['subscribed']}×)" if i.get("subscribed") else "") + ".", "high", permanent=True)
+            else:
+                if i.get("list_date") == tomorrow_us:
+                    fire(uid, f"ipo|eve|{iid}", i["symbol"], "ipo", f"{nm} ({i['symbol']}) is expected to start trading tomorrow",
+                         f"On {i.get('exchange') or 'the exchange'}. Dates can move; check before you buy.", "high", permanent=True)
+                if i.get("list_date") == today_us:
+                    fire(uid, f"ipo|day|{iid}", i["symbol"], "ipo", f"{nm} ({i['symbol']}) is expected to start trading today",
+                         f"On {i.get('exchange') or 'the exchange'}. Add {i['symbol']} to your watchlist to follow its first day.", "high", permanent=True)
 
 
 # =============================================================== email
@@ -719,6 +959,47 @@ def ntfy_push(topic, title, body, level):
         log_error(f"Phone push failed: {e}")
 
 
+URGENT_KINDS = {"target", "rule", "position", "ipo", "test"}
+digest_pending = {}   # uid -> [alerts waiting to be bundled]
+digest_lock = threading.Lock()
+
+
+def push_user(uid, title, body, url="/", tag=None, urgent=False):
+    """Phone/desktop push to every device this user turned notifications on for."""
+    if not PUSH_ON:
+        return
+    subs = q("SELECT endpoint, p256dh, auth FROM push_subs WHERE user_id=?", (uid,))
+
+    def go():
+        for sb in subs:
+            try:
+                webpush.send({"endpoint": sb["endpoint"], "keys": {"p256dh": sb["p256dh"], "auth": sb["auth"]}},
+                             {"title": title, "body": body, "url": url, "tag": tag or title[:40]},
+                             VAPID["private"], VAPID["public"], SITE_URL if SITE_URL.startswith("https") else "mailto:alerts@stockpulse.invalid",
+                             urgency="high" if urgent else "normal")
+            except webpush.PushGone:
+                x("DELETE FROM push_subs WHERE endpoint=?", (sb["endpoint"],))
+            except Exception as e:
+                log_error(f"Push failed: {str(e)[:120]}")
+    if subs:
+        threading.Thread(target=go, daemon=True).start()
+
+
+def deliver(uid, a, s, urgent):
+    """Send one alert (or a digest) to the user's outside channels: push, ntfy, email, Windows toast."""
+    if s.get("quiet"):
+        return
+    if s.get("desktop_toast") and TOASTS_AVAILABLE:
+        desktop_toast(a["title"], a["body"])
+    if s.get("ntfy_topic"):
+        threading.Thread(target=ntfy_push, args=(s["ntfy_topic"], a["title"], a["body"], a["level"]), daemon=True).start()
+    push_user(uid, a["title"], a["body"], url="/" if a.get("symbol") in (None, "", "TEST", "DIGEST") else "/?open=" + urllib.parse.quote(a["symbol"]),
+              tag=a.get("kind"), urgent=urgent)
+    mode = s.get("email_alerts", "urgent")
+    if EMAIL_ON and a.get("kind") != "test" and (mode == "all" or (mode == "urgent" and urgent)):
+        email_queue.setdefault(uid, []).append(a)
+
+
 def fire(uid, key, symbol, kind, title, body, level="info", permanent=False, settings=None, link=None):
     k = ("T|" if permanent else "") + key
     cur = x("INSERT OR IGNORE INTO fired VALUES (?,?,?)", (uid, k, time.time()))
@@ -729,18 +1010,50 @@ def fire(uid, key, symbol, kind, title, body, level="info", permanent=False, set
     x("INSERT INTO alerts VALUES (?,?,?,?,?,?,?,?,0)", (a["id"], uid, a["ts"], symbol, kind, title, body, level))
     if link:
         a["link"] = link
-    send_to_user(uid, "alert", a)
     s = settings or get_cfg(uid)["settings"]
-    if not s.get("quiet"):
-        if s.get("desktop_toast") and TOASTS_AVAILABLE:
-            desktop_toast(title, body)
-        if s.get("ntfy_topic"):
-            threading.Thread(target=ntfy_push, args=(s["ntfy_topic"], title, body, level), daemon=True).start()
-        mode = s.get("email_alerts", "urgent")
-        if EMAIL_ON and kind != "test" and (mode == "all" or (mode == "urgent" and (level == "high" or kind in ("target", "rule")))):
-            email_queue.setdefault(uid, []).append(a)
+    urgent = level == "high" or kind in URGENT_KINDS
+    if s.get("smart_digest", True) and not urgent:
+        # small stuff gets bundled into one notification at the end of this check
+        send_to_user(uid, "alert", {**a, "quiet": True})
+        with digest_lock:
+            digest_pending.setdefault(uid, []).append(a)
+    else:
+        send_to_user(uid, "alert", a)
+        deliver(uid, a, s, urgent)
     print(f"[alert u{uid}] {title} - {body}", flush=True)
     return True
+
+
+def flush_digests():
+    with digest_lock:
+        pending = dict(digest_pending)
+        digest_pending.clear()
+    for uid, items in pending.items():
+        if not items:
+            continue
+        s = get_cfg(uid)["settings"]
+        if len(items) == 1:
+            send_to_user(uid, "digest", items[0])
+            deliver(uid, items[0], s, False)
+            continue
+        syms = list(dict.fromkeys(a["symbol"] for a in items))
+        kinds = {}
+        for a in items:
+            kinds[a["kind"]] = kinds.get(a["kind"], 0) + 1
+        label = {"rsi": "RSI signals", "52w": "52-week highs/lows", "volume": "volume spikes", "move": "price moves",
+                 "gap": "opening gaps", "opportunity": "new setups", "news": "news stories", "earnings": "earnings dates",
+                 "cross": "trend crosses", "dividend": "dividends/splits", "ipo_new": "new IPOs", "spike": "sudden moves", "drop": "drops"}
+        one = {"RSI signals": "RSI signal", "52-week highs/lows": "52-week high/low", "volume spikes": "volume spike",
+               "price moves": "price move", "opening gaps": "opening gap", "new setups": "new setup", "news stories": "news story",
+               "earnings dates": "earnings date", "trend crosses": "trend cross", "dividends/splits": "dividend/split",
+               "sudden moves": "sudden move", "drops": "drop", "new IPOs": "new IPO"}
+        name = lambda k, n: (one.get(label.get(k, k), label.get(k, k)) if n == 1 else label.get(k, k))
+        parts = ", ".join(f"{n} {name(k, n)}" for k, n in sorted(kinds.items(), key=lambda kv: -kv[1]))
+        d = {"id": f"d{int(time.time()*1000)}", "ts": time.time(), "symbol": "DIGEST", "kind": "digest", "level": "info",
+             "title": f"{len(items)} updates on {', '.join(syms[:4])}{'…' if len(syms) > 4 else ''}",
+             "body": parts[:240] + ". Open StockPulse for details.", "count": len(items)}
+        send_to_user(uid, "digest", d)
+        deliver(uid, d, s, False)
 
 
 def log_error(msg):
@@ -815,6 +1128,53 @@ def apply_rules(uid, item, m, snap, s):
                  + " Prices often move sharply around earnings.", "info", permanent=True, settings=s)
 
 
+def dividend_alerts(uid, m, s):
+    if not s.get("dividend_alerts"):
+        return
+    sym, cur = m["symbol"], m.get("currency") or "USD"
+    for d in m.get("_divs") or []:
+        if d.get("date") and 0 <= time.time() - d["date"] < 4 * 86400 and d.get("amount"):
+            when = datetime.fromtimestamp(d["date"], timezone.utc).strftime("%b %d")
+            y = (m.get("dividend") or {}).get("yield")
+            fire(uid, f"{sym}|div|{int(d['date'])}", sym, "dividend", f"{sym} paid a dividend of {fmt(d['amount'], cur)} per share",
+                 f"Ex-dividend date {when}" + (f". About {y:.2f}% a year at today's price." if y else ".")
+                 + " The price often drops by about the dividend on that day.", "info", permanent=True, settings=s)
+    for sp in m.get("_splits") or []:
+        if sp.get("date") and 0 <= time.time() - sp["date"] < 5 * 86400:
+            when = datetime.fromtimestamp(sp["date"], timezone.utc).strftime("%b %d")
+            fire(uid, f"{sym}|split|{int(sp['date'])}", sym, "dividend", f"{sym} had a {sp['ratio']} stock split",
+                 f"Effective {when}. Your share count changes but your holding's value doesn't. Update your position if you track one.",
+                 "high", permanent=True, settings=s)
+
+
+def levels(sym):
+    """Support/resistance from swing highs and lows over the last ~6 months, grouped when within 1.5%."""
+    b = get_daily(sym)["bars"][-130:]
+    if len(b) < 30:
+        return {"support": [], "resistance": []}
+    price = b[-1]["c"]
+    pts = []
+    for i in range(3, len(b) - 3):
+        win = b[i - 3:i + 4]
+        if b[i]["h"] == max(x_["h"] for x_ in win):
+            pts.append(b[i]["h"])
+        if b[i]["l"] == min(x_["l"] for x_ in win):
+            pts.append(b[i]["l"])
+    pts.sort()
+    groups = []
+    for p_ in pts:
+        if groups and p_ <= groups[-1][0] * 1.015:
+            groups[-1][1].append(p_)
+        else:
+            groups.append([p_, [p_]])
+    lv = [{"price": round(sum(g[1]) / len(g[1]), 4), "touches": len(g[1])} for g in groups if len(g[1]) >= 2]
+    sup = sorted([x_ for x_ in lv if x_["price"] < price * 0.995], key=lambda x_: -x_["price"])[:3]
+    res = sorted([x_ for x_ in lv if x_["price"] > price * 1.005], key=lambda x_: x_["price"])[:3]
+    for x_ in sup + res:
+        x_["distance"] = round((x_["price"] / price - 1) * 100, 2)
+    return {"price": price, "support": sup, "resistance": res}
+
+
 def evaluate(uid, item, m, s):
     fmt = lambda p, _c=m.get("currency") or "USD": _fmt(p, _c)
     sym = m["symbol"]
@@ -845,6 +1205,7 @@ def evaluate(uid, item, m, s):
               f"Position {pnl_pct:+.1f}% ({fmt(price)} vs cost {fmt(cost)})", "high")
     if not ib:
         apply_rules(uid, item, m, snap, s)
+        dividend_alerts(uid, m, s)
         return snap
 
     step = float(s["move_pct"])
@@ -908,6 +1269,7 @@ def evaluate(uid, item, m, s):
     if m["sma200"]:
         snap["trend"] = "up" if price > m["sma200"] else "down"
     apply_rules(uid, item, m, snap, s)
+    dividend_alerts(uid, m, s)
     return snap
 
 
@@ -955,7 +1317,7 @@ def run_scanner():
     for uid in users:
         watched |= {w["symbol"] for w in get_cfg(uid)["watchlist"]}
     from concurrent.futures import ThreadPoolExecutor
-    syms = list(dict.fromkeys(UNIVERSE + IN_UNIVERSE + sorted(s for s in watched if not s.startswith("^"))))
+    syms = list(dict.fromkeys(UNIVERSE + IN_UNIVERSE + MARKETS["CRYPTO"]["universe"] + sorted(s for s in watched if not s.startswith("^"))))
     with ThreadPoolExecutor(max_workers=4) as ex:
         found = [r for r in ex.map(lambda sy: _quiet(scan_symbol, sy), syms) if r]
     found.sort(key=lambda o: (-o["score"], o["rsi"] or 50))
@@ -973,6 +1335,7 @@ def run_scanner():
                          f"{fmt(o['price'], o['currency'])} ({o['day_chg']:+.1f}% today), RSI {(o['rsi'] or 0):.0f}, score {o['score']}",
                          "opportunity", settings=s)
         send_to_user(uid, "state", public_state(uid))
+    flush_digests()
 
 
 # =============================================================== engine
@@ -1021,29 +1384,60 @@ def poll_all():
             with lock:
                 state["quotes"].setdefault(uid, {})[sym] = snap
     any_open = False
+    watched_mk = {market_of(sym) for sym in watchers}
     for mk, info in MARKETS.items():          # market status comes from the market's main index
         m = state["market_data"].get(info["indexes"][0])
         if not m:
             continue
         ss, now = m["session"], time.time()
         nxt = ss["end"] if ss["open"] else (ss["start"] if ss["start"] and ss["start"] > now else None)
-        any_open |= ss["open"]
+        any_open |= ss["open"] and mk in watched_mk
         with lock:
-            state["markets"][mk] = {"open": ss["open"], "label": "Market open" if ss["open"] else "Market closed",
+            state["markets"][mk] = {"open": ss["open"], "label": ("Open 24/7" if mk == "CRYPTO" else "Market open") if ss["open"] else "Market closed",
                                     "next_change": nxt, "last_end": ss["end"] if ss["end"] and ss["end"] <= now else None}
     with lock:
         state["last_poll"] = time.time()
         state["poll_stats"] = {"symbols": len(syms), "failed": failed, "seconds": round(time.time() - t0, 1)}
+    flush_digests()
     for uid in users:
         send_to_user(uid, "state", public_state(uid))
     return any_open
+
+
+def refresh_sectors():
+    from concurrent.futures import ThreadPoolExecutor
+    pairs = [(sym, name, mk) for mk, lst in SECTORS.items() for sym, name in lst]
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        res = list(ex.map(lambda p_: (p_, _quiet(fetch_market, p_[0])), pairs))
+    out = {}
+    for (sym, name, mk), m in res:
+        if m:
+            out[sym] = {"symbol": sym, "name": name, "market": mk, "price": m["price"], "change_pct": m["change_pct"],
+                        "chg_5d": m["chg_5d"], "chg_1m": m["chg_1m"], "currency": m["currency"]}
+    with lock:
+        state["sectors"].update(out)
+        state["sectors_updated"] = time.time()
+
+
+def keep_awake():
+    """On Render's free plan the app sleeps after 15 idle minutes. Visiting our own public address keeps it awake
+    (a backup for the GitHub Actions ping, which GitHub pauses after 60 days without commits)."""
+    url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+    if not url:
+        return
+    while True:
+        time.sleep(540)
+        try:
+            urllib.request.urlopen(urllib.request.Request(url + "/healthz", headers={"User-Agent": "StockPulse-keepalive"}), timeout=30).read()
+        except Exception as e:
+            print("[keepalive]", e, flush=True)
 
 
 summaries_done = set()
 
 
 def engine():
-    last_scan = last_earn = last_news = 0
+    last_scan = last_earn = last_news = last_ipo = last_sector = 0
     while True:
         try:
             is_open = poll_all()
@@ -1057,6 +1451,14 @@ def engine():
         if users and now - last_earn > 6 * 3600:
             last_earn = now
             threading.Thread(target=lambda: _safe(refresh_earnings), daemon=True).start()
+        if now - last_ipo > 3 * 3600:
+            last_ipo = now
+            threading.Thread(target=lambda: _safe(refresh_ipos), daemon=True).start()
+        if now - last_sector > (300 if is_open else 1800):
+            last_sector = now
+            threading.Thread(target=lambda: _safe(refresh_sectors), daemon=True).start()
+        if users:
+            _safe(check_ipo_reminders)
         if users and now - last_news > (1200 if is_open else 3600):
             last_news = now
             threading.Thread(target=lambda: _safe(check_news), daemon=True).start()
@@ -1136,6 +1538,7 @@ def admin_stats():
         "alerts_24h": count("SELECT COUNT(*) n FROM alerts WHERE ts>?", now - 86400),
         "alerts_7d": count("SELECT COUNT(*) n FROM alerts WHERE ts>?", now - 7 * 86400),
         "shares": count("SELECT COUNT(*) n FROM shares"),
+        "push_devices": count("SELECT COUNT(*) n FROM push_subs"),
         "popular": sorted(popular.items(), key=lambda kv: -kv[1])[:15], "markets": markets,
         "user_list": rows[:200], "errors": state["errors"][-10:], "status": status_payload(),
     }
@@ -1160,7 +1563,14 @@ def status_payload():
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("index.html", "text/html; charset=utf-8"),
           "/status": ("index.html", "text/html; charset=utf-8"),
           "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/styles.css": ("styles.css", "text/css; charset=utf-8"),
-          "/manifest.json": ("manifest.json", "application/manifest+json"), "/icon.svg": ("icon.svg", "image/svg+xml")}
+          "/manifest.json": ("manifest.json", "application/manifest+json"), "/icon.svg": ("icon.svg", "image/svg+xml"),
+          "/admin": ("index.html", "text/html; charset=utf-8"), "/theme.js": ("theme.js", "text/javascript; charset=utf-8"),
+          "/sw.js": ("sw.js", "text/javascript; charset=utf-8"), "/icon-192.png": ("icon-192.png", "image/png"),
+          "/icon-512.png": ("icon-512.png", "image/png"), "/apple-touch-icon.png": ("icon-192.png", "image/png"),
+          "/robots.txt": ("robots.txt", "text/plain; charset=utf-8")}
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+       "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; worker-src 'self'; "
+       "manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://accounts.google.com; object-src 'none'")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1170,6 +1580,26 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     # ---- helpers
+    def end_headers(self):
+        # security headers on every response
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        self.send_header("Content-Security-Policy", CSP)
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        if self.https():
+            self.send_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        super().end_headers()
+
+    def limited(self):
+        """Refuse floods: 240 API requests a minute per visitor."""
+        if api_limiter.allow(self.client_ip()):
+            return False
+        self.send_json({"error": "Too many requests. Slow down and try again in a minute."}, 429)
+        return True
+
     def send_json(self, obj, code=200, cookie=None):
         body = json.dumps(obj).encode()
         self.send_response(code)
@@ -1216,11 +1646,16 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path in STATIC:
                 return self.static(*STATIC[path])
+            if path.startswith("/auth/google"):
+                return self.google(path, qs)
+            if path.startswith("/api/") and self.limited():
+                return
             if path == "/healthz":
                 return self.send_json({"ok": True, "users": len(all_users()), "last_poll": state["last_poll"]})
             if path == "/api/auth/config":
                 return self.send_json({"invite_required": bool(SIGNUP_CODE), "desktop_toasts": TOASTS_AVAILABLE, "cloud": CLOUD,
-                                       "email": EMAIL_ON})
+                                       "email": EMAIL_ON, "google": GOOGLE_ON, "push": PUSH_ON,
+                                       "vapid": VAPID["public"] if VAPID else None, "ft": form_token()})
             if path == "/api/auth/me":
                 u = self.user()
                 return self.send_json({"user": me_payload(u)}) if u else self.send_json({"user": None}, 401)
@@ -1238,8 +1673,25 @@ class Handler(BaseHTTPRequestHandler):
             if not u:
                 return self.send_json({"error": "Please sign in"}, 401)
             uid = u["id"]
+            sym_in = urllib.parse.unquote(path.rsplit("/", 1)[1]).upper() if path.count("/") >= 3 else ""
+            if path.startswith(("/api/backtest/", "/api/history/", "/api/news/", "/api/levels/", "/api/journal/")) and not SYMBOL_RE.match(sym_in):
+                return self.send_json({"error": "Invalid symbol"}, 400)
             if path.startswith("/api/backtest/"):
-                return self.send_json(backtest(urllib.parse.unquote(path.rsplit("/", 1)[1]).upper()))
+                return self.send_json(backtest(sym_in))
+            if path.startswith("/api/levels/"):
+                return self.send_json(levels(sym_in))
+            if path.startswith("/api/journal/"):
+                return self.send_json(get_cfg(uid).get("journal", {}).get(sym_in, []))
+            if path == "/api/sectors":
+                mk = (qs.get("market") or ["US"])[0]
+                with lock:
+                    return self.send_json({"updated": state["sectors_updated"],
+                                           "sectors": [state["sectors"][sy] for sy, _ in SECTORS.get(mk, []) if sy in state["sectors"]]})
+            if path == "/api/ipos":
+                cfg = get_cfg(uid)
+                with lock:
+                    return self.send_json({"updated": state["ipos_updated"], "ipos": state["ipos"],
+                                           "reminders": list((cfg.get("ipo_reminders") or {}).keys())})
             if path == "/api/admin":
                 if not is_admin(u):
                     return self.send_json({"error": "Only the site owner can see this"}, 403)
@@ -1292,6 +1744,8 @@ class Handler(BaseHTTPRequestHandler):
         # CSRF guard: browsers can't send this header cross-site without a CORS preflight, which we never allow.
         if self.headers.get("X-StockPulse") != "1":
             return self.send_json({"error": "Bad request"}, 403)
+        if self.limited():
+            return
         data = self.body()
         try:
             if path.startswith("/api/auth/"):
@@ -1313,8 +1767,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": "Enter your name", "field": "name"}, 400)
             if not EMAIL_RE.match(email):
                 return self.send_json({"error": "Enter a valid email address", "field": "email"}, 400)
-            if len(pw) < 8:
-                return self.send_json({"error": "Use at least 8 characters", "field": "password"}, 400)
+            ip = self.client_ip()
+            # bot traps: a hidden field humans never fill, and a signed form token that must be 2s+ old
+            if str(data.get("website", "")).strip() or not form_token_ok(data.get("ft")):
+                return self.send_json({"error": "Please reload the page and try again."}, 400)
+            if rate_limited(f"{ip}|signup", limit=5, window=3600):
+                return self.send_json({"error": "Too many new accounts from your network. Try again in an hour."}, 429)
+            if email.split("@")[-1] in DISPOSABLE:
+                return self.send_json({"error": "Please use a permanent email address", "field": "email"}, 400)
+            prob = password_problem(pw, email)
+            if prob:
+                return self.send_json({"error": prob, "field": "password"}, 400)
             if SIGNUP_CODE and not hmac.compare_digest(str(data.get("invite", "")).strip(), SIGNUP_CODE):
                 key = f"{self.client_ip()}|invite"
                 if rate_limited(key):
@@ -1323,6 +1786,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": "That invite code isn't right", "field": "invite"}, 403)
             if q("SELECT 1 FROM users WHERE email=?", (email,)):
                 return self.send_json({"error": "An account with this email already exists", "field": "email"}, 409)
+            login_failures.setdefault(f"{ip}|signup", []).append(time.time())
             first = not all_users()
             cur = x("INSERT INTO users(email, name, pw, created, config) VALUES (?,?,?,?,?)",
                     (email, name, hash_pw(pw), time.time(), json.dumps({"watchlist": [{"symbol": s} for s in DEFAULT_WATCH]})),
@@ -1337,11 +1801,12 @@ class Handler(BaseHTTPRequestHandler):
             email = str(data.get("email", "")).strip().lower()
             pw = str(data.get("password", ""))
             key = f"{self.client_ip()}|{email}"
-            if rate_limited(key):
+            if rate_limited(key) or rate_limited(f"acct|{email}", limit=20, window=3600):
                 return self.send_json({"error": "Too many attempts. Try again in 10 minutes."}, 429)
             rows = q("SELECT id, pw FROM users WHERE email=?", (email,))
             if not rows or not check_pw(pw, rows[0]["pw"]):
                 login_failures.setdefault(key, []).append(time.time())
+                login_failures.setdefault(f"acct|{email}", []).append(time.time())
                 return self.send_json({"error": "Email or password is incorrect"}, 401)
             login_failures.pop(key, None)
             token, age = new_session(rows[0]["id"], self.headers.get("User-Agent"), bool(data.get("remember", True)))
@@ -1368,8 +1833,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": True})
         if path == "/api/auth/reset":
             token, pw = str(data.get("token", "")), str(data.get("password", ""))
-            if len(pw) < 8:
-                return self.send_json({"error": "Use at least 8 characters", "field": "password"}, 400)
+            prob = password_problem(pw)
+            if prob:
+                return self.send_json({"error": prob, "field": "password"}, 400)
             rows = q("SELECT user_id FROM resets WHERE token_hash=? AND used=0 AND expires>?", (tok_hash(token), time.time()))
             if not rows:
                 return self.send_json({"error": "This reset link has expired or was already used. Ask for a new one."}, 400)
@@ -1398,8 +1864,9 @@ class Handler(BaseHTTPRequestHandler):
             row = q("SELECT pw FROM users WHERE id=?", (uid,))[0]
             if not check_pw(str(data.get("current", "")), row["pw"]):
                 return self.send_json({"error": "Current password is incorrect", "field": "current"}, 400)
-            if len(str(data.get("new", ""))) < 8:
-                return self.send_json({"error": "Use at least 8 characters", "field": "new"}, 400)
+            prob = password_problem(str(data.get("new", "")), u["email"])
+            if prob:
+                return self.send_json({"error": prob, "field": "new"}, 400)
             x("UPDATE users SET pw=? WHERE id=?", (hash_pw(str(data["new"])), uid))
             x("DELETE FROM sessions WHERE user_id=? AND token_hash<>?", (uid, tok_hash(self.token())))
             return self.send_json({"ok": True})
@@ -1410,7 +1877,7 @@ class Handler(BaseHTTPRequestHandler):
             row = q("SELECT pw FROM users WHERE id=?", (uid,))[0]
             if not check_pw(str(data.get("password", "")), row["pw"]):
                 return self.send_json({"error": "Password is incorrect", "field": "password"}, 400)
-            for t in ("sessions", "alerts", "fired", "resets", "shares"):
+            for t in ("sessions", "alerts", "fired", "resets", "shares", "push_subs"):
                 x(f"DELETE FROM {t} WHERE user_id=?", (uid,))
             x("DELETE FROM users WHERE id=?", (uid,))
             with lock:
@@ -1420,7 +1887,7 @@ class Handler(BaseHTTPRequestHandler):
         cfg = get_cfg(uid)
         if path == "/api/watchlist":
             sym = str(data.get("symbol", "")).strip().upper()
-            if not sym or len(sym) > 15:
+            if not SYMBOL_RE.match(sym):
                 return self.send_json({"error": "Invalid symbol"}, 400)
             try:
                 yf_chart(sym, "1d", "1d")
@@ -1501,6 +1968,56 @@ class Handler(BaseHTTPRequestHandler):
                 cfg["settings"]["market"] = market_of(new[0])
             set_cfg(uid, cfg); wake.set()
             return self.send_json({"added": len(new), "state": public_state(uid)})
+        if path == "/api/ipos/remind":
+            iid = str(data.get("id", ""))[:80]
+            rem = cfg.setdefault("ipo_reminders", {})
+            if data.get("on"):
+                i = next((i for i in state["ipos"] if i["id"] == iid), None)
+                if not i:
+                    return self.send_json({"error": "That IPO isn't in the calendar any more"}, 404)
+                if len(rem) >= 50:
+                    return self.send_json({"error": "Up to 50 IPO reminders"}, 400)
+                rem[iid] = i
+            else:
+                rem.pop(iid, None)
+            set_cfg(uid, cfg)
+            return self.send_json({"reminders": list(rem.keys())})
+        if path.startswith("/api/journal/"):
+            parts = path.split("/")
+            sym = urllib.parse.unquote(parts[3]).upper() if len(parts) > 3 else ""
+            if not SYMBOL_RE.match(sym):
+                return self.send_json({"error": "Invalid symbol"}, 400)
+            j = cfg.setdefault("journal", {})
+            entries = j.setdefault(sym, [])
+            if len(parts) > 4 and parts[4] == "delete":
+                j[sym] = [e for e in entries if e["id"] != str(data.get("id"))]
+            else:
+                text = str(data.get("text", "")).strip()[:1000]
+                if not text:
+                    return self.send_json({"error": "Write something first"}, 400)
+                if len(entries) >= 100:
+                    return self.send_json({"error": "Up to 100 journal entries per stock"}, 400)
+                m = state["market_data"].get(sym) or {}
+                entries.append({"id": secrets.token_hex(5), "ts": time.time(), "text": text,
+                                "view": data.get("view") if data.get("view") in ("bullish", "bearish", "neutral") else "neutral",
+                                "price": m.get("price"), "currency": m.get("currency")})
+            if not j.get(sym):
+                j.pop(sym, None)
+            set_cfg(uid, cfg)
+            return self.send_json(j.get(sym, []))
+        if path == "/api/push/subscribe":
+            ep, keys = str(data.get("endpoint", ""))[:600], data.get("keys") or {}
+            if not PUSH_ON or not ep.startswith("https://") or not keys.get("p256dh") or not keys.get("auth"):
+                return self.send_json({"error": "Push notifications aren't available"}, 400)
+            if q("SELECT COUNT(*) n FROM push_subs WHERE user_id=?", (uid,))[0]["n"] >= 20:
+                return self.send_json({"error": "Too many devices. Turn notifications off on an old device first."}, 400)
+            x("DELETE FROM push_subs WHERE endpoint=?", (ep,))
+            x("INSERT INTO push_subs VALUES (?,?,?,?,?,?)", (ep, uid, str(keys["p256dh"])[:200], str(keys["auth"])[:100], time.time(),
+                                                            (self.headers.get("User-Agent") or "")[:200]))
+            return self.send_json({"ok": True})
+        if path == "/api/push/unsubscribe":
+            x("DELETE FROM push_subs WHERE endpoint=? AND user_id=?", (str(data.get("endpoint", "")), uid))
+            return self.send_json({"ok": True})
         if path == "/api/test-notify":
             fire(uid, f"test|{time.time()}", "TEST", "test", "StockPulse test alert", "Your notifications are working.", "info")
             return self.send_json({"ok": True})
@@ -1537,16 +2054,75 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(public_state(u["id"]))
         self.send_json({"error": "Not found"}, 404)
 
+    def redirect(self, to, cookies=()):
+        self.send_response(302)
+        self.send_header("Location", to)
+        for c in cookies:
+            self.send_header("Set-Cookie", c)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def google(self, path, qs):
+        """Sign in with Google (OAuth 2.0 authorization-code flow, done entirely on the server)."""
+        if not GOOGLE_ON:
+            return self.redirect("/")
+        secure = "; Secure" if self.https() else ""
+        redirect_uri = SITE_URL + "/auth/google/callback"
+        if path == "/auth/google":
+            if rate_limited(f"{self.client_ip()}|google", limit=20, window=600):
+                return self.redirect("/?error=too_many")
+            login_failures.setdefault(f"{self.client_ip()}|google", []).append(time.time())
+            state = secrets.token_urlsafe(24)
+            url = "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
+                "client_id": GOOGLE_ID, "redirect_uri": redirect_uri, "response_type": "code",
+                "scope": "openid email profile", "state": state, "prompt": "select_account"})
+            return self.redirect(url, [f"sp_oauth={state}; Path=/auth/google; HttpOnly; SameSite=Lax; Max-Age=600{secure}"])
+        if path == "/auth/google/callback":
+            c = SimpleCookie(self.headers.get("Cookie") or "")
+            want = c["sp_oauth"].value if "sp_oauth" in c else ""
+            state, code = (qs.get("state") or [""])[0], (qs.get("code") or [""])[0]
+            clear = f"sp_oauth=; Path=/auth/google; HttpOnly; SameSite=Lax; Max-Age=0{secure}"
+            if not want or not code or not hmac.compare_digest(want, state):
+                return self.redirect("/?error=google", [clear])
+            try:
+                body = urllib.parse.urlencode({"code": code, "client_id": GOOGLE_ID, "client_secret": GOOGLE_SECRET,
+                                               "redirect_uri": redirect_uri, "grant_type": "authorization_code"}).encode()
+                with urllib.request.urlopen(urllib.request.Request("https://oauth2.googleapis.com/token", data=body, method="POST"), timeout=15) as r:
+                    id_token = json.load(r)["id_token"]
+                info = http_json("https://oauth2.googleapis.com/tokeninfo?" + urllib.parse.urlencode({"id_token": id_token}))
+                ok = (info.get("aud") == GOOGLE_ID and info.get("iss") in ("accounts.google.com", "https://accounts.google.com")
+                      and str(info.get("email_verified")).lower() == "true" and int(info.get("exp", 0)) > time.time())
+                if not ok:
+                    raise ValueError("token check failed")
+            except Exception as e:
+                log_error(f"Google sign-in failed: {e}")
+                return self.redirect("/?error=google", [clear])
+            email = info["email"].strip().lower()
+            rows = q("SELECT id FROM users WHERE email=?", (email,))
+            if rows:
+                uid = rows[0]["id"]
+            else:
+                first = not all_users()
+                name = (info.get("name") or email.split("@")[0])[:60]
+                uid = x("INSERT INTO users(email, name, pw, created, config) VALUES (?,?,?,?,?)",
+                        (email, name, hash_pw(secrets.token_urlsafe(32)), time.time(),
+                         json.dumps({"watchlist": [{"symbol": s} for s in DEFAULT_WATCH]})), returning_id=PG).lastrowid
+                if first:
+                    migrate_legacy(uid)
+                wake.set()
+            token, age = new_session(uid, self.headers.get("User-Agent"), True)
+            return self.redirect("/", [clear, self.cookie(token, age)])
+        return self.redirect("/")
+
     def static(self, name, ctype):
         with open(os.path.join(PUBLIC, name), "rb") as f:
             body = f.read()
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-cache")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Cache-Control", "public, max-age=86400" if name.endswith(".png") else "no-cache")
+        if name == "sw.js":
+            self.send_header("Service-Worker-Allowed", "/")
         self.end_headers()
         self.wfile.write(body)
 
@@ -1579,6 +2155,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     threading.Thread(target=engine, daemon=True).start()
+    threading.Thread(target=keep_awake, daemon=True).start()
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     srv.daemon_threads = True
     print(f"StockPulse running at http://localhost:{PORT}  (Ctrl+C to stop)", flush=True)

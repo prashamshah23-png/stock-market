@@ -43,9 +43,14 @@ const IC = {
   gauge: '<path d="m12 14 4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/>',
   mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
   minus: '<path d="M5 12h14"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+  rocket: '<path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.9A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2z"/><path d="M9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+  google: '<path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z" fill="#4285F4" stroke="none"/><path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z" fill="#34A853" stroke="none"/><path d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2z" fill="#FBBC05" stroke="none"/><path d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10C7.2 7.7 9.4 5.9 12 5.9z" fill="#EA4335" stroke="none"/>',
 };
 const icon = (n, extra = '') => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${extra}>${IC[n] || ''}</svg>`;
-const KIND_ICON = { target: 'target', position: 'briefcase', move: 'activity', spike: 'zap', drop: 'down', gap: 'updown', rsi: 'activity', '52w': 'mountain', cross: 'cross', volume: 'bars', opportunity: 'target', test: 'bell', rule: 'sliders', news: 'news', earnings: 'calendar' };
+const KIND_ICON = { ipo: 'rocket', ipo_new: 'rocket', dividend: 'briefcase', digest: 'list', target: 'target', position: 'briefcase', move: 'activity', spike: 'zap', drop: 'down', gap: 'updown', rsi: 'activity', '52w': 'mountain', cross: 'cross', volume: 'bars', opportunity: 'target', test: 'bell', rule: 'sliders', news: 'news', earnings: 'calendar' };
 
 /* ---------------------------------------------------------------- helpers */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -111,7 +116,7 @@ let route = 'watchlist', alertFilter = 'all', sortKey = store.get('sp_sort', 'cu
 let soundOn = store.get('sp_sound', '1') === '1';
 let deviceNotif = store.get('sp_notify_device', '1') === '1';   // per device/browser, not per account
 let lastPx = {}, openSym = null, chartRange = '1y', chartData = null, chartView = null, chartCur = null;
-let chartOpts = (() => { try { return { type: 'line', sma50: true, sma200: true, vol: true, rsi: false, ...JSON.parse(store.get('sp_chart', '{}')) }; } catch { return { type: 'line', sma50: true, sma200: true, vol: true, rsi: false }; } })();
+let chartOpts = (() => { try { return { type: 'line', sma50: true, sma200: true, vol: true, rsi: false, levels: true, ...JSON.parse(store.get('sp_chart', '{}')) }; } catch { return { type: 'line', sma50: true, sma200: true, vol: true, rsi: false }; } })();
 
 /* ================================================================ AUTH */
 const ART = `<svg class="art" viewBox="0 0 520 260" aria-hidden="true">
@@ -186,6 +191,7 @@ function renderAuth(mode = 'login', prefill = {}) {
       <form class="card" id="authForm" novalidate>
         <h1>${signup ? 'Create your account' : 'Welcome back'}</h1>
         <p class="lead">${signup ? 'Your watchlist, alerts and settings are saved to your account.' : 'Sign in to see your watchlist and alerts.'}</p>
+        ${PARAMS.get('error') === 'google' ? `<div class="formerr" role="alert">Google sign-in didn't work. Try again, or use your email and password.</div>` : ''}
         ${PENDING_LIST ? `<div class="banner" style="margin-bottom:14px">${icon('share')}<span style="flex:1">Someone shared a watchlist with you. ${signup ? 'Create a free account' : 'Sign in'} to add it to yours.</span></div>` : ''}
         <div class="formerr hidden" id="formErr" role="alert"></div>
         ${signup ? `<label class="field"><span>Name</span><input class="input" name="name" autocomplete="name" required maxlength="60" value="${esc(prefill.name || '')}"><small class="help err hidden" data-err="name"></small></label>` : ''}
@@ -198,7 +204,9 @@ function renderAuth(mode = 'login', prefill = {}) {
         </label>
         ${signup && CFG.invite_required ? `<label class="field"><span>Invite code</span><input class="input" name="invite" autocomplete="off" required value="${esc(prefill.invite || new URLSearchParams(location.search).get('invite') || '')}"><small class="help">Ask the person who shared StockPulse with you.</small><small class="help err hidden" data-err="invite"></small></label>` : ''}
         ${signup ? '' : `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><label class="check"><input type="checkbox" name="remember" checked>Keep me signed in for 30 days</label><button type="button" class="linkbtn" id="forgotBtn" style="font-size:13px;margin-bottom:14px">Forgot password?</button></div>`}
-        <button class="btn primary" style="width:100%;height:42px" id="authBtn">${signup ? 'Create account' : 'Sign in'}</button>
+        <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+        <button class="btn primary" style="width:100%;height:44px" id="authBtn">${signup ? 'Create account' : 'Sign in'}</button>
+        ${CFG.google ? `<div class="or"><span>or</span></div><a class="btn" style="width:100%;height:44px;justify-content:center" href="/auth/google">${icon('google')}Continue with Google</a>` : ''}
         <p class="switchline">${signup ? 'Already have an account?' : 'New to StockPulse?'} <button type="button" class="linkbtn" id="authSwitch">${signup ? 'Sign in' : 'Create an account'}</button></p>
         <p class="legal">Your password is stored as a salted PBKDF2 hash${CFG.cloud ? '' : ' on this computer'}. StockPulse only watches prices and sends alerts. It never buys or sells anything, and its signals are not financial advice.</p>
       </form>
@@ -218,7 +226,7 @@ function renderAuth(mode = 'login', prefill = {}) {
   f.onsubmit = async e => {
     e.preventDefault();
     $$('[data-err]').forEach(x => x.classList.add('hidden')); $$('.input', f).forEach(x => x.classList.remove('err')); $('#formErr').classList.add('hidden');
-    const body = { email: f.email.value.trim(), password: f.password.value };
+    const body = { email: f.email.value.trim(), password: f.password.value, website: f.website.value, ft: CFG.ft };
     if (signup) { body.name = f.name.value.trim(); if (f.invite) body.invite = f.invite.value.trim(); } else body.remember = f.remember.checked;
     if (signup && f.invite && !body.invite) return bad('invite', 'Enter your invite code');
     const bad = (field, msg) => { const el = $(`[data-err="${field}"]`); if (el) { el.textContent = msg; el.classList.remove('hidden'); f[field].classList.add('err'); f[field].focus(); } else { $('#formErr').textContent = msg; $('#formErr').classList.remove('hidden'); } };
@@ -229,7 +237,7 @@ function renderAuth(mode = 'login', prefill = {}) {
     const btn = $('#authBtn'); btn.disabled = true; btn.textContent = signup ? 'Creating account…' : 'Signing in…';
     try {
       const r = await api('/api/auth/' + (signup ? 'signup' : 'login'), { body });
-      ME = r.user; startApp();
+      ME = r.user; if (location.pathname === '/admin') renderAdminPage(); else startApp();
     } catch (err) {
       btn.disabled = false; btn.textContent = signup ? 'Create account' : 'Sign in';
       bad(err.field || '_form', err.message);
@@ -240,12 +248,12 @@ function renderAuth(mode = 'login', prefill = {}) {
 function signedOut() { if (ME) toast({ title: 'You were signed out', body: 'Sign in again to keep getting alerts here.', level: 'info' }); renderAuth('login'); }
 
 /* ================================================================ APP SHELL */
-const NAV_BASE = [['watchlist', 'Watchlist', 'list'], ['opportunities', 'Opportunities', 'target'], ['alerts', 'Alerts', 'bell'], ['settings', 'Settings', 'sliders'], ['account', 'Account', 'user']];
+const NAV_BASE = [['watchlist', 'Watchlist', 'list'], ['markets', 'Markets', 'grid'], ['opportunities', 'Setups', 'target'], ['alerts', 'Alerts', 'bell'], ['settings', 'Settings', 'sliders'], ['account', 'Account', 'user']];
 let NAV = NAV_BASE;
 
 function startApp() {
-  NAV = ME && ME.admin ? [...NAV_BASE, ['admin', 'Admin', 'gauge']] : NAV_BASE;
-  const tabs = NAV.filter(n => n[0] !== 'admin');   // keep the phone tab bar to 5 items
+  NAV = NAV_BASE;
+  const tabs = NAV.filter(n => n[0] !== 'account');   // phone tab bar: account lives under Settings
   root.innerHTML = `<div class="app">
     <aside class="side">
       <div class="brand"><img src="/icon.svg" alt="">StockPulse</div>
@@ -269,6 +277,9 @@ function startApp() {
   connect(); loadAlerts();
   onRoute();
   if (PENDING_LIST) showImport(PENDING_LIST);
+  initSW();
+  const want = PARAMS.get('open');
+  if (want) { cleanUrl(); const t = setInterval(() => { if (S) { clearInterval(t); openDrawer(want.toUpperCase()); } }, 300); setTimeout(() => clearInterval(t), 15000); }
 }
 
 /* ---------- shared watchlists */
@@ -300,7 +311,7 @@ async function shareList() {
     });
   } catch (e) { toast({ title: 'Could not share', body: e.message, level: 'high' }); }
 }
-const mktToggle = () => `<div class="seg mkt" role="group" aria-label="Market">${[['US', 'US'], ['IN', 'India']].map(([k, l]) => `<button data-mkt="${k}" class="${S.market_code === k ? 'on' : ''}" aria-pressed="${S.market_code === k}">${l}</button>`).join('')}</div>`;
+const mktToggle = () => `<div class="seg mkt" role="group" aria-label="Market">${[['US', 'US'], ['IN', 'India'], ['CRYPTO', 'Crypto']].map(([k, l]) => `<button data-mkt="${k}" class="${S.market_code === k ? 'on' : ''}" aria-pressed="${S.market_code === k}">${l}</button>`).join('')}</div>`;
 function bindMkt() {
   $$('[data-mkt]').forEach(b => b.onclick = async () => {
     if (S.market_code === b.dataset.mkt) return;
@@ -334,6 +345,7 @@ function connect() {
   es = new EventSource('/api/stream');
   es.addEventListener('state', e => { S = JSON.parse(e.data); renderView(); });
   es.addEventListener('alert', e => onAlert(JSON.parse(e.data)));
+  es.addEventListener('digest', e => notifyHere(JSON.parse(e.data)));
   es.onerror = async () => {
     const d = $('#mdot'); if (d) { d.className = 'dot off'; $('#mlabel').textContent = 'Reconnecting…'; }
     try { const r = await fetch('/api/auth/me'); if (r.status === 401) { closeStream(); signedOut(); } } catch {}
@@ -353,7 +365,7 @@ function renderView(force) {
   else if (route === 'alerts') { if (force || !$('#alertList')) { v.innerHTML = alertsShell(); bindAlerts(); } paintAlerts(); }
   else if (route === 'settings') { if (force || !$('#settingsView')) { v.innerHTML = settingsView(); bindSettings(); } syncSettings(); }
   else if (route === 'account') { if (force || !$('#accountView')) { v.innerHTML = accountView(); bindAccount(); } }
-  else if (route === 'admin') { if (force || !$('#adminView')) loadAdmin(); }
+  else if (route === 'markets') { if (force || !$('#marketsView')) { v.innerHTML = marketsShell(); bindMarkets(); } paintSectors(); }
   if (openSym) paintDrawerHead();
 }
 
@@ -380,7 +392,7 @@ function watchlistShell() {
     <div class="cols">
       <section class="panel">
         <div class="panel-h"><h2>Watchlist</h2><span class="t3" id="wlCount" style="font-size:13px"></span><div class="spacer"></div>
-          <div class="search">${icon('search')}<input class="input" id="addInput" placeholder="Add a stock: name or ticker" autocomplete="off" aria-label="Add a stock"><div class="sugg hidden" id="sugg"></div></div>
+          <div class="search">${icon('search')}<input class="input" id="addInput" placeholder="${S.market_code === 'CRYPTO' ? 'Add a coin, e.g. Bitcoin' : S.market_code === 'IN' ? 'Add a stock, ETF or mutual fund' : 'Add a stock or ETF'}" autocomplete="off" aria-label="Add to watchlist"><div class="sugg hidden" id="sugg"></div></div>
         </div>
         <div class="thead">
           <span class="label" data-sort="sym">Stock</span><span class="label" data-sort="chg">Today</span><span class="label" style="text-align:right" data-sort="price">Price</span>
@@ -507,6 +519,93 @@ function bindSearch(inp) {
   }
 }
 
+/* ---------- markets: sector heatmap + IPO calendar */
+let mktTab = store.get('sp_mtab', 'sectors'), heatPeriod = 'change_pct', SECT = null, IPOS = null, ipoFilter = null, sectTimer = 0;
+const fday = d => d ? new Date(d + 'T12:00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : '—';
+const daysTo = d => d ? Math.round((new Date(d + 'T12:00:00') - new Date(new Date().toDateString() + ' 12:00')) / 864e5) : null;
+function marketsShell() {
+  return `<div id="marketsView"><div class="top"><div><h1>Markets</h1><div class="sub">How each part of the market is doing, and IPOs coming up.</div></div><div class="spacer"></div>${mktToggle()}</div>
+    <div class="tabs" id="mTabs" role="tablist"><button data-t="sectors" role="tab">${icon('grid')}Sectors</button><button data-t="ipos" role="tab">${icon('rocket')}Upcoming IPOs</button></div>
+    <div id="mBody"></div></div>`;
+}
+function bindMarkets() {
+  bindMkt();
+  $$('#mTabs button').forEach(b => b.onclick = () => { mktTab = b.dataset.t; store.set('sp_mtab', mktTab); paintMarkets(true); });
+  SECT = null; ipoFilter = null;
+  paintMarkets(true);
+}
+function paintSectors() { if (route === 'markets' && mktTab === 'sectors' && Date.now() - sectTimer > 60000) loadSectors(); }
+function paintMarkets(fetchNow) {
+  $$('#mTabs button').forEach(b => { b.classList.toggle('on', b.dataset.t === mktTab); b.setAttribute('aria-selected', b.dataset.t === mktTab); });
+  if (mktTab === 'sectors') { drawSectors(); if (fetchNow) loadSectors(); } else { drawIpos(); if (fetchNow || !IPOS) loadIpos(); }
+}
+async function loadSectors() {
+  sectTimer = Date.now();
+  try { SECT = await api('/api/sectors?market=' + S.market_code); } catch { SECT = { sectors: [] }; }
+  drawSectors();
+}
+function heatStyle(v) {
+  if (v == null) return '';
+  const scale = heatPeriod === 'change_pct' ? 3 : heatPeriod === 'chg_5d' ? 6 : 12;
+  return `--a:${Math.round(10 + Math.min(1, Math.abs(v) / scale) * 55)}%;--c:${v >= 0 ? 'var(--up)' : 'var(--down)'}`;
+}
+function drawSectors() {
+  const b = $('#mBody'); if (!b || mktTab !== 'sectors') return;
+  const list = (SECT && SECT.sectors) || [], k = heatPeriod;
+  const src = S.market_code === 'US' ? 'US sectors are tracked through their sector funds (XLK for technology, XLF for financials…).'
+    : S.market_code === 'IN' ? 'India sectors use the NSE sector indices (NIFTY IT, BANK NIFTY…).' : 'The 12 largest coins.';
+  b.innerHTML = `<div class="ctools"><div class="seg" id="hp">${[['change_pct', 'Today'], ['chg_5d', '5 days'], ['chg_1m', '1 month']].map(([kk, l]) => `<button data-k="${kk}" class="${kk === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="spacer"></div><span class="t3 small">${SECT && SECT.updated ? 'Updated ' + ago(SECT.updated) : 'Loading…'}</span></div>
+    <div class="heat">${list.length ? [...list].sort((a, c) => (c[k] ?? -999) - (a[k] ?? -999)).map(x => `<button class="cell" data-open="${esc(x.symbol)}" style="${heatStyle(x[k])}">
+        <span class="nm">${esc(x.name)}</span><span class="v num">${arrow(x[k])}${pct(x[k])}</span><span class="sy mono">${esc(x.symbol.replace(/^\^/, ''))}</span></button>`).join('')
+      : `<div class="empty" style="grid-column:1/-1">${SECT ? 'Sector data is loading on the server. It appears within a minute.' : 'Loading…'}</div>`}</div>
+    <p class="note">${src} Green means up and red means down; the stronger the colour, the bigger the move. Tap a tile for its chart.</p>`;
+  $$('#hp button').forEach(x => x.onclick = () => { heatPeriod = x.dataset.k; drawSectors(); });
+  $$('#mBody [data-open]').forEach(x => x.onclick = () => openDrawer(x.dataset.open));
+}
+async function loadIpos() {
+  try { IPOS = await api('/api/ipos'); } catch { IPOS = { ipos: [], reminders: [] }; }
+  drawIpos();
+}
+function drawIpos() {
+  const b = $('#mBody'); if (!b || mktTab !== 'ipos') return;
+  if (!ipoFilter) ipoFilter = S.market_code === 'IN' ? 'IN' : 'US';
+  const rem = new Set((IPOS && IPOS.reminders) || []);
+  const all = (IPOS && IPOS.ipos) || [];
+  const today = new Date().toISOString().slice(0, 10);
+  const inGroup = (i, f) => f === 'US' ? i.market === 'US' : f === 'IN' ? i.market === 'IN' && i.segment !== 'SME' : i.market === 'IN' && i.segment === 'SME';
+  const list = all.filter(i => inGroup(i, ipoFilter)).filter(i => (i.close_date || i.list_date || today) >= today);
+  const count = f => all.filter(i => inGroup(i, f)).length;
+  const status = i => {
+    if (i.market === 'IN') {
+      const o = daysTo(i.open_date), c = daysTo(i.close_date);
+      if (o != null && o <= 0 && c != null && c >= 0) return ['live', c === 0 ? 'Last day today' : `Open · closes in ${c} day${c > 1 ? 's' : ''}`];
+      if (o != null && o > 0) return ['soon', o === 1 ? 'Opens tomorrow' : `Opens in ${o} days`];
+      return ['', i.status || ''];
+    }
+    const d = daysTo(i.list_date);
+    return d === 0 ? ['live', 'Expected today'] : d === 1 ? ['soon', 'Expected tomorrow'] : d > 1 ? ['soon', `In ${d} days`] : ['', i.status || 'Expected'];
+  };
+  b.innerHTML = `<div class="ctools"><div class="seg" id="ipoF">${[['US', 'US'], ['IN', 'India'], ['SME', 'India SME']].map(([k, l]) => `<button data-f="${k}" class="${k === ipoFilter ? 'on' : ''}">${l} <span class="t3">${count(k)}</span></button>`).join('')}</div>
+      <div class="spacer"></div><span class="t3 small">${IPOS && IPOS.updated ? 'Updated ' + ago(IPOS.updated) : IPOS ? 'Loading on the server…' : 'Loading…'}</span></div>
+    <div class="ipos">${list.length ? list.map(i => { const [cls, st] = status(i); const on = rem.has(i.id); return `<article class="ipo">
+        <div class="ipo-main"><div class="ipo-name">${esc(i.name)}</div><div class="t3 small"><span class="mono">${esc(i.symbol)}</span> · ${esc(i.exchange)}</div></div>
+        <div class="ipo-dates">${i.market === 'IN' ? `<div><b>Opens</b>${fday(i.open_date)}</div><div><b>Closes</b>${fday(i.close_date)}</div>${i.price ? `<div><b>Price band</b>${esc(i.price)}</div>` : ''}${i.subscribed ? `<div><b>Subscribed</b>${esc(i.subscribed)}×</div>` : ''}`
+          : `<div><b>Expected</b>${fday(i.list_date)}</div><div><b>Status</b>${esc(i.status || 'Expected')}</div>`}</div>
+        <div class="ipo-act">${st ? `<span class="pill ${cls}">${esc(st)}</span>` : ''}<button class="btn sm ${on ? '' : 'primary'}" data-rem="${esc(i.id)}" aria-pressed="${on}">${on ? icon('check') + 'Reminder set' : icon('bell') + 'Remind me'}</button></div>
+      </article>`; }).join('') : `<div class="empty">${IPOS ? 'No upcoming IPOs here right now. New ones appear automatically.' : 'Loading…'}</div>`}</div>
+    <p class="note">${ipoFilter === 'US' ? 'US IPO dates come from Yahoo Finance and are estimates; companies often move them. Reminders arrive the day before and the morning of the expected first trading day.'
+      : 'Indian IPO dates and price bands come from NSE. Reminders arrive the day it opens and on the last day to apply. Apply through your broker or bank app (UPI); StockPulse never applies for you.'}</p>`;
+  $$('#ipoF button').forEach(x => x.onclick = () => { ipoFilter = x.dataset.f; drawIpos(); });
+  $$('[data-rem]').forEach(x => x.onclick = async () => {
+    const on = !rem.has(x.dataset.rem); x.disabled = true;
+    try {
+      const r = await api('/api/ipos/remind', { body: { id: x.dataset.rem, on } }); IPOS.reminders = r.reminders; drawIpos();
+      toast({ title: on ? 'Reminder set' : 'Reminder removed', body: on ? 'You\'ll get an alert when it opens and before it closes.' : '', level: 'info' });
+    } catch (e) { x.disabled = false; toast({ title: 'Could not save reminder', body: e.message, level: 'high' }); }
+  });
+}
+
 /* ---------- opportunities */
 function opportunitiesView() {
   const inWl = new Set(S.watchlist.map(w => w.symbol));
@@ -563,12 +662,60 @@ function onAlert(a) {
   ALERTS.unshift(a);
   if (route === 'alerts') paintAlerts();
   else if (route === 'watchlist' && $('#railAlerts')) $('#railAlerts').innerHTML = ALERTS.slice(0, 6).map(alertItem).join('');
+  if (!a.quiet) notifyHere(a);       // quiet = bundled into a digest that arrives separately
+}
+function notifyHere(a) {
   toast(a);
   if (soundOn) beep(a.level);
-  if (deviceNotif && 'Notification' in window && Notification.permission === 'granted' && document.hidden) {
-    try { const n = new Notification(a.title, { body: a.body, icon: '/icon.svg', tag: a.id }); n.onclick = () => { focus(); if (a.symbol !== 'TEST') openDrawer(a.symbol); }; } catch {}
+  // with background push on, the service worker already shows the system notification
+  if (!PUSH_SUB && deviceNotif && 'Notification' in window && Notification.permission === 'granted' && document.hidden) {
+    try { const n = new Notification(a.title, { body: a.body, icon: '/icon-192.png', tag: a.id }); n.onclick = () => { focus(); if (!['TEST', 'DIGEST'].includes(a.symbol)) openDrawer(a.symbol); }; } catch {}
   }
 }
+
+/* ---------- phone / desktop push + install */
+let SWREG = null, PUSH_SUB = null, installEvt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (route === 'settings') renderView(true); });
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pushSupported = () => !!(CFG.push && CFG.vapid && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window);
+const urlB64 = str => { const b = atob((str + '='.repeat((4 - str.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function initSW() {
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    SWREG = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    PUSH_SUB = SWREG.pushManager ? await SWREG.pushManager.getSubscription() : null;
+    if (PUSH_SUB && deviceNotif) await api('/api/push/subscribe', { body: PUSH_SUB.toJSON() });   // link this device to whoever is signed in
+    else if (!PUSH_SUB && deviceNotif && pushSupported() && Notification.permission === 'granted') await enablePush(true);
+  } catch {}
+  if (route === 'settings') renderView(true);
+}
+async function enablePush(quiet) {
+  if (!('Notification' in window)) return false;
+  if (Notification.permission !== 'granted') {
+    const r = await Notification.requestPermission();
+    if (r !== 'granted') { renderView(true); return false; }
+  }
+  deviceNotif = true; store.set('sp_notify_device', '1');
+  if (pushSupported()) {
+    try {
+      SWREG = SWREG || await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+      await navigator.serviceWorker.ready;
+      PUSH_SUB = (await SWREG.pushManager.getSubscription()) || (await SWREG.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(CFG.vapid) }));
+      await api('/api/push/subscribe', { body: PUSH_SUB.toJSON() });
+      if (!quiet) toast({ title: 'Notifications are on for this device', body: 'Alerts reach you even when StockPulse is closed.', level: 'info' });
+    } catch (e) { if (!quiet) toast({ title: 'Pop-ups are on, but background alerts failed', body: 'Alerts will show while StockPulse is open. ' + (e.message || ''), level: 'high' }); }
+  }
+  renderView(true);
+  return true;
+}
+async function disablePush() {
+  deviceNotif = false; store.set('sp_notify_device', '0');
+  try { if (PUSH_SUB) { await api('/api/push/unsubscribe', { body: { endpoint: PUSH_SUB.endpoint } }); await PUSH_SUB.unsubscribe(); } } catch {}
+  PUSH_SUB = null;
+  renderView(true);
+}
+async function unlinkDevice() { try { if (PUSH_SUB) await api('/api/push/unsubscribe', { body: { endpoint: PUSH_SUB.endpoint } }); } catch {} }
 let actx;
 function beep(level) {
   try {
@@ -581,26 +728,30 @@ function beep(level) {
     });
   } catch {}
 }
-async function askNotif() {
-  if (!('Notification' in window)) return;
-  const r = await Notification.requestPermission();
-  if (r === 'granted') { deviceNotif = true; store.set('sp_notify_device', '1'); }
-  renderView(true);
-}
+async function askNotif() { await enablePush(false); }
 
 /* ---------- settings */
 const NUM = (k, t, h, step = 'any') => `<div class="set"><div><div class="t">${t}</div><div class="h">${h}</div></div><input class="input num" type="number" step="${step}" data-s="${k}" aria-label="${t}"></div>`;
 const SW = (k, t, h) => `<div class="set"><div><div class="t">${t}</div><div class="h">${h}</div></div><label class="switch"><input type="checkbox" data-s="${k}" aria-label="${t}"><i></i></label></div>`;
 function settingsView() {
   const p = 'Notification' in window ? Notification.permission : 'unsupported';
-  return `<div id="settingsView"><div class="top"><div><h1>Settings</h1><div class="sub">Changes save automatically.</div></div><div class="spacer"></div><span class="t3" id="saved" style="font-size:13px"></span></div>
+  const devHelp = p === 'granted' ? (deviceNotif ? (PUSH_SUB ? 'On. Alerts reach this device even when StockPulse is closed.' : 'On. Pop-ups appear while StockPulse is open in the background.') : 'Off for this device. Your other devices are not affected.')
+    : p === 'denied' ? 'Blocked by your browser. Allow notifications for this site in the browser settings, then come back.'
+    : p === 'unsupported' ? (isIOS() && !isStandalone() ? 'On iPhone, first add StockPulse to your Home Screen (below), then open it from there.' : 'This browser does not support notifications.')
+    : 'Get alerts on this device, even when StockPulse is closed.';
+  const installRow = isStandalone() ? '' : installEvt
+    ? `<div class="set"><div><div class="t">${icon('download', 'class="i ti"')}Install StockPulse as an app</div><div class="h">Opens like a normal app with its own icon. Recommended on phones.</div></div><button class="btn sm primary" id="installBtn">Install</button></div>`
+    : isIOS() ? `<div class="set"><div><div class="t">${icon('download', 'class="i ti"')}Add to Home Screen</div><div class="h">In Safari tap the Share button, then <b>Add to Home Screen</b>. Open StockPulse from that icon to get notifications on iPhone.</div></div></div>` : '';
+  return `<div id="settingsView"><div class="top"><div><h1>Settings</h1><div class="sub">Changes save automatically.</div></div><div class="spacer"></div><span class="t3" id="saved" style="font-size:13px"></span><a class="btn" href="#/account">${icon('user')}Account</a></div>
   <div class="grid2">
     <section class="panel"><div class="panel-h"><h2>Where to notify me</h2></div><div class="panel-b" style="padding-top:4px">
-      <div class="set"><div><div class="t">Notifications on this device</div><div class="h">${p === 'granted' ? (deviceNotif ? 'On for this device. Pop-ups appear when StockPulse is in the background.' : 'Off for this device. Your other devices are not affected.') : p === 'denied' ? 'Blocked by your browser. Allow notifications for this site in the browser settings, then come back.' : p === 'unsupported' ? 'This browser does not support notifications.' : 'Get pop-ups on this device while StockPulse is open in the background.'}</div></div>
+      <div class="set"><div><div class="t">Notifications on this device</div><div class="h">${devHelp}</div></div>
         ${p === 'granted' ? `<label class="switch"><input type="checkbox" id="devNotif" ${deviceNotif ? 'checked' : ''} aria-label="Notifications on this device"><i></i></label>` : `<button class="btn sm ${p === 'default' ? 'primary' : ''}" id="bnBtn" ${p === 'denied' || p === 'unsupported' ? 'disabled' : ''}>Turn on</button>`}</div>
       <div class="set"><div><div class="t">Alert sound on this device</div><div class="h">A short beep when an alert arrives while StockPulse is open.</div></div>
         <label class="switch"><input type="checkbox" id="devSound" ${soundOn ? 'checked' : ''} aria-label="Alert sound on this device"><i></i></label></div>
       ${CFG.desktop_toasts ? SW('desktop_toast', 'Windows pop-ups', 'Work even with the browser closed, as long as StockPulse is running.') : ''}
+      ${installRow}
+      ${SW('smart_digest', 'Smart summary', 'Bundle small alerts (RSI, volume, news…) into one notification per check. Price targets, your rules and big drops still arrive instantly.')}
       ${SW('quiet', 'Mute everything', 'Alerts are still saved to your Alerts page.')}
       <div class="set" style="flex-direction:column;align-items:stretch"><div><div class="t">${icon('phone', 'style="width:14px;height:14px;vertical-align:-2px;margin-right:4px"')}Phone push (optional, free)</div>
         <div class="h">Install the <b>ntfy</b> app, subscribe to a hard-to-guess topic, then paste the same topic here. Anyone who knows the topic can read it, so keep it random.</div></div>
@@ -623,6 +774,9 @@ function settingsView() {
       ${NUM('volume_mult', 'Unusual volume (× average)', 'Projected volume vs the 20-day average.', '0.1')}
       ${SW('earnings_alerts', 'Earnings alerts', 'A heads-up the day before and the day a stock you watch reports results.')}
       ${SW('news_alerts', 'News alerts', 'Fresh headlines about stocks you watch (at most 3 per stock a day).')}
+      ${SW('dividend_alerts', 'Dividends and splits', 'When a stock you watch pays a dividend or splits its shares.')}
+      ${SW('ipo_alerts', 'New IPO alerts', 'When a new IPO in your market is coming in the next two weeks. Set reminders on the Markets page.')}
+      ${SW('ipo_sme', 'Include small (SME) IPOs in India', 'Smaller, riskier listings on NSE Emerge. Off by default.')}
       ${SW('scanner_enabled', 'Opportunity scanner', 'Check the major stocks of your market for setups.')}
       ${SW('scanner_notify', 'Notify me about new setups', 'Only setups at or above the minimum score.')}
       ${NUM('min_scanner_score', 'Minimum setup score', 'Higher = fewer, stronger setups.', '1')}
@@ -645,7 +799,8 @@ function bindSettings() {
     catch (e) { toast({ title: 'Could not save', body: e.message, level: 'high' }); }
   }));
   const bn = $('#bnBtn'); if (bn) bn.onclick = askNotif;
-  const dn = $('#devNotif'); if (dn) dn.onchange = () => { deviceNotif = dn.checked; store.set('sp_notify_device', deviceNotif ? '1' : '0'); renderView(true); };
+  const dn = $('#devNotif'); if (dn) dn.onchange = () => dn.checked ? enablePush(false) : disablePush();
+  const ib = $('#installBtn'); if (ib) ib.onclick = async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; renderView(true); };
   const ds = $('#devSound'); if (ds) ds.onchange = () => { soundOn = ds.checked; store.set('sp_sound', soundOn ? '1' : '0'); paintChrome(); if (soundOn) beep('info'); };
   $('#genTopic').onclick = () => { const el = $('[data-s="ntfy_topic"]'); const a = new Uint8Array(6); crypto.getRandomValues(a); el.value = 'stockpulse-' + [...a].map(b => b.toString(36).padStart(2, '0')).join('').slice(0, 10); el.dispatchEvent(new Event('change')); };
   $('#testBtn').onclick = () => api('/api/test-notify', { body: {} });
@@ -667,7 +822,7 @@ function accountView() {
     <section class="panel"><div class="panel-h"><h2>Sessions</h2></div><div class="panel-b">
       <p class="help" style="margin-top:0">Signed in as <b style="color:var(--text)">${esc(ME.email)}</b>.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="logoutBtn">${icon('logout')}Sign out</button><button class="btn quiet" id="logoutAll">Sign out of all devices</button></div>
-      <p class="help" style="margin-bottom:0">${ME.admin ? `<a href="#/admin">Admin dashboard</a> · ` : ''}<a href="/status" target="_blank" rel="noopener">Service status</a></p></div></section>
+      <p class="help" style="margin-bottom:0"><a href="/status" target="_blank" rel="noopener">Service status</a></p></div></section>
     <section class="panel" style="border-color:var(--down-fill)"><div class="panel-h"><h2 style="color:var(--down)">Delete account</h2></div><form class="panel-b" id="delForm">
       <p class="help" style="margin-top:0">Permanently deletes your account, watchlist, settings and alert history. This cannot be undone.</p>
       <label class="field"><span>Enter your password to confirm</span><input class="input" name="password" type="password" autocomplete="current-password"><small class="help err hidden" data-err="password"></small></label>
@@ -684,8 +839,8 @@ function bindAccount() {
     try { await api('/api/account/password', { body: { current: f.current.value, new: f.new.value } }); f.reset(); toast({ title: 'Password updated', body: 'Other devices were signed out.', level: 'info' }); }
     catch (err) { showErr(f, err.field || 'current', err.message); }
   };
-  $('#logoutBtn').onclick = async () => { await api('/api/auth/logout', { body: {} }); ME = null; renderAuth('login'); };
-  $('#logoutAll').onclick = async () => { if (!confirm('Sign out on every device, including this one?')) return; await api('/api/account/logout-all', { body: {} }); ME = null; renderAuth('login'); };
+  $('#logoutBtn').onclick = async () => { await unlinkDevice(); await api('/api/auth/logout', { body: {} }); ME = null; renderAuth('login'); };
+  $('#logoutAll').onclick = async () => { if (!confirm('Sign out on every device, including this one?')) return; await unlinkDevice(); await api('/api/account/logout-all', { body: {} }); ME = null; renderAuth('login'); };
   $('#delForm').onsubmit = async e => {
     e.preventDefault(); const f = e.target; clear(f);
     if (!f.password.value) return showErr(f, 'password', 'Enter your password');
@@ -713,6 +868,9 @@ function openDrawer(sym) {
       <button class="tog" data-o="sma200"><i style="background:var(--primary)"></i>200-day</button>
       <button class="tog" data-o="vol"><i style="background:var(--text-3)"></i>Volume</button>
       <button class="tog" data-o="rsi"><i style="background:var(--text-2)"></i>RSI</button>
+      <button class="tog" data-o="levels"><i style="background:var(--text-3)"></i>Levels</button>
+      <button class="tog" id="cmpBtn">${icon('plus')}Compare</button>
+      <span id="cmpChips" class="cmpchips"></span>
       <div class="spacer"></div>
       <button class="btn quiet sm icon" id="zOut" aria-label="Zoom out" title="Zoom out">${icon('minus')}</button>
       <button class="btn quiet sm icon" id="zIn" aria-label="Zoom in" title="Zoom in">${icon('plus')}</button>
@@ -723,6 +881,7 @@ function openDrawer(sym) {
     <div class="kv" id="dkv"></div>
     ${w ? `<form id="wForm">
       <div class="sec">${icon('target')}<h2 style="margin:0;font-size:16px">My alerts for <span class="mono">${esc(sym)}</span></h2></div>
+      <div id="lvls" class="lvls"><span class="help">Finding support and resistance…</span></div>
       <div class="f2"><label class="field"><span>Notify me when price rises above</span><input class="input num" name="above" type="number" step="any" placeholder="e.g. 250" value="${w.above ?? ''}"></label>
       <label class="field"><span>Notify me when price falls below</span><input class="input num" name="below" type="number" step="any" placeholder="e.g. 180" value="${w.below ?? ''}"></label></div>
       <div class="sec">${icon('briefcase')}<h2 style="margin:0;font-size:16px">My position <span class="t3" style="font-weight:400;font-size:13px">optional, tracks P&amp;L</span></h2></div>
@@ -743,6 +902,11 @@ function openDrawer(sym) {
         <button class="btn primary" type="button" id="rAdd">${icon('plus')}Add</button>
       </div>`
       : `<button class="btn primary" id="addW">${icon('plus')}Add to watchlist</button>`}
+    <div class="sec">${icon('book')}<h2 style="margin:0;font-size:16px">Journal</h2><span class="t3" style="font-size:13px">private notes, with the price when you wrote them</span></div>
+    <form id="jForm" class="jform"><textarea class="input" name="text" rows="2" maxlength="1000" placeholder="Why are you watching ${esc(sym)}? What would make you change your mind?"></textarea>
+      <div class="jrow"><div class="seg" id="jView"><button type="button" data-v="bullish">Bullish</button><button type="button" data-v="neutral" class="on">Neutral</button><button type="button" data-v="bearish">Bearish</button></div>
+      <button class="btn primary sm">Add entry</button></div></form>
+    <div id="journal"></div>
     <div class="sec">${icon('bars')}<h2 style="margin:0;font-size:16px">How did signals do on ${esc(sym)}?</h2><span class="t3" style="font-size:13px">last 5 years</span></div>
     <div id="bt"><div class="help">Crunching 5 years of prices…</div></div>
     <div class="sec">${icon('news')}<h2 style="margin:0;font-size:16px">Latest news</h2></div><div class="news" id="news"><div class="help">Loading…</div></div>
@@ -788,7 +952,47 @@ function openDrawer(sym) {
     };
     $('#delW').onclick = async () => { if (!confirm(`Remove ${sym} from your watchlist? Its targets and position will be deleted.`)) return; S = await api('/api/watchlist/' + encodeURIComponent(sym), { method: 'DELETE' }); closeDrawer(); renderView(true); };
   } else $('#addW').onclick = async () => { try { S = await api('/api/watchlist', { body: { symbol: sym } }); closeDrawer(); renderView(true); toast({ title: `${sym} added`, level: 'info' }); } catch (e) { toast({ title: 'Could not add', body: e.message, level: 'high' }); } };
-  loadChart(); loadNews(sym); loadBacktest(sym);
+  loadChart(); loadNews(sym); loadBacktest(sym); loadLevels(sym); loadJournal(sym);
+  $('#cmpBtn').onclick = () => pickCompare(sym);
+  let jv = 'neutral';
+  $$('#jView button').forEach(b => b.onclick = () => { jv = b.dataset.v; $$('#jView button').forEach(x => x.classList.toggle('on', x === b)); });
+  $('#jForm').onsubmit = async e => {
+    e.preventDefault(); const t = e.target.text.value.trim(); if (!t) return;
+    try { paintJournal(sym, await api('/api/journal/' + encodeURIComponent(sym), { body: { text: t, view: jv } })); e.target.text.value = ''; }
+    catch (err) { toast({ title: 'Could not save', body: err.message, level: 'high' }); }
+  };
+}
+async function loadLevels(sym) {
+  try { LEVELS = await api('/api/levels/' + encodeURIComponent(sym)); } catch { LEVELS = null; }
+  if (sym !== openSym) return;
+  drawChart();
+  const el = $('#lvls'); if (!el) return;
+  if (!LEVELS || (!LEVELS.support.length && !LEVELS.resistance.length)) { el.innerHTML = '<span class="help">No clear support or resistance levels in the last 6 months.</span>'; return; }
+  const btn = (l, kind) => `<button type="button" class="lvl ${kind}" data-lv="${l.price}" data-k="${kind}" title="Tested ${l.touches} times">
+      <span>${kind === 'support' ? 'Support' : 'Resistance'}</span><b class="num">${money(l.price, 2, chartCur)}</b><small>${pct(l.distance)} · ${l.touches}×</small></button>`;
+  el.innerHTML = `<div class="lvl-h">${icon('target')}Suggested levels <span class="t3">· tap one to use it as an alert</span></div>
+    <div class="lvl-row">${LEVELS.support.slice(0, 2).map(l => btn(l, 'support')).join('')}${LEVELS.resistance.slice(0, 2).map(l => btn(l, 'resistance')).join('')}</div>
+    <p class="help" style="margin:6px 0 0">Support is where buyers stepped in before; resistance is where sellers did. Prices often pause there, but levels break too.</p>`;
+  $$('[data-lv]', el).forEach(b => b.onclick = () => {
+    const f = $('#wForm'); if (!f) return;
+    const field = b.dataset.k === 'support' ? f.below : f.above;
+    field.value = (+b.dataset.lv).toFixed(2); field.focus();
+    toast({ title: `Filled "${b.dataset.k === 'support' ? 'falls below' : 'rises above'}" with ${money(+b.dataset.lv, 2, chartCur)}`, body: 'Press Save alerts to keep it.', level: 'info' });
+  });
+}
+async function loadJournal(sym) { try { paintJournal(sym, await api('/api/journal/' + encodeURIComponent(sym))); } catch {} }
+function paintJournal(sym, entries) {
+  const el = $('#journal'); if (!el || sym !== openSym) return;
+  const now = (S.quotes.find(x => x.symbol === sym) || {}).price ?? (chartData ? chartData.c[chartData.c.length - 1] : null);
+  el.innerHTML = entries.length ? [...entries].reverse().map(e => {
+    const ch = e.price && now ? (now / e.price - 1) * 100 : null;
+    const right = ch == null || Math.abs(ch) < 0.5 ? '' : e.view === 'bullish' ? (ch >= 0 ? 'right so far' : 'wrong so far') : e.view === 'bearish' ? (ch <= 0 ? 'right so far' : 'wrong so far') : '';
+    return `<div class="jentry ${e.view}"><div class="jtop"><span class="pill ${e.view === 'bullish' ? 'up' : e.view === 'bearish' ? 'down' : ''}">${e.view}</span>
+      <span class="t3 small">${new Date(e.ts * 1000).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}${e.price ? ' at ' + money(e.price, 2, e.currency || chartCur) : ''}</span>
+      ${ch != null ? `<span class="num small ${dir(ch)}">${arrow(ch)}${pct(ch)} since${right ? ' · ' + right : ''}</span>` : ''}
+      <button class="btn quiet sm icon" data-jdel="${esc(e.id)}" aria-label="Delete entry">${icon('x')}</button></div><p>${esc(e.text)}</p></div>`;
+  }).join('') : '<p class="help">No entries yet. Write down why you\'re watching, and see later whether you were right.</p>';
+  $$('[data-jdel]', el).forEach(b => b.onclick = async () => { try { paintJournal(sym, await api(`/api/journal/${encodeURIComponent(sym)}/delete`, { body: { id: b.dataset.jdel } })); } catch {} });
 }
 async function loadBacktest(sym) {
   const box = () => $('#bt');
@@ -812,19 +1016,21 @@ function paintDrawerHead() {
   h.innerHTML = `<div style="flex:1;min-width:0"><div class="mono" style="font-size:18px;font-weight:600">${esc(openSym.startsWith('^') && q.name ? q.name : openSym)}</div><div class="t3" style="font-size:13px">${esc(q.name || '')}${q.exchange ? ' · ' + esc(q.exchange) : ''}</div>
       ${q.earnings ? `<span class="pill earn" style="margin-top:6px">Earnings ${earnDate(q.earnings)}</span>` : ''}</div>
     <div style="text-align:right"><div class="bigpx num ${dir(chg)}">${m(q.price)}</div><div class="num ${dir(chg)}" style="font-size:14px;font-weight:600">${arrow(chg)}${q.change != null ? signed(q.change) + ' ' : ''}(${pct(chg)}) today</div></div>
-    <button class="btn quiet icon" onclick="closeDrawer()" aria-label="Close">${icon('x')}</button>`;
+    <button class="btn quiet icon" id="dClose" aria-label="Close">${icon('x')}</button>`;
+  $('#dClose').onclick = closeDrawer;
   const kv = $('#dkv'); if (!kv) return;
   const rows = [['Previous close', m(q.prev_close)], ['Open', m(q.open)], ['Day range', q.day_low ? `${m(q.day_low)} – ${m(q.day_high)}` : '—'],
     ['52-week range', q.low52 ? `${m(q.low52, 0)} – ${m(q.high52, 0)}` : '—'], ['RSI (14)', q.rsi != null ? q.rsi.toFixed(1) : '—'], ['Volume', big(q.volume) + (q.avg_vol ? ` · avg ${big(q.avg_vol)}` : '')],
     ['50-day average', m(q.sma50)], ['200-day average', m(q.sma200)], ['5 days', `<span class="${dir(q.chg_5d)}">${pct(q.chg_5d)}</span>`]];
+  if (q.dividend) rows.push(['Dividend yield', `${q.dividend.yield != null ? q.dividend.yield.toFixed(2) + '%' : '—'} <span class="t3">· last ${m(q.dividend.last.amount)}</span>`]);
   kv.innerHTML = rows.map(([k, v]) => `<div><b>${k}</b><span>${v}</span></div>`).join('');
 }
-function closeDrawer() { openSym = null; chartData = null; chartView = null; hoverIdx = null; $('#drawer')?.remove(); $('#scrim')?.remove(); }
+function closeDrawer() { openSym = null; chartData = null; chartView = null; hoverIdx = null; CMP = []; LEVELS = null; $('#drawer')?.remove(); $('#scrim')?.remove(); }
 window.closeDrawer = closeDrawer;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#modal')) closeModal(); else if (openSym) closeDrawer(); } });
 async function loadChart() {
   const sym = openSym, rng = chartRange;
-  try { const d = await api(`/api/history/${encodeURIComponent(sym)}?range=${rng}`); if (sym === openSym && rng === chartRange) { chartData = d; chartView = null; drawChart(); } }
+  try { const d = await api(`/api/history/${encodeURIComponent(sym)}?range=${rng}`); if (sym === openSym && rng === chartRange) { chartData = d; chartView = null; if (CMP.length) reloadCompare(); else drawChart(); } }
   catch { const cv = $('#chart'); if (cv) { const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); } }
 }
 function viewOf(n) {
@@ -842,8 +1048,77 @@ function zoomChart(f, centerFrac = 0.5) {
   drawChart();
 }
 let drag = null, hoverIdx = null;
+const mkOf = x => /-(USD|INR|EUR|USDT)$/.test(x) ? 'CRYPTO' : /\.(NS|BO)$/.test(x) || /^\^(NSE|BSE|CNX)/.test(x) ? 'IN' : 'US';
+let CMP = [], LEVELS = null;   // CMP: [{sym, data}] other stocks drawn as % change
+const CMP_COLORS = ['--primary', '--signal', '--violet'];
+function alignTo(t, other) {      // other stock's close at (or just before) each of our timestamps
+  const out = []; let j = 0;
+  for (let i = 0; i < t.length; i++) { while (j + 1 < other.t.length && other.t[j + 1] <= t[i] + 3600) j++; out.push(other.t[j] <= t[i] + 3600 ? other.c[j] : null); }
+  return out;
+}
+async function pickCompare(sym) {
+  if (CMP.length >= 3) return toast({ title: 'Compare up to 3 at a time', level: 'info' });
+  modal(`<h2>Compare ${esc(sym)} with…</h2><p class="help" style="margin-top:0">Both are drawn as % change from the start of the chart, so different prices line up.</p>
+    <div class="search" style="max-width:none">${icon('search')}<input class="input" id="cmpIn" placeholder="Name or ticker, e.g. Infosys or MSFT" autocomplete="off"><div class="sugg hidden" id="cmpSugg"></div></div>
+    <div class="chips" style="margin-top:12px">${S.watchlist.filter(w => w.symbol !== sym && mkOf(w.symbol) === mkOf(sym)).slice(0, 10).map(w => `<button class="chip mono" data-c="${esc(w.symbol)}">${esc(w.symbol)}</button>`).join('')}</div>
+    <div class="acts"><button class="btn quiet" id="cmpX">Cancel</button></div>`, w => {
+    const add = async c => { closeModal(); c = c.toUpperCase(); if (c === sym || CMP.some(x => x.sym === c)) return;
+      try { const d = await api(`/api/history/${encodeURIComponent(c)}?range=${chartRange}`); CMP.push({ sym: c, data: d }); paintCmp(); drawChart(); }
+      catch (e) { toast({ title: 'Could not load ' + c, body: e.message, level: 'high' }); } };
+    $('#cmpX', w).onclick = closeModal;
+    $$('[data-c]', w).forEach(b => b.onclick = () => add(b.dataset.c));
+    const inp = $('#cmpIn', w), box = $('#cmpSugg', w); let tm;
+    inp.oninput = () => { clearTimeout(tm); const qv = inp.value.trim(); if (!qv) { box.classList.add('hidden'); return; }
+      tm = setTimeout(async () => { let items = []; try { items = await api('/api/search?q=' + encodeURIComponent(qv)); } catch {}
+        box.innerHTML = items.map(x => `<div data-c="${esc(x.symbol)}"><b class="mono">${esc(x.symbol)}</b><span class="t2" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.name)}</span></div>`).join('');
+        box.classList.toggle('hidden', !items.length); $$('div[data-c]', box).forEach(d => d.onmousedown = e => { e.preventDefault(); add(d.dataset.c); }); }, 220); };
+    inp.onkeydown = e => { if (e.key === 'Enter' && inp.value.trim()) add(inp.value.trim()); };
+    inp.focus();
+  });
+}
+function paintCmp() {
+  const el = $('#cmpChips'); if (!el) return;
+  el.innerHTML = CMP.map((c, k) => `<button class="tog on" data-rm="${esc(c.sym)}" title="Remove"><i style="background:var(${CMP_COLORS[k]})"></i>${esc(c.sym)} ${icon('x')}</button>`).join('');
+  $$('[data-rm]', el).forEach(b => b.onclick = () => { CMP = CMP.filter(c => c.sym !== b.dataset.rm); paintCmp(); drawChart(); });
+}
+async function reloadCompare() {
+  const rng = chartRange;
+  CMP = await Promise.all(CMP.map(async c => { try { return { sym: c.sym, data: await api(`/api/history/${encodeURIComponent(c.sym)}?range=${rng}`) }; } catch { return c; } }));
+  drawChart();
+}
+function drawCompare(cv, g, W, H, hover) {
+  const D = chartData, n = D.c.length, [i0, i1] = viewOf(n), N = i1 - i0 + 1;
+  const L = 8, R = 62, T = 10, B = 22, slot = (W - L - R) / N, X = i => L + (i - i0 + 0.5) * slot;
+  const series = [{ sym: openSym, vals: D.c, color: css(D.c[i1] >= D.c[i0] ? '--up' : '--down') },
+    ...CMP.map((c, k) => ({ sym: c.sym, vals: alignTo(D.t, c.data), color: css(CMP_COLORS[k]) }))];
+  series.forEach(sr => { const base = sr.vals.slice(i0, i1 + 1).find(v => v != null); sr.pct = sr.vals.map((v, i) => v == null || !base || i < i0 ? null : (v / base - 1) * 100); });
+  const all = series.flatMap(sr => sr.pct.slice(i0, i1 + 1).filter(v => v != null));
+  let lo = Math.min(0, ...all), hi = Math.max(0, ...all); const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad;
+  const Y = v => T + (1 - (v - lo) / (hi - lo)) * (H - B - T);
+  g.font = '11px Inter, system-ui';
+  for (let k = 0; k <= 4; k++) { const v = lo + ((hi - lo) * k) / 4, y = Y(v); g.strokeStyle = css('--grid'); g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.fillStyle = css('--text-3'); g.fillText((v > 0 ? '+' : '') + v.toFixed(1) + '%', W - R + 8, y + 4); }
+  g.setLineDash([2, 3]); g.strokeStyle = css('--text-3'); g.beginPath(); g.moveTo(L, Y(0)); g.lineTo(W - R, Y(0)); g.stroke(); g.setLineDash([]);
+  series.forEach(sr => { g.beginPath(); g.strokeStyle = sr.color; g.lineWidth = 2; let st = false; for (let i = i0; i <= i1; i++) { const v = sr.pct[i]; if (v == null) continue; st ? g.lineTo(X(i), Y(v)) : (g.moveTo(X(i), Y(v)), st = true); } g.stroke(); g.lineWidth = 1; });
+  const fd = ts => new Date(ts * 1000).toLocaleDateString([], N > 400 ? { month: 'short', year: 'numeric' } : { month: 'short', day: 'numeric' });
+  g.fillStyle = css('--text-3'); [0, 0.5, 1].forEach(f => { const i = i0 + Math.round(f * (N - 1)); g.fillText(fd(D.t[i]), Math.max(L, Math.min(X(i) - 20, W - R - 60)), H - 6); });
+  const tip = $('#tip');
+  if (hover != null && hover >= i0 && hover <= i1) {
+    g.strokeStyle = css('--text-3'); g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(hover), T); g.lineTo(X(hover), H - B); g.stroke(); g.setLineDash([]);
+    tip.classList.remove('hidden');
+    tip.innerHTML = `<span class="t3">${new Date(D.t[hover] * 1000).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}</span>` + series.map(sr => `<br><span style="color:${sr.color}">●</span> <b class="mono">${esc(sr.sym)}</b> <span class="num">${pct(sr.pct[hover])}</span>`).join('');
+    tip.style.left = Math.max(8, Math.min(X(hover) + 12, W - 220)) + 'px'; tip.style.top = '14px';
+  } else tip.classList.add('hidden');
+}
 function drawChart(hover = hoverIdx) {
   const cv = $('#chart'); if (!cv || !chartData || !chartData.c.length) return;
+  if (CMP.length) {
+    cv.classList.remove('tall');
+    const dpr0 = devicePixelRatio || 1, W0 = cv.clientWidth, H0 = cv.clientHeight;
+    cv.width = W0 * dpr0; cv.height = H0 * dpr0; const g0 = cv.getContext('2d'); g0.scale(dpr0, dpr0);
+    drawCompare(cv, g0, W0, H0, hover);
+    bindChartPointer(cv, W0);
+    return;
+  }
   const D = chartData, n = D.c.length, [i0, i1] = viewOf(n), N = i1 - i0 + 1;
   cv.classList.toggle('tall', !!chartOpts.rsi);
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
@@ -891,6 +1166,18 @@ function drawChart(hover = hoverIdx) {
   if (chartOpts.sma200) line(D.sma200, C.pri, 1.25);
   if (chartOpts.sma50) line(D.sma50, C.sig, 1.25);
   if (!candle) line(D.c, col, 2);
+  // support / resistance levels
+  if (chartOpts.levels && LEVELS) {
+    g.setLineDash([6, 4]); g.font = '10px Inter, system-ui';
+    const used = [];
+    [...LEVELS.support.map(l => [l, C.up]), ...LEVELS.resistance.map(l => [l, C.down])].forEach(([l, c]) => {
+      if (l.price < lo || l.price > hi) return;
+      const y = Y(l.price); g.strokeStyle = c; g.globalAlpha = 0.6; g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.globalAlpha = 1;
+      if (used.some(u => Math.abs(u - y) < 12)) return;
+      used.push(y); g.fillStyle = c; g.fillText(money(l.price, l.price > 100 ? 0 : 2, chartCur), W - R + 8, y - 3);
+    });
+    g.setLineDash([]); g.font = '11px Inter, system-ui';
+  }
   // RSI pane
   if (chartOpts.rsi && D.rsi) {
     const top = mainBot + gap, bot = H - B, YR = v => top + (1 - v / 100) * (bot - top);
@@ -919,6 +1206,10 @@ function drawChart(hover = hoverIdx) {
       + (D.v && D.v[i] ? `<br><span class="t3">Volume ${big(D.v[i])}</span>` : '') + (D.rsi && D.rsi[i] != null ? ` <span class="t3">· RSI ${D.rsi[i].toFixed(0)}</span>` : '');
     tip.style.left = Math.max(8, Math.min(X(i) + 12, W - 250)) + 'px'; tip.style.top = '14px';
   } else tip.classList.add('hidden');
+  bindChartPointer(cv, W);
+}
+function bindChartPointer(cv, W) {
+  const n = chartData.c.length, [i0, i1] = viewOf(n), N = i1 - i0 + 1, L = 8, R = 62, slot = (W - L - R) / N;
   // interaction: hover, drag to pan, wheel to zoom, double-click to reset
   const at = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, i: Math.max(i0, Math.min(i1, i0 + Math.floor((e.clientX - r.left - L) / slot))) }; };
   cv.onpointerdown = e => { drag = { x: e.clientX, view: [i0, i1], slot }; cv.setPointerCapture(e.pointerId); };
@@ -946,12 +1237,11 @@ async function loadAdmin() {
   if (!$('#adminView')) v.innerHTML = '<div id="adminView"><div class="empty">Loading…</div></div>';
   let A;
   try { A = await api('/api/admin'); } catch (e) { v.innerHTML = `<div id="adminView" class="empty">${esc(e.message)}</div>`; return; }
-  if (route !== 'admin') return;
   const st = A.status;
   const tile = (l, val, d = '') => `<div class="stat"><div class="label">${l}</div><div class="v num">${val}</div><div class="d t3">${d}</div></div>`;
-  v.innerHTML = `<div id="adminView"><div class="top"><div><h1>Admin</h1><div class="sub">Only you can see this page. <a href="/status" target="_blank" rel="noopener">Public status page</a></div></div><div class="spacer"></div><button class="btn" id="admRefresh">${icon('refresh')}Refresh</button></div>
+  v.innerHTML = `<div id="adminView"><div class="top"><div><h1>Admin</h1><div class="sub">Only you can open this page. Bookmark it: it isn't linked from the app.</div></div><div class="spacer"></div><button class="btn" id="admRefresh">${icon('refresh')}Refresh</button></div>
     <div class="stats">${tile('Accounts', A.users, `${A.new_7d} new this week`)}${tile('Online now', A.online_now, `${A.active_sessions} signed in on some device`)}
-      ${tile('Alerts sent', A.alerts_24h, `last 24 hours · ${A.alerts_7d} this week`)}${tile('Shared lists', A.shares, `US ${A.markets.US || 0} · India ${A.markets.IN || 0} users`)}</div>
+      ${tile('Alerts sent', A.alerts_24h, `last 24 hours · ${A.alerts_7d} this week`)}${tile('Phones with push', A.push_devices ?? 0, `${A.shares} shared lists · US ${A.markets.US || 0} · India ${A.markets.IN || 0} · Crypto ${A.markets.CRYPTO || 0}`)}</div>
     <div class="grid2">
       <section class="panel"><div class="panel-h"><h2>Most-watched stocks</h2></div><div>${A.popular.length ? A.popular.map(([s, n]) => `<div class="strow"><b class="mono">${esc(s)}</b><span class="t2">${n} watcher${n > 1 ? 's' : ''}</span></div>`).join('') : '<div class="empty">No data yet.</div>'}</div></section>
       <section class="panel"><div class="panel-h"><h2>Health</h2></div><div>
@@ -968,6 +1258,16 @@ async function loadAdmin() {
       <tbody>${A.user_list.map(u => `<tr><td>${esc(u.name)}</td><td class="t2">${esc(u.email)}</td><td class="t2">${new Date(u.created * 1000).toLocaleDateString()}</td><td class="t2">${u.last_sign_in ? ago(u.last_sign_in) : '—'}</td><td class="r num">${u.stocks}</td><td>${u.market === 'IN' ? 'India' : 'US'}</td></tr>`).join('')}</tbody></table></div></section>
     <section class="panel" style="margin-top:16px"><div class="panel-h"><h2>Recent errors</h2></div><div class="panel-b">${A.errors.length ? A.errors.slice().reverse().map(e => `<div class="help">${new Date(e.ts * 1000).toLocaleString()} · ${esc(e.msg)}</div>`).join('') : '<div class="help">None. All good.</div>'}</div></section></div>`;
   $('#admRefresh').onclick = loadAdmin;
+}
+
+async function renderAdminPage() {
+  closeStream();
+  root.innerHTML = `<div class="adminpage"><header class="adm-head"><a class="brand" href="/"><img src="/icon.svg" alt="">StockPulse</a><span class="pill">Admin</span>
+    <div class="spacer"></div><a class="btn quiet sm" href="/">Open app</a><a class="btn quiet sm" href="/status" target="_blank" rel="noopener">Status</a>
+    <button class="btn quiet sm" id="admOut">${icon('logout')}Sign out</button></header><main class="adm-main" id="view"></main></div>`;
+  $('#admOut').onclick = async () => { await api('/api/auth/logout', { body: {} }); ME = null; renderAuth('login'); };
+  if (!ME.admin) { $('#view').innerHTML = `<div class="empty"><h3>This page is only for the site owner</h3><a href="/">Back to StockPulse</a></div>`; return; }
+  loadAdmin();
 }
 
 /* ================================================================ STATUS PAGE (public, /status) */
@@ -996,6 +1296,6 @@ setInterval(() => { if (S && route === 'watchlist' && $('#upd')) $('#upd').textC
   try { CFG = { ...CFG, ...(await (await fetch('/api/auth/config')).json()) }; } catch {}
   const reset = PARAMS.get('reset');
   if (reset) return renderReset(reset);
-  try { const r = await fetch('/api/auth/me'); if (r.ok) { ME = (await r.json()).user; startApp(); return; } } catch {}
+  try { const r = await fetch('/api/auth/me'); if (r.ok) { ME = (await r.json()).user; if (location.pathname === '/admin') renderAdminPage(); else startApp(); return; } } catch {}
   renderAuth(location.hash === '#/signup' || PARAMS.has('invite') || PENDING_LIST ? 'signup' : 'login');
 })();
