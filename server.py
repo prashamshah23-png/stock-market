@@ -1555,6 +1555,7 @@ def status_payload():
             "poll": state["poll_stats"], "errors_last_hour": errs, "last_error": state["errors"][-1] if state["errors"] else None,
             "markets": {k: {"name": MARKETS[k]["name"], "open": v["open"], "next_change": v["next_change"]} for k, v in state["markets"].items()},
             "last_scan": state["last_scan"], "last_news": state["last_news"], "earnings_known": len(state["earnings"]),
+            "ipos": {"US": sum(1 for i in state["ipos"] if i["market"] == "US"), "IN": sum(1 for i in state["ipos"] if i["market"] == "IN")},
             "database": "Postgres" if PG else "SQLite", "email": EMAIL_ON,
         }
 
