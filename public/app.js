@@ -490,7 +490,8 @@ function paintWatchlist() {
   const wl = Object.fromEntries(S.watchlist.map(w => [w.symbol, w]));
   $('#wl').innerHTML = S.quotes.length ? sorted().map(qq => {
     const w = wl[qq.symbol] || {};
-    if (qq.loading) return `<div class="row"><div><div class="sym">${esc(qq.symbol)}</div><div class="nm">Loading…</div></div></div>`;
+    const delBtn = `<button class="wl-del" data-del-sym="${esc(qq.symbol)}" aria-label="Remove ${esc(qq.symbol)} from watchlist" title="Remove from watchlist">${icon('x')}</button>`;
+    if (qq.loading) return `<div class="row"><div><div class="sym">${esc(qq.symbol)}</div><div class="nm">Loading…</div></div>${delBtn}</div>`;
     const prev = lastPx[qq.symbol]; const tick = prev != null && qq.price != null && prev !== qq.price ? (qq.price > prev ? 'tick-up' : 'tick-down') : '';
     const tg = [w.above ? `above ${money(w.above)}` : '', w.below ? `below ${money(w.below)}` : ''].filter(Boolean).join(' · ');
     const chips = (qq.signals || []).map(s => `<span class="chip ${s.c === 'neutral' ? '' : s.c}" title="${esc(chipHelp(s.t))}">${esc(s.t)}</span>`).join('');
@@ -504,7 +505,7 @@ function paintWatchlist() {
       <div class="r"><div class="px num ${tick}">${money(qq.price)}</div><span class="delta ${dir(qq.change_pct)}">${arrow(qq.change_pct)}${pct(qq.change_pct)}</span></div>
       <div class="r num ${dir(qq.chg_1m)}">${pct(qq.chg_1m)}</div>
       <div class="r num ${qq.rsi <= S.settings.rsi_low ? 'up' : qq.rsi >= S.settings.rsi_high ? 'down' : 't2'}">${qq.rsi != null ? qq.rsi.toFixed(0) : '—'}</div>
-      <div class="chips">${chips}${trend}</div></div>`;
+      <div class="chips">${chips}${trend}</div>${delBtn}</div>`;
   }).join('') : `<div class="empty">${icon('list', 'style="width:28px;height:28px;color:var(--text-3)"')}<h3>Add your first stock</h3>Search above, or tap a popular one to start getting alerts.${quickAdd()}<div style="margin-top:14px"><button class="btn sm" data-tour>${icon('activity')}Take the tour</button></div></div>`;
   S.quotes.forEach(x => { if (x.price != null) lastPx[x.symbol] = x.price; });
   // rail
@@ -523,6 +524,7 @@ function bindWatchlist() {
   const rb = $('#refreshBtn'); if (rb) rb.onclick = () => { api('/api/refresh', { body: {} }); toast({ title: 'Refreshing prices…', level: 'info' }); };
   const sb = $('#shareBtn'); if (sb) sb.onclick = shareList;
   const xb = $('#explainBtn'); if (xb) xb.onclick = explainColumns;
+  $$('#wl [data-del-sym]').forEach(b => b.onclick = e => { e.stopPropagation(); removeFromWatchlist(b.dataset.delSym); });
   bindQuickAdd($('#wl')); bindGuest();
   $$('[data-tour]').forEach(b => b.onclick = startTour);
   bindMkt();
@@ -530,6 +532,15 @@ function bindWatchlist() {
   const nx = $('#notifX'); if (nx) nx.onclick = () => $('#notifBanner').remove();
   const inp = $('#addInput');
   if (inp && !inp.dataset.bound) { inp.dataset.bound = '1'; bindSearch(inp); }
+}
+
+async function removeFromWatchlist(sym) {
+  try { S = await api('/api/watchlist/' + encodeURIComponent(sym), { method: 'DELETE' }); delete lastPx[sym]; renderView(); }
+  catch (e) { return toast({ title: 'Could not remove', body: e.message, level: 'high' }); }
+  const el = document.createElement('div'); el.className = 'toast info';
+  el.innerHTML = `<b>${esc(COMMOD_NAMES[sym] || sym)} removed from your watchlist</b><button class="btn sm" style="margin-top:8px">Undo</button>`;
+  $('button', el).onclick = async () => { el.remove(); try { S = await api('/api/watchlist', { body: { symbol: sym } }); renderView(); } catch {} };
+  $('#toasts').prepend(el); setTimeout(() => el.remove(), 8000);
 }
 
 /* add-stock search */

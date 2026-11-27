@@ -71,3 +71,6 @@ tr.me td{background:var(--primary-fill)}
 .pp-links{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;margin-top:32px;padding-top:20px;border-top:1px solid var(--line);font-size:14px}
 .pp-links span{color:var(--text-3)}.pp-links a{color:var(--text-2);text-decoration:none}.pp-links a:hover{color:var(--primary)}
 .pp-back{border:1px solid var(--line)!important}
+
+.pp-max{display:block;margin:-6px 0 12px;font-size:13px;color:var(--primary);background:none;border:none;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.btn.danger.sm{color:var(--down)}

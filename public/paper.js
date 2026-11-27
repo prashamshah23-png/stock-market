@@ -128,20 +128,30 @@ function home(v) {
       <div class="pp-stat"><div class="label">Closed trades</div><div class="v num">${a.wins + a.losses}</div><div class="s t3">${a.wins} won · ${a.losses} lost${a.wins + a.losses ? ` · ${smoney(a.realized, c)}` : ''}</div></div>
     </div>
     <section class="panel"><div class="panel-h"><h2>Account value over time</h2></div><div class="panel-b"><canvas id="eq" class="pp-chart"></canvas>${a.equity.length < 2 ? '<p class="t3 small" style="margin:8px 0 0">The line grows as days pass. It records your value once a day.</p>' : ''}</div></section>
-    <section class="panel" style="margin-top:20px"><div class="panel-h"><h2>What you own</h2><div class="spacer"></div><a class="btn primary sm" href="#/trade">${icon('trade')}Trade</a></div>
+    <section class="panel" style="margin-top:20px"><div class="panel-h"><h2>What you own</h2><div class="spacer"></div>${a.positions.length ? `<button class="btn danger sm" id="sellEvery">Sell everything</button>` : ''}<a class="btn primary sm" href="#/trade">${icon('trade')}Trade</a></div>
       ${a.positions.length ? `<div class="scroll-x"><table><thead><tr><th class="label">Holding</th><th class="label r">Quantity</th><th class="label r">Avg cost</th><th class="label r">Price</th><th class="label r">Today</th><th class="label r">Value</th><th class="label r">Profit / loss</th><th></th></tr></thead><tbody>
       ${a.positions.map(p => `<tr><td><b class="mono">${esc(label(p.symbol))}</b><div class="t3 small">${esc(p.name)}</div></td><td class="r num">${num(p.qty)}</td><td class="r num">${money(p.avg, c)}</td><td class="r num">${money(p.price, c)}</td>
         <td class="r num ${dir(p.change_pct)}">${pct(p.change_pct)}</td><td class="r num">${money(p.value, c)}</td><td class="r num ${dir(p.pl)}">${smoney(p.pl, c)}<div class="small">${pct(p.pl_pct)}</div></td>
-        <td class="r" style="white-space:nowrap"><a class="btn sm" href="#/trade/${encodeURIComponent(p.symbol)}">Buy / sell</a></td></tr>`).join('')}</tbody></table></div>`
+        <td class="r" style="white-space:nowrap"><a class="btn sm" href="#/trade/${encodeURIComponent(p.symbol)}">Buy / sell</a> <button class="btn sm danger" data-sellall="${esc(p.symbol)}">Sell all</button></td></tr>`).join('')}</tbody></table></div>`
       : `<div class="empty"><h3>You don't own anything yet</h3><p>Pick a stock, coin or commodity and make your first practice trade. Not sure what to pick? Look at <a href="/#/opportunities">today's ideas</a> or the <a href="/#/tools/screener">stock finder</a>.</p><a class="btn primary" href="#/trade">Make a trade</a></div>`}</section>
     ${a.orders.length ? `<section class="panel" style="margin-top:20px"><div class="panel-h"><h2>Waiting orders</h2></div><div class="scroll-x"><table><tbody>
       ${a.orders.map(o => `<tr><td><b class="mono">${esc(label(o.symbol))}</b></td><td>${o.type === 'stop' ? 'Stop-loss: sell' : o.side === 'buy' ? 'Buy' : 'Sell'} ${num(o.qty)}</td><td class="t2">when price ${o.side === 'buy' || o.type === 'stop' ? 'falls to' : 'rises to'} <b class="num">${money(o.price, c)}</b></td><td class="t3 small">${new Date(o.ts * 1000).toLocaleDateString()}</td><td class="r"><button class="btn quiet sm" data-cancel="${o.id}">Cancel</button></td></tr>`).join('')}</tbody></table></div></section>` : ''}
     <p class="note">Practice only. Nothing here is real money and no real orders are placed. Prices refresh every 30 seconds.</p>
     ${links()}`;
   bindAcct();
+  $$('[data-sellall]').forEach(b => b.onclick = () => sellAll(b.dataset.sellall));
+  if ($('#sellEvery')) $('#sellEvery').onclick = () => sellAll(null);
   $$('[data-cancel]').forEach(b => b.onclick = async () => { P = await api('/api/paper/cancel', { body: { id: b.dataset.cancel } }); render(true); toast('Order cancelled'); });
   const eq = a.equity.length ? a.equity.map(e => e[1]) : [a.start];
   lineChart($('#eq'), eq.length === 1 ? [a.start, a.value] : eq.concat(a.value !== eq[eq.length - 1] ? [a.value] : []), a.start, a.equity.map(e => e[0]));
+}
+
+async function sellAll(sym) {
+  const a = A(), c = ACCT, list = sym ? a.positions.filter(p => p.symbol === sym) : a.positions;
+  const worth = list.reduce((t, p) => t + p.value, 0);
+  if (!confirm(sym ? `Sell all ${num(list[0].qty)} ${label(sym)} for about ${money(worth, c)}?` : `Sell all ${list.length} holdings in this account for about ${money(worth, c)}? Waiting sell orders for them are cancelled too.`)) return;
+  try { const r = await api('/api/paper/sellall', { body: { account: c, symbol: sym || undefined } }); P = r; toast(r.message, 'Practice trade, not real money.'); render(true); }
+  catch (x) { toast('Could not sell', x.message, 'high'); }
 }
 
 /* ---------------------------------------------------------------- charts */
@@ -174,6 +184,7 @@ function trade(v) {
       <label class="field hidden" id="pxRow"><span id="pxLbl">Price</span><input class="input num" id="px" type="number" step="any" min="0"></label>
       <div class="seg" id="qmode" style="margin-bottom:10px"><button type="button" data-q="qty">Quantity</button><button type="button" data-q="amt">Amount of money</button></div>
       <label class="field"><span id="qLbl">How many</span><input class="input num" id="qty" type="number" step="any" min="0" placeholder="e.g. 5"></label>
+      <button type="button" class="pp-max hidden" id="maxBtn"></button>
       <div class="pp-est" id="est"></div>
       <button class="btn primary wide" id="go" disabled>Choose something to trade</button>
       <p class="t3 small" style="margin:12px 0 0">Want alerts when it hits your price? <a href="/">Add it to your StockPulse watchlist</a>. Practice money only. Real prices from Yahoo Finance (some delayed ~15 min). Market orders fill straight away, even when the market is closed, at the last price.</p>
@@ -190,6 +201,11 @@ function trade(v) {
   $$('[data-q]').forEach(b => b.onclick = () => { qmode = b.dataset.q; paintForm(); });
   $('#otype').onchange = e => { otype = e.target.value; if (otype === 'stop') side = 'sell'; paintForm(); };
   $('#qty').oninput = paintForm; $('#px').oninput = paintForm;
+  $('#maxBtn').onclick = () => { const a = A(), pos = Q && a.positions.find(p => p.symbol === Q.symbol);
+    qmode = 'qty';
+    if (side === 'sell' && pos) $('#qty').value = pos.qty;
+    else if (side === 'buy' && Q) { const px = otype === 'market' ? Q.live || Q.price : +$('#px').value || Q.live; $('#qty').value = whole(Q.symbol) ? Math.floor(a.cash / px) : Math.floor(a.cash / px * 1e6) / 1e6; }
+    paintForm(); };
   $('#tForm').onsubmit = submit;
   paintForm();
   if (tradeSym) pick(tradeSym);
@@ -232,7 +248,10 @@ function paintForm() {
   $('#qLbl').textContent = qmode === 'amt' ? `How much money (${SYM[ACCT]})` : (Q && whole(Q.symbol) ? 'How many shares (whole numbers)' : 'How many');
   $('#pxRow').classList.toggle('hidden', otype === 'market');
   $('#pxLbl').textContent = otype === 'stop' ? 'Sell if the price falls to' : side === 'buy' ? 'Buy when the price falls to' : 'Sell when the price rises to';
-  const go = $('#go'), est = $('#est');
+  const go = $('#go'), est = $('#est'), mb = $('#maxBtn');
+  const posNow = Q && A().positions.find(p => p.symbol === Q.symbol);
+  mb.classList.toggle('hidden', !Q || (side === 'sell' && !posNow));
+  mb.textContent = side === 'sell' ? `Sell all ${posNow ? num(posNow.qty) : ''}` : 'Use all my cash';
   if (!Q) { go.disabled = true; go.textContent = 'Choose something to trade'; est.innerHTML = ''; return; }
   const q = orderQty(), px = otype === 'market' ? Q.live || Q.price : +$('#px').value, a = A(), pos = a.positions.find(p => p.symbol === Q.symbol);
   const total = q * (px || 0);

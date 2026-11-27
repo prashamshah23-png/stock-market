@@ -351,6 +351,31 @@ def paper_post(uid, path, data):
             if cur not in PAPER_START:
                 return {"error": "Unknown account"}, 400
             p[cur] = _new_acct(cur)
+        elif path == "/api/paper/sellall":
+            cur = data.get("account")
+            if cur not in PAPER_START:
+                return {"error": "Unknown account"}, 400
+            a = p[cur]
+            only = str(data.get("symbol") or "").upper()
+            syms = [s for s in a["pos"] if not only or s == only]
+            if not syms:
+                return {"error": "Nothing to sell"}, 400
+            qs = live_quotes(syms)
+            sold, total, missing = 0, 0.0, []
+            for s in syms:
+                px = (qs.get(s) or {}).get("price")
+                if not px:
+                    missing.append(s); continue
+                qty = a["pos"][s]["qty"]
+                if not _fill(a, cur, s, "sell", qty, px, "sell all"):
+                    sold += 1; total += qty * px
+            a["orders"] = [o for o in a["orders"] if not (o["side"] == "sell" and o["symbol"] in syms and o["symbol"] not in missing)]
+            S["set_cfg"](uid, cfg)
+            st = paper_state(uid)
+            msg = (f"Sold all {only}" if only else f"Sold everything ({sold} holding{'s' if sold != 1 else ''})") + f" for {S['fmt'](total, cur)}"
+            if missing:
+                msg += f". Couldn't get a price for {', '.join(missing)}; try again shortly"
+            return {"ok": True, "message": msg, **st}, 200
         elif path == "/api/paper/public":
             p["public"] = bool(data.get("public"))
         else:
