@@ -1184,6 +1184,10 @@ def flush_digests():
         d = {"id": f"d{int(time.time()*1000)}", "ts": time.time(), "symbol": "DIGEST", "kind": "digest", "level": "info",
              "title": f"{len(items)} updates on {', '.join(syms[:4])}{'…' if len(syms) > 4 else ''}",
              "body": parts[:240] + ". Open StockPulse for details.", "count": len(items)}
+        # keep a readable copy on the Alerts page (Summaries filter), listing every bundled alert
+        full = "\n".join(f"• {a['title']}" for a in items[:25]) + (f"\n…and {len(items) - 25} more" if len(items) > 25 else "")
+        x("INSERT INTO alerts VALUES (?,?,?,?,?,?,?,?,0)", (d["id"], uid, d["ts"], "DIGEST", "digest", d["title"], full, "info"))
+        send_to_user(uid, "alert", {**d, "body": full, "read": False, "quiet": True})
         send_to_user(uid, "digest", d)
         deliver(uid, d, s, False)
 

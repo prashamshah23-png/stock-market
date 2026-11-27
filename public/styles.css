@@ -517,3 +517,4 @@ button.chip:hover{background:var(--surface-2)}
   .chat{right:8px;left:8px;width:auto;bottom:calc(130px + env(safe-area-inset-bottom));height:min(520px,calc(100vh - 170px))}
   .toasts{top:12px;right:12px}
 }
+.alert .bb{white-space:pre-line}

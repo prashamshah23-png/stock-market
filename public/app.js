@@ -486,7 +486,7 @@ function paintWatchlist() {
 let wlBound = false;
 function bindWatchlist() {
   $$('[data-open]').forEach(el => { el.onclick = () => openDrawer(el.dataset.open); el.onkeydown = e => { if (e.key === 'Enter') openDrawer(el.dataset.open); }; });
-  $$('#railAlerts .alert').forEach(el => el.onclick = () => el.dataset.sym !== 'TEST' && openDrawer(el.dataset.sym));
+  $$('#railAlerts .alert').forEach(el => el.onclick = () => !['TEST', 'DIGEST'].includes(el.dataset.sym) && openDrawer(el.dataset.sym));
   $$('.thead [data-sort]').forEach(h => h.onclick = () => { if (sortKey === h.dataset.sort) sortDir *= -1; else { sortKey = h.dataset.sort; sortDir = h.dataset.sort === 'sym' ? 1 : -1; } store.set('sp_sort', sortKey); paintWatchlist(); });
   const rb = $('#refreshBtn'); if (rb) rb.onclick = () => { api('/api/refresh', { body: {} }); toast({ title: 'Refreshing prices…', level: 'info' }); };
   const sb = $('#shareBtn'); if (sb) sb.onclick = shareList;
@@ -640,7 +640,7 @@ function bindOpps() {
 }
 
 /* ---------- alerts */
-const FILTERS = [['all', 'All'], ['high', 'Urgent'], ['opportunity', 'Opportunities'], ['target', 'My targets'], ['rule', 'My rules'], ['move', 'Price moves'], ['spike', 'Sudden moves'], ['earnings', 'Earnings'], ['news', 'News']];
+const FILTERS = [['all', 'All'], ['digest', 'Summaries'], ['high', 'Urgent'], ['opportunity', 'Opportunities'], ['target', 'My targets'], ['rule', 'My rules'], ['move', 'Price moves'], ['spike', 'Sudden moves'], ['earnings', 'Earnings'], ['news', 'News']];
 function alertItem(a) {
   return `<div class="alert ${a.level} ${a.read ? '' : 'unread'}" data-sym="${esc(a.symbol)}">
     <span class="ic">${icon(KIND_ICON[a.kind] || 'bell')}</span>
@@ -664,7 +664,7 @@ function paintAlerts() {
   const list = ALERTS.filter(a => alertFilter === 'all' || a.level === alertFilter || a.kind === alertFilter);
   $('#alertSub').textContent = `${ALERTS.length} saved · ${S.unread} unread`;
   $('#alertList').innerHTML = list.length ? list.map(alertItem).join('') : `<div class="empty">${icon('bell', 'style="width:28px;height:28px;color:var(--text-3)"')}<h3>No alerts here yet</h3>They show up here, and as notifications, the moment something happens.</div>`;
-  $$('#alertList .alert').forEach(el => el.onclick = () => el.dataset.sym !== 'TEST' && openDrawer(el.dataset.sym));
+  $$('#alertList .alert').forEach(el => el.onclick = () => !['TEST', 'DIGEST'].includes(el.dataset.sym) && openDrawer(el.dataset.sym));
 }
 async function loadAlerts() { try { ALERTS = await api('/api/alerts'); } catch {} if (route === 'alerts') paintAlerts(); else if (route === 'watchlist' && $('#railAlerts')) paintWatchlist(); }
 function onAlert(a) {
