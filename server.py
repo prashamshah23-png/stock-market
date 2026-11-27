@@ -1976,13 +1976,9 @@ class Handler(BaseHTTPRequestHandler):
             if rate_limited(key):
                 return self.send_json({"error": "Too many requests. Try again in 10 minutes."}, 429)
             login_failures.setdefault(key, []).append(time.time())
-            rows = q("SELECT id FROM users WHERE email=?", (email,)) if EMAIL_RE.match(email) else []
             if not EMAIL_ON:
-                if rows:
-                    token = secrets.token_urlsafe(32)
-                    x("INSERT INTO resets VALUES (?,?,?,0)", (tok_hash(token), rows[0]["id"], time.time() + 3600))
-                    print(f"[password-reset] link for account {rows[0]['id']} (expires in 1 hour): {SITE_URL}/?reset={token}", flush=True)
-                return self.send_json({"ok": True, "owner_log": True})
+                return self.send_json({"error": "Password reset by email isn't set up on this site yet. Ask the site owner for help."}, 503)
+            rows = q("SELECT id FROM users WHERE email=?", (email,)) if EMAIL_RE.match(email) else []
             if rows:   # same answer either way, so nobody can test which emails have accounts
                 token = secrets.token_urlsafe(32)
                 x("INSERT INTO resets VALUES (?,?,?,0)", (tok_hash(token), rows[0]["id"], time.time() + 3600))
