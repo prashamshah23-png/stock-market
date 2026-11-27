@@ -1,3 +1,4 @@
 pg8000==1.31.2
 scramp==1.4.5
 cryptography==46.0.3
+anthropic==2.12.0

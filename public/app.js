@@ -166,7 +166,8 @@ function renderForgot(email = '') {
     async f => {
       const em = f.email.value.trim();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) throw new Error('Enter a valid email address');
-      await api('/api/auth/forgot', { body: { email: em } });
+      const fr = await api('/api/auth/forgot', { body: { email: em } });
+      if (fr.owner_log) { $('#authForm').innerHTML = `<h1>Ask the site owner</h1><p class="lead">Email isn't set up on this site yet, so the reset link went to the site owner's private server log. If that's you, open the Render logs for StockPulse and look for "password-reset". The link works once and expires in 1 hour.</p><button type="button" class="btn" id="backLogin2" style="width:100%">Back to sign in</button>`; $('#backLogin2').onclick = () => renderAuth('login', { email: em }); return; }
       $('#authForm').innerHTML = `<h1>Check your email</h1><p class="lead">If an account exists for <b>${esc(em)}</b>, a reset link is on its way. It works once and expires in 1 hour. Check your spam folder too.</p>
         <button type="button" class="btn" id="backLogin2" style="width:100%">Back to sign in</button>`;
       $('#backLogin2').onclick = () => renderAuth('login', { email: em });
@@ -183,7 +184,7 @@ function renderReset(token) {
 }
 
 function renderAuth(mode = 'login', prefill = {}) {
-  closeStream(); ME = null; S = null;
+  closeStream(); ME = null; S = null; if (typeof dropGuideUI === 'function') dropGuideUI();
   const signup = mode === 'signup';
   root.innerHTML = `<div class="auth">
     ${authAside()}
@@ -206,6 +207,7 @@ function renderAuth(mode = 'login', prefill = {}) {
         ${signup ? '' : `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><label class="check"><input type="checkbox" name="remember" checked>Keep me signed in for 30 days</label><button type="button" class="linkbtn" id="forgotBtn" style="font-size:13px;margin-bottom:14px">Forgot password?</button></div>`}
         <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
         <button class="btn primary" style="width:100%;height:44px" id="authBtn">${signup ? 'Create account' : 'Sign in'}</button>
+        <button type="button" class="btn" id="guestBtn" style="width:100%;height:44px;margin-top:10px">${icon('user')}Continue as guest</button>
         ${CFG.google ? `<div class="or"><span>or</span></div><a class="btn" style="width:100%;height:44px;justify-content:center" href="/auth/google">${icon('google')}Continue with Google</a>` : ''}
         <p class="switchline">${signup ? 'Already have an account?' : 'New to StockPulse?'} <button type="button" class="linkbtn" id="authSwitch">${signup ? 'Sign in' : 'Create an account'}</button></p>
         <p class="legal">Your password is stored as a salted PBKDF2 hash${CFG.cloud ? '' : ' on this computer'}. StockPulse only watches prices and sends alerts. It never buys or sells anything, and its signals are not financial advice.</p>
@@ -215,6 +217,7 @@ function renderAuth(mode = 'login', prefill = {}) {
   const f = $('#authForm');
   $('#authSwitch').onclick = () => renderAuth(signup ? 'login' : 'signup', { email: f.email.value, invite: f.invite ? f.invite.value : '' });
   if ($('#forgotBtn')) $('#forgotBtn').onclick = () => renderForgot(f.email.value.trim());
+  $('#guestBtn').onclick = () => continueAsGuest($('#guestBtn'));
   $('#pwToggle').onclick = () => { const show = f.password.type === 'password'; f.password.type = show ? 'text' : 'password'; $('#pwToggle').innerHTML = icon(show ? 'eyeOff' : 'eye'); $('#pwToggle').setAttribute('aria-label', show ? 'Hide password' : 'Show password'); };
   if (signup) f.password.addEventListener('input', () => {
     const v = f.password.value; let sc = 0;
@@ -245,6 +248,7 @@ function renderAuth(mode = 'login', prefill = {}) {
   };
 }
 
+function dropGuideUI() { $('#chat')?.remove(); $('#chatFab')?.remove(); $('#tour')?.remove(); }
 function signedOut() { if (ME) toast({ title: 'You were signed out', body: 'Sign in again to keep getting alerts here.', level: 'info' }); renderAuth('login'); }
 
 /* ================================================================ APP SHELL */
@@ -278,6 +282,8 @@ function startApp() {
   onRoute();
   if (PENDING_LIST) showImport(PENDING_LIST);
   initSW();
+  mountChat();
+  if (store.get('sp_tour_done', '') !== '1') { const t = setInterval(() => { if (S && route === 'watchlist' && $('#wlPanel')) { clearInterval(t); if (!S.watchlist.length) startTour(); else store.set('sp_tour_done', '1'); } }, 400); setTimeout(() => clearInterval(t), 20000); }
   const want = PARAMS.get('open');
   if (want) { cleanUrl(); const t = setInterval(() => { if (S) { clearInterval(t); openDrawer(want.toUpperCase()); } }, 300); setTimeout(() => clearInterval(t), 15000); }
 }
@@ -386,11 +392,12 @@ function watchlistShell() {
   const notif = 'Notification' in window && Notification.permission === 'default';
   return `<div class="top"><div><h1>${greet()}, ${esc(ME.name.split(' ')[0])}</h1><div class="sub" id="upd"></div></div><div class="spacer"></div>
     ${mktToggle()}<button class="btn" id="shareBtn">${icon('share')}Share</button><button class="btn" id="refreshBtn">${icon('refresh')}Refresh</button></div>
+    ${guestBanner()}
     ${notif ? `<div class="banner" id="notifBanner">${icon('bell')}<span style="flex:1">Turn on browser notifications to get pop-ups while this tab is in the background.</span><button class="btn primary sm" id="notifOn">Turn on</button><button class="btn quiet sm icon" id="notifX" aria-label="Dismiss">${icon('x')}</button></div>` : ''}
     <div class="indexes" id="idx"></div>
     <div class="stats" id="stats"></div>
     <div class="cols">
-      <section class="panel">
+      <section class="panel" id="wlPanel">
         <div class="panel-h"><h2>Watchlist</h2><span class="t3" id="wlCount" style="font-size:13px"></span><div class="spacer"></div>
           <div class="search">${icon('search')}<input class="input" id="addInput" placeholder="${S.market_code === 'CRYPTO' ? 'Add a coin, e.g. Bitcoin' : S.market_code === 'IN' ? 'Add a stock, ETF or mutual fund' : 'Add a stock or ETF'}" autocomplete="off" aria-label="Add to watchlist"><div class="sugg hidden" id="sugg"></div></div>
         </div>
@@ -466,7 +473,7 @@ function paintWatchlist() {
       <div class="r num ${dir(qq.chg_1m)}">${pct(qq.chg_1m)}</div>
       <div class="r num ${qq.rsi <= S.settings.rsi_low ? 'up' : qq.rsi >= S.settings.rsi_high ? 'down' : 't2'}">${qq.rsi != null ? qq.rsi.toFixed(0) : '—'}</div>
       <div class="chips">${chips}${trend}</div></div>`;
-  }).join('') : `<div class="empty">${icon('list', 'style="width:28px;height:28px;color:var(--text-3)"')}<h3>Your watchlist is empty</h3>Search for a company above to start getting alerts.</div>`;
+  }).join('') : `<div class="empty">${icon('list', 'style="width:28px;height:28px;color:var(--text-3)"')}<h3>Add your first stock</h3>Search above, or tap a popular one to start getting alerts.${quickAdd()}<div style="margin-top:14px"><button class="btn sm" data-tour>${icon('activity')}Take the tour</button></div></div>`;
   S.quotes.forEach(x => { if (x.price != null) lastPx[x.symbol] = x.price; });
   // rail
   $('#railAlerts').innerHTML = ALERTS.length ? ALERTS.slice(0, 6).map(alertItem).join('') : '<div class="empty" style="padding:24px">No alerts yet. They show up here the moment something happens.</div>';
@@ -483,6 +490,8 @@ function bindWatchlist() {
   $$('.thead [data-sort]').forEach(h => h.onclick = () => { if (sortKey === h.dataset.sort) sortDir *= -1; else { sortKey = h.dataset.sort; sortDir = h.dataset.sort === 'sym' ? 1 : -1; } store.set('sp_sort', sortKey); paintWatchlist(); });
   const rb = $('#refreshBtn'); if (rb) rb.onclick = () => { api('/api/refresh', { body: {} }); toast({ title: 'Refreshing prices…', level: 'info' }); };
   const sb = $('#shareBtn'); if (sb) sb.onclick = shareList;
+  bindQuickAdd($('#wl')); bindGuest();
+  $$('[data-tour]').forEach(b => b.onclick = startTour);
   bindMkt();
   const nb = $('#notifOn'); if (nb) nb.onclick = askNotif;
   const nx = $('#notifX'); if (nx) nx.onclick = () => $('#notifBanner').remove();
@@ -822,6 +831,7 @@ function accountView() {
     <section class="panel"><div class="panel-h"><h2>Sessions</h2></div><div class="panel-b">
       <p class="help" style="margin-top:0">Signed in as <b style="color:var(--text)">${esc(ME.email)}</b>.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="logoutBtn">${icon('logout')}Sign out</button><button class="btn quiet" id="logoutAll">Sign out of all devices</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-tour>${icon('activity')}Take the tour again</button>${ME.guest ? '<button class="btn primary" data-upgrade>Save my account</button>' : ''}</div>
       <p class="help" style="margin-bottom:0"><a href="/status" target="_blank" rel="noopener">Service status</a></p></div></section>
     <section class="panel" style="border-color:var(--down-fill)"><div class="panel-h"><h2 style="color:var(--down)">Delete account</h2></div><form class="panel-b" id="delForm">
       <p class="help" style="margin-top:0">Permanently deletes your account, watchlist, settings and alert history. This cannot be undone.</p>
@@ -839,6 +849,7 @@ function bindAccount() {
     try { await api('/api/account/password', { body: { current: f.current.value, new: f.new.value } }); f.reset(); toast({ title: 'Password updated', body: 'Other devices were signed out.', level: 'info' }); }
     catch (err) { showErr(f, err.field || 'current', err.message); }
   };
+  $$('[data-tour]').forEach(b => b.onclick = startTour); bindGuest();
   $('#logoutBtn').onclick = async () => { await unlinkDevice(); await api('/api/auth/logout', { body: {} }); ME = null; renderAuth('login'); };
   $('#logoutAll').onclick = async () => { if (!confirm('Sign out on every device, including this one?')) return; await unlinkDevice(); await api('/api/account/logout-all', { body: {} }); ME = null; renderAuth('login'); };
   $('#delForm').onsubmit = async e => {
@@ -1228,6 +1239,149 @@ async function loadNews(sym) {
     const n = await api('/api/news/' + encodeURIComponent(sym)); if (sym !== openSym) return;
     $('#news').innerHTML = n.length ? n.map(x => `<a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}<small>${esc(x.publisher)} · ${ago(x.ts)}</small></a>`).join('') : '<div class="help">No recent headlines.</div>';
   } catch { const el = $('#news'); if (el) el.innerHTML = '<div class="help">News is unavailable right now.</div>'; }
+}
+
+/* ================================================================ GUIDE: tour + assistant */
+const GUIDE_IMG = '/guide.webp';
+const POPULAR = {
+  US: ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'TSLA', 'META', 'SPY'],
+  IN: ['RELIANCE.NS', 'TCS.NS', 'HDFCBANK.NS', 'INFY.NS', 'ICICIBANK.NS', 'SBIN.NS', 'ITC.NS', 'BHARTIARTL.NS'],
+  CRYPTO: ['BTC-USD', 'ETH-USD', 'SOL-USD', 'XRP-USD', 'BNB-USD', 'DOGE-USD'],
+};
+const quickAdd = () => `<div class="quick"><span class="t3 small">Popular:</span>${(POPULAR[S.market_code] || POPULAR.US).filter(s => !S.watchlist.some(w => w.symbol === s)).map(s => `<button class="chip mono" data-qa="${esc(s)}">${icon('plus')}${esc(s.replace(/\.NS$|-USD$/, ''))}</button>`).join('')}</div>`;
+function bindQuickAdd(root = document) {
+  $$('[data-qa]', root).forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { S = await api('/api/watchlist', { body: { symbol: b.dataset.qa } }); toast({ title: `${b.dataset.qa} added`, body: 'Live prices appear in a few seconds.', level: 'info' }); renderView(true); }
+    catch (e) { b.disabled = false; toast({ title: 'Could not add', body: e.message, level: 'high' }); }
+  });
+}
+
+/* ---------- guided tour */
+const TOUR = [
+  { t: 'Hi, welcome to StockPulse!', b: 'I\'m your guide. In about a minute I\'ll show you around. StockPulse watches prices for you and tells you the moment something important happens. It never buys or sells anything.' },
+  { sel: '.mkt', t: 'Pick your market', b: 'Switch between US stocks, Indian stocks (NSE/BSE, plus mutual funds) and Crypto. Each market keeps its own watchlist.' },
+  { sel: '#addInput', t: 'Add stocks to watch', b: 'Type a company name or ticker here. Or tap one of the popular picks below the list to start quickly.' },
+  { sel: '#wlPanel', t: 'Your watchlist', b: 'Live prices, today\'s move and signals for every stock. Tap any stock to see its chart, set price alerts, write notes and see how its signals did in the past.' },
+  { sel: '[data-r="markets"]', t: 'Markets and IPOs', b: 'See which sectors are up or down, and upcoming IPOs in the US and India. Tap "Remind me" on an IPO and I\'ll tell you when it opens.' },
+  { sel: '[data-r="alerts"]', t: 'Your alerts', b: 'Every alert lands here: price targets, big moves, earnings, news and new setups. Small alerts are bundled so you don\'t get spammed.' },
+  { sel: '[data-r="settings"]', t: 'Get alerts on your phone', b: 'In Settings, turn on "Notifications on this device". Install StockPulse as an app so alerts arrive even when it\'s closed.' },
+  { sel: '#chatFab', t: 'Ask me anything', b: 'Tap here any time to chat with me: how to use StockPulse, what RSI means, or the price of a stock.' },
+  { t: 'You\'re all set!', b: 'Start by adding a few stocks you care about. You can replay this tour from the Account page.' },
+];
+let tourStep = 0;
+function startTour() {
+  if (location.hash !== '#/watchlist' && route !== 'watchlist') go('watchlist');
+  tourStep = 0; setTimeout(showTourStep, 250);
+}
+function endTour() { $('#tour')?.remove(); store.set('sp_tour_done', '1'); }
+function visibleEl(sel) { return $$(sel).find(e => e.offsetParent !== null && e.getBoundingClientRect().width > 0); }
+function showTourStep() {
+  $('#tour')?.remove();
+  const st = TOUR[tourStep]; if (!st) return endTour();
+  const target = st.sel ? visibleEl(st.sel) : null;
+  if (target) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+  const w = document.createElement('div'); w.id = 'tour'; w.className = 'tour';
+  const r = target ? target.getBoundingClientRect() : null;
+  const pad = 6;
+  w.innerHTML = `${r ? `<div class="tour-spot" style="left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + pad * 2}px;height:${r.height + pad * 2}px"></div>` : '<div class="tour-dim"></div>'}
+    <div class="tour-card" role="dialog" aria-modal="true" aria-label="${esc(st.t)}">
+      <div class="tour-head"><img src="${GUIDE_IMG}" alt="" class="guide-face"><div><div class="tour-who">StockPulse guide <span class="pill">AI</span></div><div class="t3 small">Step ${tourStep + 1} of ${TOUR.length}</div></div></div>
+      <h3>${esc(st.t)}</h3><p>${esc(st.b)}</p>
+      ${tourStep === 2 && S ? quickAdd() : ''}
+      <div class="tour-acts"><button class="btn quiet sm" id="tSkip">Skip tour</button><span class="spacer"></span>
+        ${tourStep ? '<button class="btn sm" id="tBack">Back</button>' : ''}<button class="btn primary sm" id="tNext">${tourStep === TOUR.length - 1 ? 'Finish' : 'Next'}</button></div>
+    </div>`;
+  document.body.append(w);
+  const card = $('.tour-card', w);
+  // place the card next to the highlighted element, inside the screen
+  const cw = card.offsetWidth, ch = card.offsetHeight, vw = innerWidth, vh = innerHeight;
+  let left = vw / 2 - cw / 2, top = vh / 2 - ch / 2;
+  if (r) {
+    top = r.bottom + 14 + ch < vh ? r.bottom + 14 : Math.max(12, r.top - ch - 14);
+    left = Math.min(Math.max(12, r.left + r.width / 2 - cw / 2), vw - cw - 12);
+  }
+  card.style.left = left + 'px'; card.style.top = top + 'px';
+  $('#tSkip').onclick = endTour;
+  $('#tNext').onclick = () => { tourStep++; showTourStep(); };
+  if ($('#tBack')) $('#tBack').onclick = () => { tourStep--; showTourStep(); };
+  bindQuickAdd(w);
+  $('#tNext').focus();
+}
+addEventListener('resize', () => { if ($('#tour')) showTourStep(); });
+
+/* ---------- assistant chat */
+let CHAT = (() => { try { return JSON.parse(sessionStorage.getItem('sp_chat') || '[]'); } catch { return []; } })();
+const saveChat = () => { try { sessionStorage.setItem('sp_chat', JSON.stringify(CHAT.slice(-30))); } catch {} };
+function mountChat() {
+  if ($('#chatFab')) return;
+  const fab = document.createElement('button');
+  fab.id = 'chatFab'; fab.className = 'chat-fab'; fab.setAttribute('aria-label', 'Ask the StockPulse guide');
+  fab.innerHTML = `<img src="${GUIDE_IMG}" alt=""><span>Ask me</span>`;
+  fab.onclick = toggleChat;
+  document.body.append(fab);
+}
+function toggleChat() {
+  if ($('#chat')) { $('#chat').remove(); return; }
+  const c = document.createElement('section'); c.id = 'chat'; c.className = 'chat'; c.setAttribute('aria-label', 'Chat with the StockPulse guide');
+  c.innerHTML = `<header><img src="${GUIDE_IMG}" alt="" class="guide-face"><div style="flex:1;min-width:0"><b>StockPulse guide</b><div class="t3 small">${CFG.ai ? 'AI assistant · can make mistakes' : 'Quick help · how-tos and prices'}</div></div>
+      <button class="btn quiet sm icon" id="chatX" aria-label="Close chat">${icon('x')}</button></header>
+    <div class="chat-log" id="chatLog" aria-live="polite"></div>
+    <div class="chat-sugg" id="chatSugg">${['How do I set a price alert?', 'What is RSI?', 'How do IPO reminders work?', S && S.market_code === 'IN' ? 'Price of TCS.NS' : 'Price of AAPL'].map(q => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    <form id="chatForm"><input class="input" name="q" placeholder="Ask anything about StockPulse or a stock…" autocomplete="off" maxlength="500"><button class="btn primary icon" aria-label="Send">${icon('up')}</button></form>
+    <p class="chat-note">Not financial advice. The guide never buys or sells for you.</p>`;
+  document.body.append(c);
+  $('#chatX').onclick = toggleChat;
+  $$('#chatSugg [data-q]').forEach(b => b.onclick = () => sendChat(b.dataset.q));
+  $('#chatForm').onsubmit = e => { e.preventDefault(); const v = e.target.q.value.trim(); if (v) { e.target.q.value = ''; sendChat(v); } };
+  paintChat();
+  $('#chatForm').q.focus();
+}
+function paintChat(typing) {
+  const log = $('#chatLog'); if (!log) return;
+  const hello = `<div class="msg bot">Hi${ME && !ME.guest ? ' ' + esc(ME.name.split(' ')[0]) : ''}! I can explain anything in StockPulse, look up prices, and help you set up alerts. What would you like to know?</div>`;
+  log.innerHTML = hello + CHAT.map(m => `<div class="msg ${m.role === 'user' ? 'me' : 'bot'}">${esc(m.content).replace(/\n/g, '<br>')}</div>`).join('') + (typing ? '<div class="msg bot typing"><i></i><i></i><i></i></div>' : '');
+  $('#chatSugg')?.classList.toggle('hidden', CHAT.length > 0);
+  log.scrollTop = log.scrollHeight;
+}
+let chatBusy = false;
+async function sendChat(text) {
+  if (chatBusy) return;
+  chatBusy = true; CHAT.push({ role: 'user', content: text }); saveChat(); paintChat(true);
+  try { const r = await api('/api/assistant', { body: { messages: CHAT.slice(-12) } }); CHAT.push({ role: 'assistant', content: r.reply }); }
+  catch (e) { CHAT.push({ role: 'assistant', content: 'Sorry, I couldn\'t answer just now (' + e.message + '). Please try again.' }); }
+  chatBusy = false; saveChat(); paintChat();
+}
+
+/* ---------- guests */
+function guestBanner() {
+  return ME && ME.guest ? `<div class="banner guestbar">${icon('user')}<span style="flex:1">You're using StockPulse as a guest. Save your account to keep your watchlist and alerts on any device.</span><button class="btn primary sm" data-upgrade>Save my account</button></div>` : '';
+}
+function bindGuest(root = document) { $$('[data-upgrade]', root).forEach(b => b.onclick = showUpgrade); }
+function showUpgrade() {
+  modal(`<h2>Save your account</h2><p class="help" style="margin-top:0">Everything you've set up as a guest stays. You'll sign in with this email next time.</p>
+    <form id="upForm" novalidate><div class="formerr hidden" id="upErr"></div>
+      <label class="field"><span>Name</span><input class="input" name="name" autocomplete="name" maxlength="60"></label>
+      <label class="field"><span>Email</span><input class="input" name="email" type="email" autocomplete="email"></label>
+      <label class="field"><span>Password</span><input class="input" name="password" type="password" autocomplete="new-password" minlength="8"><small class="help">At least 8 characters.</small></label>
+      <div class="acts"><button type="button" class="btn quiet" id="upNo">Not now</button><button class="btn primary">Save account</button></div></form>`, w => {
+    $('#upNo', w).onclick = closeModal;
+    $('#upForm', w).onsubmit = async e => {
+      e.preventDefault(); const f = e.target, err = $('#upErr', w); err.classList.add('hidden');
+      try { const r = await api('/api/account/upgrade', { body: { name: f.name.value.trim(), email: f.email.value.trim(), password: f.password.value } });
+        ME = r.user; closeModal(); startApp(); toast({ title: 'Account saved', body: 'Sign in with ' + ME.email + ' next time.', level: 'info' }); }
+      catch (x) { err.textContent = x.message; err.classList.remove('hidden'); }
+    };
+  });
+}
+async function continueAsGuest(btn) {
+  btn.disabled = true;
+  try {
+    const age = Date.now() / 1000 - parseInt(String(CFG.ft || '0').split('.')[0], 10);
+    if (age < 2.2) await new Promise(r => setTimeout(r, (2.2 - age) * 1000));
+    const r = await api('/api/auth/guest', { body: { ft: CFG.ft, website: '' } });
+    ME = r.user; startApp();
+  } catch (e) { btn.disabled = false; toast({ title: 'Could not start a guest visit', body: e.message, level: 'high' }); }
 }
 
 /* ================================================================ ADMIN (site owner only) */

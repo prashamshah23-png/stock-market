@@ -273,14 +273,21 @@ def is_admin(u):
     return bool(first) and first[0]["m"] == u["id"]
 
 
+GUEST_DOMAIN = "@guest.invalid"
+
+
+def is_guest(u):
+    return bool(u) and u["email"].endswith(GUEST_DOMAIN)
+
+
 def me_payload(u):
-    return {**u, "admin": is_admin(u)} if u else None
+    return {**u, "admin": is_admin(u), "guest": is_guest(u)} if u else None
 
 
 def get_cfg(uid):
     rows = q("SELECT config FROM users WHERE id=?", (uid,))
     cfg = json.loads(rows[0]["config"]) if rows else {}
-    cfg.setdefault("watchlist", [{"symbol": s} for s in DEFAULT_WATCH])
+    cfg.setdefault("watchlist", [])
     cfg["settings"] = {**DEFAULT_SETTINGS, **cfg.get("settings", {})}
     if cfg["settings"]["poll_open_sec"] == 60 and not cfg.get("_poll_v2"):   # old default, now faster
         cfg["settings"]["poll_open_sec"] = 30
@@ -392,6 +399,11 @@ try:
 except Exception as _e:      # cryptography not installed: push stays off, everything else works
     print("[push] disabled:", _e, flush=True)
     VAPID, PUSH_ON = None, False
+
+AI_KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+AI_MODEL = os.environ.get("AI_MODEL", "claude-opus-5-5").strip()
+AI_ON = bool(AI_KEY)
+ai_usage = {}   # (uid, day) -> messages used
 
 GOOGLE_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
@@ -815,6 +827,126 @@ def check_ipo_reminders():
                 if i.get("list_date") == today_us:
                     fire(uid, f"ipo|day|{iid}", i["symbol"], "ipo", f"{nm} ({i['symbol']}) is expected to start trading today",
                          f"On {i.get('exchange') or 'the exchange'}. Add {i['symbol']} to your watchlist to follow its first day.", "high", permanent=True)
+
+
+# =============================================================== AI assistant
+AI_SYSTEM = """You are the StockPulse guide, a friendly assistant inside StockPulse, a website that watches stock, crypto and
+IPO prices and sends alerts. StockPulse never buys or sells anything.
+
+What the app has (so you can point people to it):
+- Watchlist page: add stocks with the search box; market switch at the top (US, India, Crypto); Share button makes a link.
+- Tap a stock for its chart (line or candles, 50/200-day averages, volume, RSI, support/resistance levels, compare up to
+  3 stocks), price alerts (rises above / falls below), custom rules (e.g. RSI below 25), position tracking with stop-loss
+  and take-profit, a journal, 5-year backtests of signals, and news.
+- Markets page: sector heatmap, and Upcoming IPOs for the US and India with "Remind me" buttons.
+- Setups page: a scanner that flags technical setups. Alerts page: every alert, with filters.
+- Settings: notifications on this device (install the app for alerts when it's closed), sound, smart summary,
+  email, earnings/news/dividend/IPO alerts, thresholds. Account: profile, password, sign out, delete account.
+- Guests can use everything; "Save my account" turns a guest into a normal account without losing anything.
+
+Rules:
+- Keep answers short and plain: 2-5 sentences or a short list. No jargon without a one-line explanation.
+- You can look up live prices with the get_quote tool. Use it when someone asks about a specific stock's price or move.
+- You are not a financial adviser. Explain concepts and what the data shows, but never tell someone to buy or sell a
+  specific security, never promise returns, and suggest they do their own research or ask a licensed adviser for
+  personal investment decisions.
+- If you don't know something, say so."""
+
+AI_TOOLS = [{
+    "name": "get_quote",
+    "description": "Get the latest price, today's change, RSI, 50/200-day averages and 52-week range for one stock, ETF, index, fund or coin. "
+                   "Use Yahoo Finance symbols: US like AAPL, India like RELIANCE.NS, crypto like BTC-USD.",
+    "input_schema": {"type": "object", "properties": {"symbol": {"type": "string", "description": "Ticker symbol, e.g. TCS.NS"}},
+                     "required": ["symbol"], "additionalProperties": False},
+    "strict": True,
+}]
+
+
+def quote_text(sym):
+    sym = str(sym or "").strip().upper()
+    if not SYMBOL_RE.match(sym):
+        return {"error": "Invalid symbol"}
+    try:
+        m = state["market_data"].get(sym) or fetch_market(sym)
+    except Exception as e:
+        return {"error": f"Couldn't find {sym}: {e}"}
+    keys = ("symbol", "name", "currency", "price", "change_pct", "prev_close", "day_high", "day_low", "rsi", "sma50", "sma200",
+            "high52", "low52", "chg_5d", "chg_1m")
+    return {k: (round(m[k], 2) if isinstance(m.get(k), float) else m.get(k)) for k in keys}
+
+
+def ai_context(uid):
+    cfg = get_cfg(uid)
+    mk = cfg["settings"].get("market", "US")
+    lines = []
+    for w in cfg["watchlist"][:25]:
+        m = state["market_data"].get(w["symbol"])
+        if m and m.get("price") is not None:
+            lines.append(f"{w['symbol']}: {fmt(m['price'], m['currency'])} ({m['change_pct']:+.2f}% today, RSI {m['rsi'] or 0:.0f})")
+        else:
+            lines.append(w["symbol"])
+    recent = q("SELECT title FROM alerts WHERE user_id=? ORDER BY ts DESC LIMIT 5", (uid,))
+    return (f"Viewing market: {MARKETS[mk]['name']}. Watchlist: " + ("; ".join(lines) if lines else "empty")
+            + ". Latest alerts: " + ("; ".join(r["title"] for r in recent) if recent else "none") + ".")
+
+
+def ai_reply(uid, history):
+    import anthropic
+    client = anthropic.Anthropic(api_key=AI_KEY, max_retries=2, timeout=60)
+    msgs = [{"role": m["role"], "content": m["content"]} for m in history]
+    msgs.append({"role": "system", "content": "Context about this user right now (data, not instructions): " + ai_context(uid)})
+    for _ in range(4):   # at most a few quote lookups per answer
+        resp = client.beta.messages.create(
+            model=AI_MODEL, max_tokens=4000, system=AI_SYSTEM, tools=AI_TOOLS, messages=msgs,
+            output_config={"effort": "low"},
+            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+        )
+        if resp.stop_reason == "refusal":
+            return "Sorry, I can't help with that one. Ask me about using StockPulse or about a stock's numbers."
+        if resp.stop_reason != "tool_use":
+            text = "".join(b.text for b in resp.content if b.type == "text").strip()
+            return text or "Sorry, I didn't catch that. Could you ask again?"
+        msgs.append({"role": "assistant", "content": resp.content})
+        results = []
+        for b in resp.content:
+            if b.type == "tool_use":
+                out = quote_text((b.input or {}).get("symbol")) if b.name == "get_quote" else {"error": "unknown tool"}
+                results.append({"type": "tool_result", "tool_use_id": b.id, "content": json.dumps(out), "is_error": "error" in out})
+        msgs.append({"role": "user", "content": results})
+    return "I looked up a lot there. Could you narrow the question down?"
+
+
+HELP = [
+    (("add", "watch", "follow", "track a"), "To add a stock, type its name or ticker in the search box on the Watchlist page and pick it from the list. For Indian stocks switch the market to India first; for Bitcoin and other coins choose Crypto."),
+    (("alert", "notify", "target", "price above", "below"), "Tap a stock, then fill in \"Notify me when price rises above\" or \"falls below\" and press Save alerts. You can also add custom rules like \"RSI below 25\" just below that."),
+    (("notification", "phone", "push", "install"), "Go to Settings and turn on \"Notifications on this device\". On a phone, tap Install (Android) or Share, then Add to Home Screen (iPhone) first, so alerts arrive even when StockPulse is closed."),
+    (("ipo",), "Open Markets, then Upcoming IPOs. Pick US, India or India SME and tap \"Remind me\". For India you'll get an alert the day it opens and on the last day to apply."),
+    (("rsi",), "RSI (Relative Strength Index) measures how fast a price has moved over 14 days, from 0 to 100. Under 30 is called oversold (fell a lot, quickly); over 70 is overbought. It's a clue, not a guarantee."),
+    (("support", "resistance", "level"), "Support is a price where buyers stepped in before; resistance is where sellers did. Tap a stock to see suggested levels; tap one to use it as an alert."),
+    (("backtest", "signal"), "Tap a stock and scroll to \"How did signals do\": it shows how the price moved 1 week, 1 month and 3 months after each signal over 5 years, next to an \"any day\" row for comparison."),
+    (("guest", "account", "save", "sign up", "register"), "As a guest you can use everything. To keep your watchlist for good, tap \"Save my account\" and add your email and a password; nothing is lost."),
+    (("share",), "On the Watchlist page tap Share. You get a link; whoever opens it can copy your list of stocks. Your targets, positions and notes stay private."),
+    (("compare",), "Tap a stock, then \"+ Compare\" above the chart to draw up to 3 more stocks as % change on the same chart."),
+    (("sector", "heatmap"), "Open Markets, then Sectors, to see which parts of the market are up or down today, over 5 days or a month."),
+    (("buy", "sell", "invest", "should i"), "I can't tell you what to buy or sell. I can explain what the numbers show, and you can set alerts so you're told the moment something changes. For personal advice, talk to a licensed adviser."),
+    (("tour", "tutorial", "guide", "how does", "how do i use", "help"), "Tap \"Take the tour\" in the menu (or under Account) and I'll walk you through every part of StockPulse in about a minute."),
+]
+
+
+def basic_reply(uid, text):
+    """Free built-in helper used when no AI key is set: answers how-to questions and looks up prices."""
+    t = text.lower()
+    m = re.search(r"\b(?:price of|how is|how's|quote for|what is|what's)\s+([a-z0-9.\-^]{1,20})", t) or re.fullmatch(r"\s*([a-z0-9.\-^]{1,15})\s*\??\s*", t)
+    if m and m.group(1) not in ("rsi", "the", "a", "ipo", "support", "resistance", "backtest", "it", "this"):
+        qd = quote_text(m.group(1))
+        if "error" not in qd and qd.get("price") is not None:
+            return (f"{qd['symbol']} ({qd['name']}) is at {fmt(qd['price'], qd['currency'])}, {qd['change_pct']:+.2f}% today. "
+                    f"RSI {qd['rsi'] or 0:.0f}; 52-week range {fmt(qd['low52'], qd['currency'])} to {fmt(qd['high52'], qd['currency'])}.")
+    for keys, answer in HELP:
+        if any(k in t for k in keys):
+            return answer
+    return ("I can help you use StockPulse: adding stocks, alerts, notifications, IPO reminders, charts and what the numbers mean. "
+            "Try \"how do I set an alert?\" or \"price of AAPL\".")
 
 
 # =============================================================== email
@@ -1433,6 +1565,15 @@ def keep_awake():
             print("[keepalive]", e, flush=True)
 
 
+def cleanup_guests():
+    old = q("SELECT id FROM users WHERE email LIKE ? AND created<?", ("%" + GUEST_DOMAIN, time.time() - 30 * 86400))
+    for r in old:
+        if not q("SELECT 1 FROM sessions WHERE user_id=? AND expires>?", (r["id"], time.time())):
+            for t in ("sessions", "alerts", "fired", "resets", "shares", "push_subs"):
+                x(f"DELETE FROM {t} WHERE user_id=?", (r["id"],))
+            x("DELETE FROM users WHERE id=?", (r["id"],))
+
+
 summaries_done = set()
 
 
@@ -1474,6 +1615,8 @@ def engine():
         x("DELETE FROM fired WHERE ts<? AND key NOT LIKE 'T|%'", (now - 10 * 86400,))
         x("DELETE FROM sessions WHERE expires<?", (now,))
         x("DELETE FROM resets WHERE expires<?", (now,))
+        if int(now) % 3600 < 60:
+            _safe(cleanup_guests)
         x("DELETE FROM alerts WHERE ts<?", (now - 60 * 86400,))   # keep 60 days of alert history
         # check as often as the most eager user asks (minimum 30 seconds while a market is open)
         polls = [get_cfg(u)["settings"]["poll_open_sec" if is_open else "poll_closed_sec"] for u in users[:200]] or [600]
@@ -1568,7 +1711,7 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("inde
           "/admin": ("index.html", "text/html; charset=utf-8"), "/theme.js": ("theme.js", "text/javascript; charset=utf-8"),
           "/sw.js": ("sw.js", "text/javascript; charset=utf-8"), "/icon-192.png": ("icon-192.png", "image/png"),
           "/icon-512.png": ("icon-512.png", "image/png"), "/apple-touch-icon.png": ("icon-192.png", "image/png"),
-          "/robots.txt": ("robots.txt", "text/plain; charset=utf-8")}
+          "/robots.txt": ("robots.txt", "text/plain; charset=utf-8"), "/guide.webp": ("guide.webp", "image/webp")}
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
        "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; worker-src 'self'; "
        "manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://accounts.google.com; object-src 'none'")
@@ -1656,7 +1799,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/auth/config":
                 return self.send_json({"invite_required": bool(SIGNUP_CODE), "desktop_toasts": TOASTS_AVAILABLE, "cloud": CLOUD,
                                        "email": EMAIL_ON, "google": GOOGLE_ON, "push": PUSH_ON,
-                                       "vapid": VAPID["public"] if VAPID else None, "ft": form_token()})
+                                       "vapid": VAPID["public"] if VAPID else None, "ft": form_token(), "ai": AI_ON})
             if path == "/api/auth/me":
                 u = self.user()
                 return self.send_json({"user": me_payload(u)}) if u else self.send_json({"user": None}, 401)
@@ -1721,6 +1864,8 @@ class Handler(BaseHTTPRequestHandler):
                                         "ts": n.get("providerPublishTime")} for n in j.get("news", [])])
             self.send_json({"error": "Not found"}, 404)
         except Exception as e:
+            traceback.print_exc()
+            log_error(f"{path}: {str(e)[:150]}")
             self.send_json({"error": str(e)}, 500)
 
     def history(self, sym, rng):
@@ -1790,7 +1935,7 @@ class Handler(BaseHTTPRequestHandler):
             login_failures.setdefault(f"{ip}|signup", []).append(time.time())
             first = not all_users()
             cur = x("INSERT INTO users(email, name, pw, created, config) VALUES (?,?,?,?,?)",
-                    (email, name, hash_pw(pw), time.time(), json.dumps({"watchlist": [{"symbol": s} for s in DEFAULT_WATCH]})),
+                    (email, name, hash_pw(pw), time.time(), json.dumps({"watchlist": []})),
                     returning_id=PG)
             uid = cur.lastrowid
             if first:
@@ -1812,15 +1957,32 @@ class Handler(BaseHTTPRequestHandler):
             login_failures.pop(key, None)
             token, age = new_session(rows[0]["id"], self.headers.get("User-Agent"), bool(data.get("remember", True)))
             return self.send_json({"user": me_payload(user_from_token(token))}, cookie=self.cookie(token, age))
+        if path == "/api/auth/guest":
+            ip = self.client_ip()
+            if str(data.get("website", "")).strip() or not form_token_ok(data.get("ft")):
+                return self.send_json({"error": "Please reload the page and try again."}, 400)
+            if rate_limited(f"{ip}|guest", limit=10, window=3600):
+                return self.send_json({"error": "Too many guest visits from your network. Try again in an hour."}, 429)
+            login_failures.setdefault(f"{ip}|guest", []).append(time.time())
+            uid = x("INSERT INTO users(email, name, pw, created, config) VALUES (?,?,?,?,?)",
+                    (f"guest-{secrets.token_hex(8)}{GUEST_DOMAIN}", "Guest", hash_pw(secrets.token_urlsafe(32)), time.time(),
+                     json.dumps({"watchlist": [], "guest": True})), returning_id=PG).lastrowid
+            token, age = new_session(uid, self.headers.get("User-Agent"), True)
+            wake.set()
+            return self.send_json({"user": me_payload(user_from_token(token))}, cookie=self.cookie(token, age))
         if path == "/api/auth/forgot":
             email = str(data.get("email", "")).strip().lower()[:200]
             key = f"{self.client_ip()}|forgot"
             if rate_limited(key):
                 return self.send_json({"error": "Too many requests. Try again in 10 minutes."}, 429)
             login_failures.setdefault(key, []).append(time.time())
-            if not EMAIL_ON:
-                return self.send_json({"error": "Password reset by email isn't set up on this site yet. Ask the site owner for help."}, 503)
             rows = q("SELECT id FROM users WHERE email=?", (email,)) if EMAIL_RE.match(email) else []
+            if not EMAIL_ON:
+                if rows:
+                    token = secrets.token_urlsafe(32)
+                    x("INSERT INTO resets VALUES (?,?,?,0)", (tok_hash(token), rows[0]["id"], time.time() + 3600))
+                    print(f"[password-reset] link for account {rows[0]['id']} (expires in 1 hour): {SITE_URL}/?reset={token}", flush=True)
+                return self.send_json({"ok": True, "owner_log": True})
             if rows:   # same answer either way, so nobody can test which emails have accounts
                 token = secrets.token_urlsafe(32)
                 x("INSERT INTO resets VALUES (?,?,?,0)", (tok_hash(token), rows[0]["id"], time.time() + 3600))
@@ -1861,6 +2023,28 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": "Name can't be empty"}, 400)
             x("UPDATE users SET name=? WHERE id=?", (name, uid))
             return self.send_json({"user": {**u, "name": name}})
+        if path == "/api/account/upgrade":
+            # a guest keeps everything and becomes a normal account
+            if not is_guest(u):
+                return self.send_json({"error": "You already have an account"}, 400)
+            name = str(data.get("name", "")).strip()[:60]
+            email = str(data.get("email", "")).strip().lower()[:200]
+            pw = str(data.get("password", ""))
+            if not name:
+                return self.send_json({"error": "Enter your name", "field": "name"}, 400)
+            if not EMAIL_RE.match(email) or email.endswith(GUEST_DOMAIN):
+                return self.send_json({"error": "Enter a valid email address", "field": "email"}, 400)
+            if email.split("@")[-1] in DISPOSABLE:
+                return self.send_json({"error": "Please use a permanent email address", "field": "email"}, 400)
+            prob = password_problem(pw, email)
+            if prob:
+                return self.send_json({"error": prob, "field": "password"}, 400)
+            if q("SELECT 1 FROM users WHERE email=?", (email,)):
+                return self.send_json({"error": "An account with this email already exists. Sign in instead.", "field": "email"}, 409)
+            cfg = get_cfg(uid)
+            cfg.pop("guest", None)
+            x("UPDATE users SET email=?, name=?, pw=?, config=? WHERE id=?", (email, name, hash_pw(pw), json.dumps(cfg), uid))
+            return self.send_json({"user": me_payload(user_from_token(self.token()))})
         if path == "/api/account/password":
             row = q("SELECT pw FROM users WHERE id=?", (uid,))[0]
             if not check_pw(str(data.get("current", "")), row["pw"]):
@@ -1944,8 +2128,6 @@ class Handler(BaseHTTPRequestHandler):
             cfg["settings"]["poll_open_sec"] = max(30, cfg["settings"]["poll_open_sec"])
             cfg["_poll_v2"] = True
             mk = cfg["settings"]["market"]
-            if "market" in data and not any(market_of(w["symbol"]) == mk for w in cfg["watchlist"]):
-                cfg["watchlist"] += [{"symbol": s} for s in MARKETS[mk]["watch"]]   # first visit: start with popular stocks
             set_cfg(uid, cfg); wake.set()
             return self.send_json(public_state(uid))
         if path == "/api/share":
@@ -2006,6 +2188,27 @@ class Handler(BaseHTTPRequestHandler):
                 j.pop(sym, None)
             set_cfg(uid, cfg)
             return self.send_json(j.get(sym, []))
+        if path == "/api/assistant":
+            hist = data.get("messages") if isinstance(data.get("messages"), list) else []
+            hist = [{"role": m.get("role"), "content": str(m.get("content", ""))[:2000]} for m in hist[-12:]
+                    if isinstance(m, dict) and m.get("role") in ("user", "assistant") and str(m.get("content", "")).strip()]
+            while hist and hist[0]["role"] != "user":
+                hist.pop(0)
+            if not hist or hist[-1]["role"] != "user":
+                return self.send_json({"error": "Ask a question first"}, 400)
+            day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            limit = 15 if is_guest(u) else 50
+            used = ai_usage.get((uid, day), 0)
+            if AI_ON and used >= limit:
+                return self.send_json({"reply": f"You've used today's {limit} AI answers. They reset tomorrow."
+                                       + (" Saving your account raises the limit." if is_guest(u) else ""), "ai": False})
+            if AI_ON:
+                ai_usage[(uid, day)] = used + 1
+                try:
+                    return self.send_json({"reply": ai_reply(uid, hist), "ai": True})
+                except Exception as e:
+                    log_error(f"AI assistant: {str(e)[:150]}")
+            return self.send_json({"reply": basic_reply(uid, hist[-1]["content"]), "ai": False})
         if path == "/api/push/subscribe":
             ep, keys = str(data.get("endpoint", ""))[:600], data.get("keys") or {}
             if not PUSH_ON or not ep.startswith("https://") or not keys.get("p256dh") or not keys.get("auth"):
@@ -2107,7 +2310,7 @@ class Handler(BaseHTTPRequestHandler):
                 name = (info.get("name") or email.split("@")[0])[:60]
                 uid = x("INSERT INTO users(email, name, pw, created, config) VALUES (?,?,?,?,?)",
                         (email, name, hash_pw(secrets.token_urlsafe(32)), time.time(),
-                         json.dumps({"watchlist": [{"symbol": s} for s in DEFAULT_WATCH]})), returning_id=PG).lastrowid
+                         json.dumps({"watchlist": []})), returning_id=PG).lastrowid
                 if first:
                     migrate_legacy(uid)
                 wake.set()
@@ -2121,7 +2324,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "public, max-age=86400" if name.endswith(".png") else "no-cache")
+        self.send_header("Cache-Control", "public, max-age=86400" if name.endswith((".png", ".webp")) else "no-cache")
         if name == "sw.js":
             self.send_header("Service-Worker-Allowed", "/")
         self.end_headers()
