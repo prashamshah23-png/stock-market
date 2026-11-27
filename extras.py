@@ -1,0 +1,828 @@
+"""
+StockPulse extra features: portfolio, paper trading, screener, fundamentals, currencies, economic calendar,
+Telegram alerts, weekly report, insider / bulk deals, two-step login, CSV export and most-watched.
+Loaded by server.py with `extras.setup(globals())` so it can use the server's helpers directly.
+"""
+import json, time, threading, secrets, hmac, hashlib, base64, struct, urllib.request, urllib.parse, http.cookiejar, csv, io
+from datetime import datetime, timezone, timedelta
+from concurrent.futures import ThreadPoolExecutor
+
+S = {}   # the server's globals (q, x, get_cfg, set_cfg, fire, state, lock, ...)
+
+
+def setup(g):
+    S.update(g)
+    g.update({k: v for k, v in globals().items() if k.startswith(("ex_", "paper_", "live_", "totp_"))})
+
+
+cfg_lock = threading.RLock()
+_yf = {"op": None, "crumb": None, "ts": 0}
+_yf_lock = threading.Lock()
+cache = {}   # key -> (ts, value)
+
+
+def cached(key, age, make):
+    c = cache.get(key)
+    if c and time.time() - c[0] < age:
+        return c[1]
+    v = make()
+    cache[key] = (time.time(), v)
+    return v
+
+
+# ------------------------------------------------------------------ Yahoo (crumb-protected endpoints)
+def _yf_session(force=False):
+    with _yf_lock:
+        if force or not _yf["crumb"] or time.time() - _yf["ts"] > 6 * 3600:
+            op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+            try:
+                op.open(urllib.request.Request("https://fc.yahoo.com", headers=S["UA"]), timeout=10)
+            except Exception:
+                pass   # it answers 404 but still sets the cookie
+            crumb = op.open(urllib.request.Request("https://query2.finance.yahoo.com/v1/test/getcrumb", headers=S["UA"]), timeout=10).read().decode()
+            _yf.update(op=op, crumb=crumb, ts=time.time())
+        return _yf["op"], _yf["crumb"]
+
+
+def yf_get(url):
+    for attempt in range(2):
+        op, crumb = _yf_session(force=attempt > 0)
+        try:
+            sep = "&" if "?" in url else "?"
+            with op.open(urllib.request.Request(url + sep + "crumb=" + urllib.parse.quote(crumb), headers=S["UA"]), timeout=15) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code not in (401, 403) or attempt:
+                raise
+
+
+def yf_quotes(syms):
+    """Batch quote (price, change, P/E, market cap...) for up to ~100 symbols in one request."""
+    out = {}
+    syms = list(dict.fromkeys(syms))
+    for i in range(0, len(syms), 50):
+        part = syms[i:i + 50]
+        j = yf_get("https://query2.finance.yahoo.com/v7/finance/quote?symbols=" + urllib.parse.quote(",".join(part)))
+        for r in (j.get("quoteResponse") or {}).get("result") or []:
+            out[r["symbol"]] = r
+    return out
+
+
+qcache = {}
+
+
+def live_quote(sym):
+    """Latest price for one symbol: uses the engine's fresh data if it has it, else asks Yahoo (cached 60 s)."""
+    md = S["state"]["market_data"].get(sym)
+    if md and md.get("price") and time.time() - (md.get("updated") or 0) < 180:
+        return {"symbol": sym, "name": md.get("name") or sym, "price": md["price"], "prev_close": md.get("prev_close"),
+                "change_pct": md.get("change_pct") or 0, "currency": md.get("currency") or "USD"}
+    c = qcache.get(sym)
+    if c and time.time() - c[0] < 60:
+        return c[1]
+    res = S["yf_chart"](sym, "1d", "1d")
+    m = res.get("meta", {})
+    price, prev = m.get("regularMarketPrice"), m.get("chartPreviousClose") or m.get("previousClose")
+    v = {"symbol": sym, "name": m.get("shortName") or m.get("longName") or sym, "price": price, "prev_close": prev,
+         "change_pct": (price / prev - 1) * 100 if price and prev else 0, "currency": m.get("currency") or "USD"}
+    qcache[sym] = (time.time(), v)
+    return v
+
+
+def live_quotes(syms):
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        return {s: v for s, v in zip(syms, ex.map(lambda s: S["_quiet"](live_quote, s), syms)) if v and v.get("price")}
+
+
+def _num(v):
+    return v.get("raw") if isinstance(v, dict) else v
+
+
+# ------------------------------------------------------------------ fundamentals
+def ex_fundamentals(sym):
+    def make():
+        j = yf_get(f"https://query2.finance.yahoo.com/v10/finance/quoteSummary/{urllib.parse.quote(sym)}?modules="
+                   "summaryDetail,defaultKeyStatistics,financialData,recommendationTrend,assetProfile,price")
+        r = ((j.get("quoteSummary") or {}).get("result") or [{}])[0]
+        sd, ks, fd = r.get("summaryDetail", {}), r.get("defaultKeyStatistics", {}), r.get("financialData", {})
+        ap, pr = r.get("assetProfile", {}), r.get("price", {})
+        rt = ((r.get("recommendationTrend") or {}).get("trend") or [{}])[0]
+        g = lambda d, k: _num(d.get(k))
+        return {
+            "symbol": sym, "name": pr.get("longName") or pr.get("shortName") or sym, "currency": pr.get("currency"),
+            "sector": ap.get("sector"), "industry": ap.get("industry"), "about": (ap.get("longBusinessSummary") or "")[:700],
+            "website": ap.get("website"), "employees": ap.get("fullTimeEmployees"),
+            "market_cap": g(sd, "marketCap") or g(pr, "marketCap"), "pe": g(sd, "trailingPE"), "fwd_pe": g(sd, "forwardPE"),
+            "pb": g(ks, "priceToBook"), "eps": g(ks, "trailingEps"), "beta": g(sd, "beta"),
+            "div_yield": (g(sd, "dividendYield") or 0) * 100 or None,
+            "high52": g(sd, "fiftyTwoWeekHigh"), "low52": g(sd, "fiftyTwoWeekLow"),
+            "revenue": g(fd, "totalRevenue"), "revenue_growth": (g(fd, "revenueGrowth") or 0) * 100 if g(fd, "revenueGrowth") is not None else None,
+            "profit_margin": (g(fd, "profitMargins") or 0) * 100 if g(fd, "profitMargins") is not None else None,
+            "net_income": g(ks, "netIncomeToCommon"), "debt": g(fd, "totalDebt"), "cash": g(fd, "totalCash"),
+            "debt_to_equity": g(fd, "debtToEquity"), "roe": (g(fd, "returnOnEquity") or 0) * 100 if g(fd, "returnOnEquity") is not None else None,
+            "rating": fd.get("recommendationKey"), "analysts": g(fd, "numberOfAnalystOpinions"),
+            "target_mean": g(fd, "targetMeanPrice"), "target_high": g(fd, "targetHighPrice"), "target_low": g(fd, "targetLowPrice"),
+            "votes": {k: rt.get(k, 0) for k in ("strongBuy", "buy", "hold", "sell", "strongSell")} if rt else None,
+        }
+    return cached(("fund", sym), 6 * 3600, make)
+
+
+# ------------------------------------------------------------------ screener
+def ex_screener(mk):
+    def make():
+        syms = S["MARKETS"][mk]["universe"]
+        qs = yf_quotes(syms)
+        rows = []
+        for sym in syms:
+            r = qs.get(sym)
+            if not r or not r.get("regularMarketPrice"):
+                continue
+            d = S["daily_cache"].get(sym)
+            ind = S["analyze_daily"](d[1], r["regularMarketPrice"]) if d else {}
+            hi = r.get("fiftyTwoWeekHigh")
+            rows.append({"symbol": sym, "name": r.get("shortName") or sym, "price": r["regularMarketPrice"], "currency": r.get("currency"),
+                         "change_pct": r.get("regularMarketChangePercent"), "pe": r.get("trailingPE"), "market_cap": r.get("marketCap"),
+                         "div_yield": r.get("dividendYield"), "from_high": (r["regularMarketPrice"] / hi - 1) * 100 if hi else None,
+                         "rating": r.get("averageAnalystRating"), "rsi": ind.get("rsi"), "chg_1m": ind.get("chg_1m"),
+                         "trend": ("up" if ind.get("sma200") and r["regularMarketPrice"] > ind["sma200"] else "down") if ind.get("sma200") else None,
+                         })
+        return rows
+    return cached(("screen", mk), 600, make)
+
+
+# ------------------------------------------------------------------ portfolio
+def ex_portfolio(uid):
+    cfg = S["get_cfg"](uid)
+    hold = cfg.get("portfolio") or []
+    qs = live_quotes([h["symbol"] for h in hold])
+    rows, totals = [], {}
+    for h in hold:
+        qq = qs.get(h["symbol"]) or {}
+        p = qq.get("price")
+        cur = qq.get("currency") or ("INR" if S["market_of"](h["symbol"]) == "IN" else "USD")
+        value = p * h["qty"] if p else None
+        cost = h["cost"] * h["qty"]
+        day = (p - qq["prev_close"]) * h["qty"] if p and qq.get("prev_close") else 0
+        rows.append({**h, "name": qq.get("name") or h["symbol"], "price": p, "currency": cur, "value": value, "cost_total": cost,
+                     "pl": value - cost if value is not None else None, "pl_pct": (value / cost - 1) * 100 if value and cost else None,
+                     "day_pl": day, "change_pct": qq.get("change_pct")})
+        t = totals.setdefault(cur, {"currency": cur, "value": 0, "cost": 0, "day": 0})
+        t["value"] += value or cost; t["cost"] += cost; t["day"] += day
+    for t in totals.values():
+        t["pl"] = t["value"] - t["cost"]
+        t["pl_pct"] = (t["value"] / t["cost"] - 1) * 100 if t["cost"] else 0
+        prev = t["value"] - t["day"]
+        t["day_pct"] = (t["day"] / prev * 100) if prev else 0
+    for r in rows:
+        tv = totals[r["currency"]]["value"]
+        r["weight"] = (r["value"] or r["cost_total"]) / tv * 100 if tv else 0
+    return {"holdings": rows, "totals": list(totals.values()), "drop_pct": cfg["settings"].get("portfolio_drop_pct", 3.0)}
+
+
+def ex_portfolio_post(uid, path, data):
+    with cfg_lock:
+        cfg = S["get_cfg"](uid)
+        hold = cfg.setdefault("portfolio", [])
+        if path == "/api/portfolio":
+            sym = str(data.get("symbol", "")).strip().upper()
+            if not S["SYMBOL_RE"].match(sym):
+                return {"error": "Enter a valid symbol"}, 400
+            try:
+                qty, cost = float(data.get("qty")), float(data.get("cost"))
+            except (TypeError, ValueError):
+                return {"error": "Enter how many you own and the price you paid"}, 400
+            if not (0 < qty < 1e9 and 0 < cost < 1e9):
+                return {"error": "Quantity and price must be more than zero"}, 400
+            if len(hold) >= 100:
+                return {"error": "You can track up to 100 holdings"}, 400
+            if not S["_quiet"](live_quote, sym):
+                return {"error": f"Couldn't find {sym}"}, 400
+            same = next((h for h in hold if h["symbol"] == sym), None)
+            if same and data.get("merge", True):   # buying more: average the price
+                tot = same["qty"] + qty
+                same["cost"] = round((same["cost"] * same["qty"] + cost * qty) / tot, 6)
+                same["qty"] = round(tot, 6)
+            else:
+                hold.append({"id": secrets.token_hex(4), "symbol": sym, "qty": round(qty, 6), "cost": round(cost, 6),
+                             "added": time.time(), "note": str(data.get("note", ""))[:80]})
+        elif path == "/api/portfolio/edit":
+            h = next((h for h in hold if h["id"] == data.get("id")), None)
+            if not h:
+                return {"error": "Holding not found"}, 404
+            try:
+                h["qty"], h["cost"] = round(float(data["qty"]), 6), round(float(data["cost"]), 6)
+            except (KeyError, TypeError, ValueError):
+                return {"error": "Enter numbers"}, 400
+        elif path == "/api/portfolio/delete":
+            cfg["portfolio"] = [h for h in hold if h["id"] != data.get("id")]
+        S["set_cfg"](uid, cfg)
+    return ex_portfolio(uid), 200
+
+
+def check_portfolios():
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    for uid in S["all_users"]():
+        cfg = S["get_cfg"](uid)
+        lim = float(cfg["settings"].get("portfolio_drop_pct") or 0)
+        if not cfg.get("portfolio") or lim <= 0:
+            continue
+        for t in ex_portfolio(uid)["totals"]:
+            if t["day_pct"] <= -lim:
+                S["fire"](uid, f"pf|{t['currency']}|{day}", "PORTFOLIO", "portfolio",
+                          f"Your portfolio is down {abs(t['day_pct']):.1f}% today",
+                          f"{S['fmt'](t['value'], t['currency'])} now, {S['fmt'](t['day'], t['currency'])} today. Total gain or loss: {t['pl_pct']:+.1f}%.",
+                          "high", settings=cfg["settings"])
+
+
+# ------------------------------------------------------------------ paper trading
+PAPER_START = {"USD": 10000.0, "INR": 100000.0}
+
+
+def paper_acct_of(sym):
+    return "INR" if S["market_of"](sym) == "IN" else "USD"
+
+
+def _new_acct(cur):
+    return {"cash": PAPER_START[cur], "start": PAPER_START[cur], "pos": {}, "orders": [], "trades": [], "equity": [], "created": time.time()}
+
+
+def _paper(cfg):
+    p = cfg.setdefault("paper", {})
+    for cur in PAPER_START:
+        p.setdefault(cur, _new_acct(cur))
+    p.setdefault("public", True)
+    return p
+
+
+def _fill(a, cur, sym, side, qty, price, why="market"):
+    """Apply a trade to an account. Returns an error string or None."""
+    cost = qty * price
+    pos = a["pos"].get(sym)
+    if side == "buy":
+        if cost > a["cash"] + 1e-6:
+            return f"Not enough cash: this needs {S['fmt'](cost, cur)} and you have {S['fmt'](a['cash'], cur)}"
+        a["cash"] -= cost
+        if pos:
+            tot = pos["qty"] + qty
+            pos["avg"] = (pos["avg"] * pos["qty"] + cost) / tot
+            pos["qty"] = round(tot, 6)
+        else:
+            a["pos"][sym] = {"qty": round(qty, 6), "avg": price, "since": time.time()}
+        pl = None
+    else:
+        if not pos or pos["qty"] + 1e-9 < qty:
+            return f"You only have {pos['qty'] if pos else 0:g} of {sym}"
+        a["cash"] += cost
+        pl = (price - pos["avg"]) * qty
+        pos["qty"] = round(pos["qty"] - qty, 6)
+        if pos["qty"] <= 1e-9:
+            a["pos"].pop(sym)
+    a["trades"].insert(0, {"id": secrets.token_hex(4), "ts": time.time(), "symbol": sym, "side": side, "qty": qty, "price": price,
+                           "total": cost, "pl": pl, "how": why})
+    del a["trades"][300:]
+    return None
+
+
+def _whole_only(sym):
+    return S["market_of"](sym) in ("US", "IN")
+
+
+def paper_order(uid, data):
+    sym = str(data.get("symbol", "")).strip().upper()
+    side = data.get("side")
+    typ = data.get("type", "market")
+    if not S["SYMBOL_RE"].match(sym) or side not in ("buy", "sell") or typ not in ("market", "limit", "stop"):
+        return {"error": "Check the order details"}, 400
+    if S["market_of"](sym) == "FX":
+        return {"error": "Currencies can't be paper-traded yet. Try stocks, crypto or commodities."}, 400
+    q_ = S["_quiet"](live_quote, sym)
+    if not q_ or not q_.get("price"):
+        return {"error": f"Couldn't get a price for {sym}"}, 400
+    price = q_["price"]
+    try:
+        qty = float(data.get("qty") or 0)
+        if not qty and data.get("amount"):
+            qty = float(data["amount"]) / price
+    except (TypeError, ValueError):
+        return {"error": "Enter a quantity"}, 400
+    qty = int(qty) if _whole_only(sym) else round(qty, 6)
+    if qty <= 0:
+        return {"error": "Stocks are bought in whole shares. Enter at least 1." if _whole_only(sym) else "Enter a quantity"}, 400
+    cur = paper_acct_of(sym)
+    with cfg_lock:
+        cfg = S["get_cfg"](uid)
+        a = _paper(cfg)[cur]
+        if typ == "market":
+            err = _fill(a, cur, sym, side, qty, price)
+            if err:
+                return {"error": err}, 400
+            msg = f"{'Bought' if side == 'buy' else 'Sold'} {qty:g} {sym} at {S['fmt'](price, cur)}"
+        else:
+            try:
+                lim = float(data.get("price"))
+            except (TypeError, ValueError):
+                return {"error": "Enter the trigger price"}, 400
+            if lim <= 0:
+                return {"error": "Enter the trigger price"}, 400
+            if typ == "stop" and side == "buy":
+                return {"error": "Stop orders are for selling (stop-loss)"}, 400
+            if side == "sell" and (a["pos"].get(sym, {}).get("qty", 0) + 1e-9 < qty):
+                return {"error": f"You only have {a['pos'].get(sym, {}).get('qty', 0):g} of {sym}"}, 400
+            if len(a["orders"]) >= 50:
+                return {"error": "Too many open orders"}, 400
+            a["orders"].append({"id": secrets.token_hex(4), "ts": time.time(), "symbol": sym, "side": side, "qty": qty, "type": typ,
+                                "price": lim, "name": q_.get("name")})
+            msg = f"Order placed: {side} {qty:g} {sym} when the price {'falls to' if (side == 'buy' or typ == 'stop') else 'rises to'} {S['fmt'](lim, cur)}"
+        S["set_cfg"](uid, cfg)
+    return {"ok": True, "message": msg, **paper_state(uid)}, 200
+
+
+def paper_post(uid, path, data):
+    if path == "/api/paper/order":
+        return paper_order(uid, data)
+    with cfg_lock:
+        cfg = S["get_cfg"](uid)
+        p = _paper(cfg)
+        if path == "/api/paper/cancel":
+            for a in (p["USD"], p["INR"]):
+                a["orders"] = [o for o in a["orders"] if o["id"] != data.get("id")]
+        elif path == "/api/paper/reset":
+            cur = data.get("account")
+            if cur not in PAPER_START:
+                return {"error": "Unknown account"}, 400
+            p[cur] = _new_acct(cur)
+        elif path == "/api/paper/public":
+            p["public"] = bool(data.get("public"))
+        else:
+            return {"error": "Not found"}, 404
+        S["set_cfg"](uid, cfg)
+    return paper_state(uid), 200
+
+
+def _value(a, qs):
+    return a["cash"] + sum(p["qty"] * (qs.get(s, {}).get("price") or p["avg"]) for s, p in a["pos"].items())
+
+
+def paper_state(uid):
+    cfg = S["get_cfg"](uid)
+    p = _paper(cfg)
+    syms = list({s for cur in PAPER_START for s in p[cur]["pos"]})
+    qs = live_quotes(syms)
+    out = {"public": p["public"], "accounts": {}}
+    for cur in PAPER_START:
+        a = p[cur]
+        pos = []
+        for s, ps in a["pos"].items():
+            qq = qs.get(s, {})
+            px = qq.get("price") or ps["avg"]
+            pos.append({"symbol": s, "name": qq.get("name") or s, "qty": ps["qty"], "avg": ps["avg"], "price": px,
+                        "value": px * ps["qty"], "pl": (px - ps["avg"]) * ps["qty"], "pl_pct": (px / ps["avg"] - 1) * 100,
+                        "change_pct": qq.get("change_pct"), "day_pl": (px - qq["prev_close"]) * ps["qty"] if qq.get("prev_close") else 0})
+        val = a["cash"] + sum(x_["value"] for x_ in pos)
+        sells = [t for t in a["trades"] if t["side"] == "sell" and t.get("pl") is not None]
+        out["accounts"][cur] = {"currency": cur, "cash": a["cash"], "start": a["start"], "value": val, "invested": val - a["cash"],
+                                "pl": val - a["start"], "pl_pct": (val / a["start"] - 1) * 100, "day_pl": sum(x_["day_pl"] for x_ in pos),
+                                "positions": sorted(pos, key=lambda x_: -x_["value"]), "orders": a["orders"], "trades": a["trades"][:60],
+                                "equity": a["equity"][-365:], "created": a["created"],
+                                "wins": sum(1 for t in sells if t["pl"] > 0), "losses": sum(1 for t in sells if t["pl"] <= 0),
+                                "realized": sum(t["pl"] for t in sells)}
+    return out
+
+
+def paper_engine():
+    """Fill waiting limit/stop orders and record each account's value once a day."""
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    for uid in S["all_users"]():
+        cfg = S["get_cfg"](uid)
+        if "paper" not in cfg:
+            continue
+        p = _paper(cfg)
+        syms = list({o["symbol"] for cur in PAPER_START for o in p[cur]["orders"]} | {s for cur in PAPER_START for s in p[cur]["pos"]})
+        qs = live_quotes(syms)
+        fills = []
+        with cfg_lock:
+            cfg = S["get_cfg"](uid)
+            p = _paper(cfg)
+            for cur in PAPER_START:
+                a = p[cur]
+                keep = []
+                for o in a["orders"]:
+                    px = (qs.get(o["symbol"]) or {}).get("price")
+                    hit = px and ((o["side"] == "buy" and px <= o["price"]) or (o["side"] == "sell" and o["type"] == "limit" and px >= o["price"])
+                                  or (o["type"] == "stop" and px <= o["price"]))
+                    if not hit:
+                        keep.append(o); continue
+                    err = _fill(a, cur, o["symbol"], o["side"], o["qty"], px, o["type"])
+                    fills.append((cur, o, px, err))
+                a["orders"] = keep
+                v = round(_value(a, qs), 2)
+                if a["equity"] and a["equity"][-1][0] == day:
+                    a["equity"][-1][1] = v
+                else:
+                    a["equity"].append([day, v])
+                del a["equity"][:-400]
+                a["last_value"] = v
+            S["set_cfg"](uid, cfg)
+        for cur, o, px, err in fills:
+            title = (f"Paper order cancelled: {o['side']} {o['qty']:g} {o['symbol']}" if err else
+                     f"Paper trade filled: {'bought' if o['side'] == 'buy' else 'sold'} {o['qty']:g} {o['symbol']}")
+            S["fire"](uid, f"paper|{o['id']}", o["symbol"], "paper", title,
+                      err or f"{'Stop-loss' if o['type'] == 'stop' else 'Limit'} order filled at {S['fmt'](px, cur)}. Practice money only.",
+                      "info", settings=cfg["settings"])
+
+
+def paper_leaderboard():
+    def make():
+        board = {cur: [] for cur in PAPER_START}
+        for r in S["q"]("SELECT id, name, email, config FROM users"):
+            try:
+                p = json.loads(r["config"]).get("paper")
+            except Exception:
+                continue
+            if not p or not p.get("public", True):
+                continue
+            for cur in PAPER_START:
+                a = p.get(cur)
+                if not a or not a.get("trades"):
+                    continue
+                v = a.get("last_value") or a["cash"] + sum(x_["qty"] * x_["avg"] for x_ in a.get("pos", {}).values())
+                nm = "Guest" if r["email"].endswith(S["GUEST_DOMAIN"]) else r["name"].split(" ")[0][:16]
+                board[cur].append({"name": nm, "pl_pct": round((v / a["start"] - 1) * 100, 2), "trades": len(a["trades"]), "uid": r["id"]})
+        for cur in board:
+            board[cur].sort(key=lambda b: -b["pl_pct"])
+            board[cur] = board[cur][:25]
+        return board
+    return cached("leader", 120, make)
+
+
+# ------------------------------------------------------------------ economic calendar
+ECON_COUNTRIES = {"US": "United States", "IN": "India", "EU": "Euro area", "GB": "United Kingdom", "CN": "China", "JP": "Japan", "DE": "Germany"}
+
+
+def refresh_econ():
+    now = int(time.time() * 1000)
+    url = ("https://query1.finance.yahoo.com/ws/screeners/v1/finance/calendar-events?" + urllib.parse.urlencode(
+        {"countPerDay": 100, "economicEventsHighImportanceOnly": "true", "economicEventsRegionFilter": "",
+         "modules": "economicEvents", "startDate": now - 86400_000, "endDate": now + 21 * 86400_000}))
+    j = S["http_json"](url, timeout=20)
+    out = []
+    for day in (((j.get("finance") or {}).get("result") or {}).get("economicEvents") or []):
+        for r in day.get("records") or []:
+            cc = r.get("countryCode")
+            if cc not in ECON_COUNTRIES or not r.get("eventTime"):
+                continue
+            out.append({"id": f"{cc}|{r.get('event')}|{r['eventTime']}", "country": cc, "country_name": ECON_COUNTRIES[cc],
+                        "event": (r.get("event") or "").rstrip("*").strip(), "ts": r["eventTime"] / 1000, "period": r.get("period"), "prior": r.get("prior"),
+                        "expected": r.get("consensusEstimate"), "actual": r.get("actual"), "about": (r.get("description") or "")[:300]})
+    out.sort(key=lambda e: e["ts"])
+    with S["lock"]:
+        S["state"]["econ"] = out
+        S["state"]["econ_updated"] = time.time()
+
+
+def check_econ_reminders():
+    evs = {e["id"]: e for e in S["state"].get("econ") or []}
+    now = time.time()
+    for uid in S["all_users"]():
+        cfg = S["get_cfg"](uid)
+        rem = cfg.get("econ_reminders") or {}
+        if not rem:
+            continue
+        changed = False
+        for eid in list(rem):
+            e = evs.get(eid)
+            if not e:
+                if now - rem[eid] > 30 * 86400:
+                    rem.pop(eid); changed = True
+                continue
+            if 0 <= e["ts"] - now <= 3600:
+                S["fire"](uid, f"econ|{eid}", "ECON", "econ", f"In under an hour: {e['event']} ({e['country_name']})",
+                          f"Expected {e['expected'] or 'n/a'}, last time {e['prior'] or 'n/a'}. Big news like this can move prices fast.",
+                          "high", settings=cfg["settings"])
+                rem.pop(eid); changed = True
+        if changed:
+            with cfg_lock:
+                c2 = S["get_cfg"](uid); c2["econ_reminders"] = rem; S["set_cfg"](uid, c2)
+
+
+# ------------------------------------------------------------------ big investor moves
+def refresh_deals():
+    out = {"IN": [], "US": [], "updated": time.time()}
+    try:
+        hdr = {**S["UA"], "Accept": "application/json", "Referer": "https://www.nseindia.com/report-detail/display-bulk-and-block-deals"}
+        with urllib.request.urlopen(urllib.request.Request("https://www.nseindia.com/api/snapshot-capital-market-largedeal", headers=hdr), timeout=15) as r:
+            j = json.load(r)
+        for kind, key in (("Bulk deal", "BULK_DEALS_DATA"), ("Block deal", "BLOCK_DEALS_DATA")):
+            for d in j.get(key) or []:
+                if not d.get("buySell"):
+                    continue
+                try:
+                    qty, px = float(d.get("qty") or 0), float(d.get("watp") or 0)
+                except ValueError:
+                    continue
+                out["IN"].append({"kind": kind, "symbol": d["symbol"] + ".NS", "name": d.get("name"), "who": d.get("clientName"),
+                                  "side": d["buySell"].lower(), "qty": qty, "price": px, "value": qty * px, "date": d.get("date"), "currency": "INR"})
+        out["IN"].sort(key=lambda d: -d["value"])
+    except Exception as e:
+        S["log_error"](f"NSE deals: {str(e)[:120]}")
+    watched = set()
+    for uid in S["all_users"]():
+        watched |= {w["symbol"] for w in S["get_cfg"](uid)["watchlist"] if S["market_of"](w["symbol"]) == "US" and not w["symbol"].startswith("^")}
+    syms = sorted(watched | {"AAPL", "MSFT", "NVDA", "TSLA", "AMZN", "META", "GOOGL"})[:60]
+
+    def ins(sym):
+        j = yf_get(f"https://query2.finance.yahoo.com/v10/finance/quoteSummary/{urllib.parse.quote(sym)}?modules=insiderTransactions")
+        r = ((j.get("quoteSummary") or {}).get("result") or [{}])[0]
+        rows = []
+        for t in ((r.get("insiderTransactions") or {}).get("transactions") or [])[:25]:
+            text = t.get("transactionText") or ""
+            side = "buy" if text.lower().startswith(("purchase", "buy")) else "sell" if text.lower().startswith("sale") else None
+            val = _num(t.get("value")) or 0
+            if not side or not val:
+                continue
+            rows.append({"kind": "Insider", "symbol": sym, "who": f"{(t.get('filerName') or '').title()}, {t.get('filerRelation') or ''}".strip(", "),
+                         "side": side, "qty": _num(t.get("shares")), "value": val, "price": val / (_num(t.get("shares")) or 1),
+                         "date": (t.get("startDate") or {}).get("fmt"), "ts": _num(t.get("startDate")), "currency": "USD"})
+        return rows
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        for rows in ex.map(lambda s: S["_quiet"](ins, s) or [], syms):
+            out["US"] += rows
+    out["US"].sort(key=lambda d: -(d.get("ts") or 0))
+    with S["lock"]:
+        S["state"]["deals"] = out
+    # alerts for stocks people watch
+    cutoff = time.time() - 7 * 86400
+    for uid in S["all_users"]():
+        cfg = S["get_cfg"](uid)
+        if not cfg["settings"].get("deal_alerts", True):
+            continue
+        mine = {w["symbol"] for w in cfg["watchlist"]}
+        for d in out["US"] + out["IN"]:
+            if d["symbol"] not in mine or (d["kind"] == "Insider" and ((d.get("ts") or 0) < cutoff or d["value"] < 1_000_000)):
+                continue
+            S["fire"](uid, f"deal|{d['symbol']}|{d['who']}|{d['date']}|{d['side']}|{int(d['value'])}", d["symbol"], "deal",
+                      f"{d['kind']}: {d['who'][:60]} {'bought' if d['side'] == 'buy' else 'sold'} {S['fmt'](d['value'], d['currency'])} of {d['symbol'].replace('.NS', '')}",
+                      f"{d['qty']:,.0f} shares at about {S['fmt'](d['price'], d['currency'])} on {d['date']}. Big investors' moves are worth knowing, not copying blindly.",
+                      "info", settings=cfg["settings"])
+
+
+# ------------------------------------------------------------------ most watched
+def ex_popular(mk):
+    counts = {}
+    for r in S["q"]("SELECT email, config FROM users"):
+        if r["email"].endswith(S["GUEST_DOMAIN"]):
+            continue
+        try:
+            wl = json.loads(r["config"]).get("watchlist") or []
+        except Exception:
+            continue
+        for w in {w["symbol"] for w in wl}:
+            if S["market_of"](w) == mk:
+                counts[w] = counts.get(w, 0) + 1
+    top = sorted(counts.items(), key=lambda kv: -kv[1])[:20]
+    md = S["state"]["market_data"]
+    return [{"symbol": s, "watchers": n, "name": (md.get(s) or {}).get("name") or s, "price": (md.get(s) or {}).get("price"),
+             "change_pct": (md.get(s) or {}).get("change_pct"), "currency": (md.get(s) or {}).get("currency")} for s, n in top]
+
+
+# ------------------------------------------------------------------ weekly report
+def weekly_text(uid):
+    cfg = S["get_cfg"](uid)
+    lines, title_bits = [], []
+    for mk in S["MARKETS"]:
+        syms = [w["symbol"] for w in cfg["watchlist"] if S["market_of"](w["symbol"]) == mk]
+        if not syms:
+            continue
+        moves = []
+        for s in syms[:40]:
+            d = S["_quiet"](S["get_daily"], s, 3600)
+            c = [b["c"] for b in (d or {}).get("bars", [])]
+            if len(c) > 6:
+                moves.append((s, (c[-1] / c[-6] - 1) * 100))
+        if not moves:
+            continue
+        moves.sort(key=lambda m: -m[1])
+        avg = sum(m[1] for m in moves) / len(moves)
+        nm = S["MARKETS"][mk]["name"]
+        lines.append(f"{nm}: your {len(moves)} pick{'s' if len(moves) != 1 else ''} moved {avg:+.1f}% on average this week.")
+        lines.append("  Best: " + ", ".join(f"{s.replace('.NS', '')} {v:+.1f}%" for s, v in moves[:3]))
+        if len(moves) > 3:
+            lines.append("  Worst: " + ", ".join(f"{s.replace('.NS', '')} {v:+.1f}%" for s, v in moves[-3:][::-1]))
+        title_bits.append(f"{nm} {avg:+.1f}%")
+    if cfg.get("portfolio"):
+        for t in ex_portfolio(uid)["totals"]:
+            lines.append(f"Portfolio ({t['currency']}): worth {S['fmt'](t['value'], t['currency'])}, {t['pl_pct']:+.1f}% overall.")
+    week = time.time() + 7 * 86400
+    earn = S["state"].get("earnings") or {}
+    mine = {w["symbol"] for w in cfg["watchlist"]}
+    up = [f"{s} on {e['date']}" for s, e in earn.items() if s in mine and e.get("ts") and e["ts"] < week]
+    if up:
+        lines.append("Earnings coming up: " + ", ".join(up[:6]))
+    mk = cfg["settings"].get("market", "US")
+    ipos = [i for i in S["state"].get("ipos") or [] if i["market"] == mk and i.get("open_date") and
+            i["open_date"] <= datetime.fromtimestamp(week, timezone.utc).strftime("%Y-%m-%d") and i["open_date"] >= datetime.now(timezone.utc).strftime("%Y-%m-%d")]
+    if ipos:
+        lines.append("IPOs opening this week: " + ", ".join(i["name"] for i in ipos[:5]))
+    ev, seen = [], set()
+    for e in S["state"].get("econ") or []:
+        nm_ = e["event"].rstrip("*").strip()
+        if time.time() < e["ts"] < week and e["country"] in ("US", "IN") and nm_ not in seen:
+            seen.add(nm_); ev.append({**e, "event": nm_})
+    if ev:
+        lines.append("Big economic news this week: " + "; ".join(f"{e['event']} ({e['country']}, {datetime.fromtimestamp(e['ts'], timezone.utc).strftime('%a')})" for e in ev[:5]))
+    if not lines:
+        return None
+    return ("Your week: " + ", ".join(title_bits)) if title_bits else "Your weekly report", "\n".join(lines)
+
+
+def send_weekly():
+    now = datetime.now(timezone.utc)
+    if now.weekday() != 6 or now.hour < 3:   # Sundays from 03:00 UTC (8:30 in India)
+        return
+    tag = now.strftime("%Y-%m-%d")
+    if S["kv_get"]("weekly_done") == tag:
+        return
+    S["kv_set"]("weekly_done", tag)
+    for uid in S["all_users"]():
+        cfg = S["get_cfg"](uid)
+        if not cfg["settings"].get("weekly_report", True):
+            continue
+        r = S["_quiet"](weekly_text, uid)
+        if r:
+            S["fire"](uid, f"weekly|{tag}", "WEEKLY", "weekly", r[0], r[1], "info", settings=cfg["settings"])
+
+
+# ------------------------------------------------------------------ Telegram
+TG = {"token": None, "bot": None, "offset": 0, "codes": {}}
+
+
+def tg_api(method, **params):
+    data = urllib.parse.urlencode(params).encode()
+    with urllib.request.urlopen(f"https://api.telegram.org/bot{TG['token']}/{method}", data=data, timeout=40) as r:
+        return json.load(r)
+
+
+def tg_send(chat, text):
+    try:
+        tg_api("sendMessage", chat_id=chat, text=text[:3900], disable_web_page_preview="true")
+    except urllib.error.HTTPError as e:
+        if e.code == 403:   # user blocked the bot
+            return False
+    except Exception as e:
+        S["log_error"](f"Telegram send: {str(e)[:100]}")
+    return True
+
+
+def tg_notify(uid, title, body):
+    if not TG["token"]:
+        return
+    cfg = S["get_cfg"](uid)
+    chat = cfg.get("telegram_chat")
+    if chat:
+        threading.Thread(target=tg_send, args=(chat, f"{title}\n{body}"), daemon=True).start()
+
+
+def tg_link_code(uid):
+    code = secrets.token_urlsafe(9).replace("-", "").replace("_", "")[:12]
+    TG["codes"][code] = (uid, time.time())
+    return f"https://t.me/{TG['bot']}?start={code}"
+
+
+def tg_loop():
+    while True:
+        try:
+            j = tg_api("getUpdates", offset=TG["offset"], timeout=30)
+            for u in j.get("result", []):
+                TG["offset"] = u["update_id"] + 1
+                m = u.get("message") or {}
+                chat, text = (m.get("chat") or {}).get("id"), (m.get("text") or "").strip()
+                if not chat:
+                    continue
+                if text.startswith("/start"):
+                    code = text[6:].strip()
+                    hit = TG["codes"].pop(code, None)
+                    if hit and time.time() - hit[1] < 1800:
+                        with cfg_lock:
+                            cfg = S["get_cfg"](hit[0]); cfg["telegram_chat"] = chat; S["set_cfg"](hit[0], cfg)
+                        tg_send(chat, "Connected! StockPulse alerts will arrive here.\nSend /stop any time to disconnect.")
+                    else:
+                        tg_send(chat, "Hi! To connect, open StockPulse > Settings > Telegram and tap Connect.")
+                elif text.startswith("/stop"):
+                    for r in S["q"]("SELECT id, config FROM users"):
+                        if json.loads(r["config"]).get("telegram_chat") == chat:
+                            with cfg_lock:
+                                cfg = S["get_cfg"](r["id"]); cfg.pop("telegram_chat", None); S["set_cfg"](r["id"], cfg)
+                    tg_send(chat, "Disconnected. You won't get StockPulse alerts here any more.")
+        except Exception as e:
+            S["log_error"](f"Telegram: {str(e)[:100]}")
+            time.sleep(20)
+
+
+def tg_start(token):
+    if not token:
+        return False
+    TG["token"] = token
+    try:
+        TG["bot"] = tg_api("getMe")["result"]["username"]
+    except Exception as e:
+        print("[telegram] disabled:", e, flush=True)
+        TG["token"] = None
+        return False
+    threading.Thread(target=tg_loop, daemon=True).start()
+    print("[telegram] on as @" + TG["bot"], flush=True)
+    return True
+
+
+# ------------------------------------------------------------------ two-step login (TOTP, RFC 6238)
+def totp_new_secret():
+    return base64.b32encode(secrets.token_bytes(20)).decode().rstrip("=")
+
+
+def totp_code(secret, t=None):
+    key = base64.b32decode(secret + "=" * (-len(secret) % 8))
+    counter = int((t or time.time()) // 30)
+    h = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
+    o = h[-1] & 15
+    return f"{(struct.unpack('>I', h[o:o + 4])[0] & 0x7FFFFFFF) % 1_000_000:06d}"
+
+
+def totp_ok(secret, code):
+    code = "".join(ch for ch in str(code) if ch.isdigit())
+    return len(code) == 6 and any(hmac.compare_digest(totp_code(secret, time.time() + d * 30), code) for d in (-1, 0, 1))
+
+
+def totp_check_login(cfg, code):
+    """Accept an authenticator code or one unused backup code."""
+    t = cfg.get("totp") or {}
+    if totp_ok(t.get("secret", ""), code):
+        return True, False
+    c = str(code).strip().lower().replace("-", "").replace(" ", "")
+    hsh = hashlib.sha256(c.encode()).hexdigest()
+    if hsh in (t.get("backup") or []):
+        t["backup"].remove(hsh)
+        return True, True
+    return False, False
+
+
+# ------------------------------------------------------------------ CSV export
+def _cell(v):
+    s = "" if v is None else (f"{v:.6g}" if isinstance(v, float) else str(v))
+    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") and not s.replace(".", "", 1).lstrip("-").isdigit() else s
+
+
+def ex_csv(uid, what):
+    cfg = S["get_cfg"](uid)
+    rows = []
+    ts = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d %H:%M UTC") if t else ""
+    if what == "watchlist":
+        uq = S["state"]["quotes"].get(uid, {})
+        rows.append(["Symbol", "Name", "Price", "Change %", "Target above", "Target below", "Market"])
+        for w in cfg["watchlist"]:
+            qq = uq.get(w["symbol"], {})
+            rows.append([w["symbol"], qq.get("name", ""), qq.get("price"), qq.get("change_pct"), w.get("above"), w.get("below"), S["market_of"](w["symbol"])])
+    elif what == "alerts":
+        rows.append(["Time", "Symbol", "Type", "Title", "Details"])
+        for a in S["q"]("SELECT ts, symbol, kind, title, body FROM alerts WHERE user_id=? ORDER BY ts DESC LIMIT 5000", (uid,)):
+            rows.append([ts(a["ts"]), a["symbol"], a["kind"], a["title"], a["body"]])
+    elif what == "journal":
+        rows.append(["Symbol", "Date", "Price then", "Note"])
+        for sym, ents in (cfg.get("journal") or {}).items():
+            for e in ents:
+                rows.append([sym, ts(e.get("ts")), e.get("price"), e.get("text")])
+    elif what == "portfolio":
+        rows.append(["Symbol", "Name", "Quantity", "Price paid", "Price now", "Value", "Gain/loss", "Gain/loss %", "Currency"])
+        for h in ex_portfolio(uid)["holdings"]:
+            rows.append([h["symbol"], h["name"], h["qty"], h["cost"], h["price"], h["value"], h["pl"], h["pl_pct"], h["currency"]])
+    elif what == "paper":
+        rows.append(["Account", "Time", "Symbol", "Buy/Sell", "Quantity", "Price", "Total", "Profit/loss", "Order type"])
+        for cur, a in (cfg.get("paper") or {}).items():
+            if isinstance(a, dict):
+                for t in a.get("trades", []):
+                    rows.append([cur, ts(t["ts"]), t["symbol"], t["side"], t["qty"], t["price"], t["total"], t.get("pl"), t.get("how")])
+    else:
+        return None
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    for r in rows:
+        w.writerow([_cell(c) for c in r])
+    return "﻿" + buf.getvalue()
+
+
+# ------------------------------------------------------------------ background jobs
+def extras_engine():
+    last = {"econ": 0, "deals": 0, "pf": 0, "paper": 0}
+    time.sleep(20)
+    while True:
+        now = time.time()
+        if now - last["econ"] > 6 * 3600:
+            last["econ"] = now; S["_safe"](refresh_econ)
+        if now - last["deals"] > 3 * 3600:
+            last["deals"] = now; S["_safe"](refresh_deals)
+        if now - last["paper"] > 60:
+            last["paper"] = now; S["_safe"](paper_engine)
+        if now - last["pf"] > 300:
+            last["pf"] = now; S["_safe"](check_portfolios)
+        S["_safe"](check_econ_reminders)
+        S["_safe"](send_weekly)
+        S["_safe"](S["flush_digests"])
+        time.sleep(30)

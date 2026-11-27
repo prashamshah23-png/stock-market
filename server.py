@@ -55,8 +55,10 @@ DEFAULT_SETTINGS = {
     "smart_digest": True,           # bundle small alerts into one notification
     "notify_level": "off",          # off | important | all - pop-ups, sounds and phone alerts (alerts are always saved)
     "ipo_alerts": True, "ipo_sme": False, "dividend_alerts": True,
+    "portfolio_drop_pct": 3.0,      # alert when the whole portfolio falls this much in a day (0 = off)
+    "weekly_report": True, "deal_alerts": True,
 }
-CHOICES = {"market": ("US", "IN", "CRYPTO", "COMMOD"), "email_alerts": ("off", "urgent", "all"), "notify_level": ("off", "important", "all")}
+CHOICES = {"market": ("US", "IN", "CRYPTO", "COMMOD", "FX"), "email_alerts": ("off", "urgent", "all"), "notify_level": ("off", "important", "all")}
 DEFAULT_WATCH = ["AAPL", "MSFT", "NVDA", "TSLA", "AMZN", "GOOGL", "META", "SPY"]
 UNIVERSE = [
     "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "AVGO", "AMD", "NFLX", "ORCL", "CRM", "ADBE",
@@ -72,6 +74,12 @@ IN_UNIVERSE = [s + ".NS" for s in (
 COMMODITIES = [("GC=F", "Gold", "per ounce"), ("SI=F", "Silver", "per ounce"), ("HG=F", "Copper", "per pound"),
                ("PL=F", "Platinum", "per ounce"), ("PA=F", "Palladium", "per ounce"), ("ALI=F", "Aluminium", "per tonne"),
                ("CL=F", "Crude oil (WTI)", "per barrel"), ("BZ=F", "Brent crude oil", "per barrel"), ("NG=F", "Natural gas", "per MMBtu")]
+CURRENCIES = [("INR=X", "US dollar to Indian rupee (USD/INR)"), ("EURUSD=X", "Euro to US dollar (EUR/USD)"),
+              ("GBPUSD=X", "British pound to US dollar (GBP/USD)"), ("JPY=X", "US dollar to Japanese yen (USD/JPY)"),
+              ("EURINR=X", "Euro to Indian rupee (EUR/INR)"), ("GBPINR=X", "British pound to Indian rupee (GBP/INR)"),
+              ("AUDUSD=X", "Australian dollar to US dollar (AUD/USD)"), ("CNY=X", "US dollar to Chinese yuan (USD/CNY)"),
+              ("AEDINR=X", "UAE dirham to Indian rupee (AED/INR)"), ("SGDINR=X", "Singapore dollar to Indian rupee (SGD/INR)"),
+              ("CAD=X", "US dollar to Canadian dollar (USD/CAD)"), ("CHF=X", "US dollar to Swiss franc (USD/CHF)")]
 MARKETS = {
     "US": {"name": "US", "indexes": ["SPY", "QQQ", "DIA", "IWM"], "watch": DEFAULT_WATCH, "universe": UNIVERSE, "currency": "USD"},
     "IN": {"name": "India", "indexes": ["^NSEI", "^BSESN", "^NSEBANK", "^CNXIT"],
@@ -84,8 +92,10 @@ MARKETS = {
                "currency": "USD"},
     "COMMOD": {"name": "Commodities", "indexes": ["GC=F", "SI=F", "HG=F", "CL=F"],
                "watch": [c[0] for c in COMMODITIES], "universe": [c[0] for c in COMMODITIES], "currency": "USD"},
+    "FX": {"name": "Currencies", "indexes": ["INR=X", "EURUSD=X", "GBPUSD=X", "JPY=X"],
+           "watch": [c[0] for c in CURRENCIES], "universe": [c[0] for c in CURRENCIES], "currency": "USD"},
 }
-INDEXES = MARKETS["US"]["indexes"] + MARKETS["IN"]["indexes"] + MARKETS["CRYPTO"]["indexes"] + MARKETS["COMMOD"]["indexes"]
+INDEXES = MARKETS["US"]["indexes"] + MARKETS["IN"]["indexes"] + MARKETS["CRYPTO"]["indexes"] + MARKETS["COMMOD"]["indexes"] + MARKETS["FX"]["indexes"]
 SECTORS = {
     "US": [("XLK", "Technology"), ("XLF", "Financials"), ("XLV", "Health care"), ("XLE", "Energy"), ("XLY", "Consumer discretionary"),
            ("XLP", "Consumer staples"), ("XLI", "Industrials"), ("XLB", "Materials"), ("XLU", "Utilities"), ("XLRE", "Real estate"),
@@ -97,9 +107,11 @@ SECTORS = {
                ("DOGE", "Dogecoin"), ("ADA", "Cardano"), ("AVAX", "Avalanche"), ("LINK", "Chainlink"), ("DOT", "Polkadot"),
                ("LTC", "Litecoin"), ("TRX", "Tron"))],
     "COMMOD": [(c[0], c[1]) for c in COMMODITIES],
+    "FX": [(c[0], c[1].split("(")[-1].rstrip(")")) for c in CURRENCIES],
 }
 INDEX_NAMES = {"^NSEI": "NIFTY 50", "^BSESN": "SENSEX", "^NSEBANK": "BANK NIFTY", "^CNXIT": "NIFTY IT"}
 INDEX_NAMES.update({c[0]: f"{c[1]} ({c[2]})" for c in COMMODITIES})
+INDEX_NAMES.update({c[0]: c[1].split("(")[-1].rstrip(")") for c in CURRENCIES})
 
 
 def market_of(sym):
@@ -108,6 +120,8 @@ def market_of(sym):
         return "CRYPTO"
     if s.endswith("=F"):
         return "COMMOD"
+    if s.endswith("=X"):
+        return "FX"
     return "IN" if s.endswith((".NS", ".BO")) or s.startswith(("^NSE", "^BSE", "^CNX")) else "US"
 
 lock = threading.RLock()
@@ -1101,7 +1115,7 @@ def ntfy_push(topic, title, body, level):
         log_error(f"Phone push failed: {e}")
 
 
-URGENT_KINDS = {"target", "rule", "position", "ipo", "test"}
+URGENT_KINDS = {"target", "rule", "position", "ipo", "test", "portfolio", "econ"}
 digest_pending = {}   # uid -> [alerts waiting to be bundled]
 digest_lock = threading.Lock()
 
@@ -1136,7 +1150,8 @@ def deliver(uid, a, s, urgent):
         desktop_toast(a["title"], a["body"])
     if s.get("ntfy_topic"):
         threading.Thread(target=ntfy_push, args=(s["ntfy_topic"], a["title"], a["body"], a["level"]), daemon=True).start()
-    push_user(uid, a["title"], a["body"], url="/" if a.get("symbol") in (None, "", "TEST", "DIGEST") else "/?open=" + urllib.parse.quote(a["symbol"]),
+    tg_notify(uid, a["title"], a["body"])
+    push_user(uid, a["title"], a["body"], url="/" if a.get("symbol") in (None, "", "TEST", "DIGEST", "PORTFOLIO", "WEEKLY", "ECON") else "/?open=" + urllib.parse.quote(a["symbol"]),
               tag=a.get("kind"), urgent=urgent)
     mode = s.get("email_alerts", "urgent")
     if EMAIL_ON and a.get("kind") != "test" and (mode == "all" or (mode == "urgent" and urgent)):
@@ -1464,7 +1479,7 @@ def run_scanner():
     for uid in users:
         watched |= {w["symbol"] for w in get_cfg(uid)["watchlist"]}
     from concurrent.futures import ThreadPoolExecutor
-    syms = list(dict.fromkeys(UNIVERSE + IN_UNIVERSE + MARKETS["CRYPTO"]["universe"] + MARKETS["COMMOD"]["universe"] + sorted(s for s in watched if not s.startswith("^"))))
+    syms = list(dict.fromkeys(UNIVERSE + IN_UNIVERSE + MARKETS["CRYPTO"]["universe"] + MARKETS["COMMOD"]["universe"] + MARKETS["FX"]["universe"] + sorted(s for s in watched if not s.startswith("^"))))
     with ThreadPoolExecutor(max_workers=4) as ex:
         found = [r for r in ex.map(lambda sy: _quiet(scan_symbol, sy), syms) if r]
     found.sort(key=lambda o: (-o["score"], o["rsi"] or 50))
@@ -1726,7 +1741,11 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("inde
           "/admin": ("index.html", "text/html; charset=utf-8"), "/theme.js": ("theme.js", "text/javascript; charset=utf-8"),
           "/sw.js": ("sw.js", "text/javascript; charset=utf-8"), "/icon-192.png": ("icon-192.png", "image/png"),
           "/icon-512.png": ("icon-512.png", "image/png"), "/apple-touch-icon.png": ("icon-192.png", "image/png"),
-          "/robots.txt": ("robots.txt", "text/plain; charset=utf-8"), "/guide.webp": ("guide.webp", "image/webp")}
+          "/robots.txt": ("robots.txt", "text/plain; charset=utf-8"), "/guide.webp": ("guide.webp", "image/webp"),
+          "/paper": ("paper.html", "text/html; charset=utf-8"), "/paper.js": ("paper.js", "text/javascript; charset=utf-8"),
+          "/paper.css": ("paper.css", "text/css; charset=utf-8"), "/i18n.js": ("i18n.js", "text/javascript; charset=utf-8"),
+          "/learn.js": ("learn.js", "text/javascript; charset=utf-8"),
+          "/more.js": ("more.js", "text/javascript; charset=utf-8")}
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
        "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; worker-src 'self'; "
        "manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://accounts.google.com; object-src 'none'")
@@ -1814,7 +1833,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/auth/config":
                 return self.send_json({"invite_required": bool(SIGNUP_CODE), "desktop_toasts": TOASTS_AVAILABLE, "cloud": CLOUD,
                                        "email": EMAIL_ON, "google": GOOGLE_ON, "push": PUSH_ON,
-                                       "vapid": VAPID["public"] if VAPID else None, "ft": form_token(), "ai": AI_ON})
+                                       "vapid": VAPID["public"] if VAPID else None, "ft": form_token(), "ai": AI_ON,
+                                       "telegram": TG["bot"] if TG["token"] else None})
             if path == "/api/auth/me":
                 u = self.user()
                 return self.send_json({"user": me_payload(u)}) if u else self.send_json({"user": None}, 401)
@@ -1837,6 +1857,55 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": "Invalid symbol"}, 400)
             if path.startswith("/api/backtest/"):
                 return self.send_json(backtest(sym_in))
+            if path.startswith("/api/fundamentals/"):
+                if not SYMBOL_RE.match(sym_in):
+                    return self.send_json({"error": "Invalid symbol"}, 400)
+                return self.send_json(ex_fundamentals(sym_in))
+            if path == "/api/portfolio":
+                return self.send_json(ex_portfolio(uid))
+            if path == "/api/screener":
+                mk = (qs.get("market") or ["US"])[0]
+                if mk not in MARKETS:
+                    return self.send_json({"error": "Unknown market"}, 400)
+                return self.send_json(ex_screener(mk))
+            if path == "/api/econ":
+                cfg = get_cfg(uid)
+                with lock:
+                    return self.send_json({"events": state.get("econ") or [], "updated": state.get("econ_updated"),
+                                           "reminders": list((cfg.get("econ_reminders") or {}).keys())})
+            if path == "/api/deals":
+                with lock:
+                    return self.send_json(state.get("deals") or {"US": [], "IN": [], "updated": None})
+            if path == "/api/popular":
+                mk = (qs.get("market") or ["US"])[0]
+                return self.send_json(ex_popular(mk if mk in MARKETS else "US"))
+            if path == "/api/weekly":
+                r = weekly_text(uid)
+                return self.send_json({"title": r[0], "body": r[1]} if r else {"title": "Nothing to report yet", "body": "Add some stocks to your watchlist first."})
+            if path == "/api/paper":
+                return self.send_json(paper_state(uid))
+            if path == "/api/paper/leaderboard":
+                b = paper_leaderboard()
+                return self.send_json({cur: [{**{k: v for k, v in e.items() if k != "uid"}, "me": e["uid"] == uid} for e in rows] for cur, rows in b.items()})
+            if path == "/api/2fa":
+                t = get_cfg(uid).get("totp") or {}
+                return self.send_json({"on": bool(t.get("on")), "backup_left": len(t.get("backup") or [])})
+            if path == "/api/telegram":
+                return self.send_json({"available": bool(TG["token"]), "bot": TG["bot"], "linked": bool(get_cfg(uid).get("telegram_chat"))})
+            if path.startswith("/api/export/") and path.endswith(".csv"):
+                what = path[len("/api/export/"):-4]
+                body = ex_csv(uid, what)
+                if body is None:
+                    return self.send_json({"error": "Not found"}, 404)
+                raw = body.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", f'attachment; filename="stockpulse-{what}-{datetime.now().strftime("%Y-%m-%d")}.csv"')
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(raw)
+                return
             if path.startswith("/api/levels/"):
                 return self.send_json(levels(sym_in))
             if path.startswith("/api/journal/"):
@@ -1970,8 +2039,37 @@ class Handler(BaseHTTPRequestHandler):
                 login_failures.setdefault(f"acct|{email}", []).append(time.time())
                 return self.send_json({"error": "Email or password is incorrect"}, 401)
             login_failures.pop(key, None)
+            if (get_cfg(rows[0]["id"]).get("totp") or {}).get("on"):
+                ts = str(int(time.time()))
+                body = f"{rows[0]['id']}.{ts}.{1 if data.get('remember', True) else 0}"
+                ticket = body + "." + hmac.new(SERVER_SECRET, ("2fa|" + body).encode(), hashlib.sha256).hexdigest()[:32]
+                return self.send_json({"need_code": True, "ticket": ticket})
             token, age = new_session(rows[0]["id"], self.headers.get("User-Agent"), bool(data.get("remember", True)))
             return self.send_json({"user": me_payload(user_from_token(token))}, cookie=self.cookie(token, age))
+        if path == "/api/auth/login2":
+            try:
+                uid_s, ts, rem, sig = str(data.get("ticket", "")).split(".")
+                good = hmac.compare_digest(sig, hmac.new(SERVER_SECRET, f"2fa|{uid_s}.{ts}.{rem}".encode(), hashlib.sha256).hexdigest()[:32])
+                uid2 = int(uid_s)
+            except Exception:
+                good = False
+            if not good or time.time() - int(ts) > 600:
+                return self.send_json({"error": "That took too long. Sign in again."}, 400)
+            k2 = f"2fa|{uid2}"
+            if rate_limited(k2, limit=6, window=600):
+                return self.send_json({"error": "Too many wrong codes. Try again in 10 minutes."}, 429)
+            with ex_cfg_lock:
+                cfg = get_cfg(uid2)
+                ok, used_backup = totp_check_login(cfg, data.get("code", ""))
+                if used_backup:
+                    set_cfg(uid2, cfg)
+            if not ok:
+                login_failures.setdefault(k2, []).append(time.time())
+                return self.send_json({"error": "That code isn't right. Check your authenticator app and try again.", "field": "code"}, 401)
+            login_failures.pop(k2, None)
+            token, age = new_session(uid2, self.headers.get("User-Agent"), rem == "1")
+            return self.send_json({"user": me_payload(user_from_token(token)), "backup_left": len((cfg.get("totp") or {}).get("backup") or [])},
+                                  cookie=self.cookie(token, age))
         if path == "/api/auth/guest":
             ip = self.client_ip()
             if str(data.get("website", "")).strip() or not form_token_ok(data.get("ft")):
@@ -2141,6 +2239,77 @@ class Handler(BaseHTTPRequestHandler):
             mk = cfg["settings"]["market"]
             set_cfg(uid, cfg); wake.set()
             return self.send_json(public_state(uid))
+        if path in ("/api/portfolio", "/api/portfolio/edit", "/api/portfolio/delete"):
+            body, code = ex_portfolio_post(uid, path, data)
+            return self.send_json(body, code)
+        if path.startswith("/api/paper/"):
+            body, code = paper_post(uid, path, data)
+            return self.send_json(body, code)
+        if path == "/api/econ/remind":
+            eid = str(data.get("id", ""))[:200]
+            with ex_cfg_lock:
+                cfg = get_cfg(uid)
+                rem = cfg.setdefault("econ_reminders", {})
+                if data.get("on", True):
+                    if not any(e["id"] == eid for e in state.get("econ") or []):
+                        return self.send_json({"error": "That event isn't in the calendar any more"}, 404)
+                    rem[eid] = time.time()
+                else:
+                    rem.pop(eid, None)
+                if cfg["settings"].get("notify_level") == "off":
+                    cfg["settings"]["notify_level"] = "important"
+                set_cfg(uid, cfg)
+            return self.send_json({"reminders": list(rem.keys())})
+        if path == "/api/telegram/link":
+            if not TG["token"]:
+                return self.send_json({"error": "Telegram alerts aren't set up on this site yet"}, 400)
+            return self.send_json({"url": tg_link_code(uid)})
+        if path == "/api/telegram/unlink":
+            with ex_cfg_lock:
+                cfg = get_cfg(uid); cfg.pop("telegram_chat", None); set_cfg(uid, cfg)
+            return self.send_json({"ok": True})
+        if path == "/api/telegram/test":
+            chat = get_cfg(uid).get("telegram_chat")
+            if not chat:
+                return self.send_json({"error": "Connect Telegram first"}, 400)
+            threading.Thread(target=tg_send, args=(chat, "Test from StockPulse: your Telegram alerts are working."), daemon=True).start()
+            return self.send_json({"ok": True})
+        if path == "/api/2fa/setup":
+            if is_guest(u):
+                return self.send_json({"error": "Create a free account first"}, 400)
+            secret = totp_new_secret()
+            with ex_cfg_lock:
+                cfg = get_cfg(uid)
+                if (cfg.get("totp") or {}).get("on"):
+                    return self.send_json({"error": "Two-step sign-in is already on"}, 400)
+                cfg["totp"] = {"secret": secret, "on": False}
+                set_cfg(uid, cfg)
+            label = urllib.parse.quote(f"StockPulse:{u['email']}")
+            return self.send_json({"secret": " ".join(secret[i:i + 4] for i in range(0, len(secret), 4)),
+                                   "uri": f"otpauth://totp/{label}?secret={secret}&issuer=StockPulse"})
+        if path == "/api/2fa/enable":
+            with ex_cfg_lock:
+                cfg = get_cfg(uid)
+                t = cfg.get("totp") or {}
+                if not t.get("secret") or t.get("on"):
+                    return self.send_json({"error": "Start the setup again"}, 400)
+                if not totp_ok(t["secret"], data.get("code", "")):
+                    return self.send_json({"error": "That code isn't right. Use the 6 digits your app shows now.", "field": "code"}, 400)
+                codes = [secrets.token_hex(4) for _ in range(8)]
+                t.update(on=True, backup=[hashlib.sha256(c.encode()).hexdigest() for c in codes], since=time.time())
+                cfg["totp"] = t
+                set_cfg(uid, cfg)
+            return self.send_json({"on": True, "backup_codes": [c[:4] + "-" + c[4:] for c in codes]})
+        if path == "/api/2fa/disable":
+            row = q("SELECT pw FROM users WHERE id=?", (uid,))[0]
+            with ex_cfg_lock:
+                cfg = get_cfg(uid)
+                ok = check_pw(str(data.get("password", "")), row["pw"]) or totp_check_login(cfg, data.get("code", ""))[0]
+                if not ok:
+                    return self.send_json({"error": "Enter your password or a current code to turn this off", "field": "password"}, 400)
+                cfg.pop("totp", None)
+                set_cfg(uid, cfg)
+            return self.send_json({"on": False})
         if path == "/api/share":
             mk = cfg["settings"]["market"]
             syms = [w["symbol"] for w in cfg["watchlist"] if market_of(w["symbol"]) == mk][:60]
@@ -2368,8 +2537,17 @@ class Handler(BaseHTTPRequestHandler):
                 clients.remove(entry)
 
 
+import extras
+extras.setup(globals())
+from extras import (ex_fundamentals, ex_portfolio, ex_portfolio_post, ex_screener, ex_popular, ex_csv, weekly_text, paper_state,
+                    paper_post, paper_leaderboard, totp_new_secret, totp_ok, totp_check_login, tg_notify, tg_link_code, tg_send, TG)
+ex_cfg_lock = extras.cfg_lock
+
+
 def main():
     threading.Thread(target=engine, daemon=True).start()
+    threading.Thread(target=extras.extras_engine, daemon=True).start()
+    extras.tg_start(os.environ.get("TELEGRAM_BOT_TOKEN", "").strip())
     threading.Thread(target=keep_awake, daemon=True).start()
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     srv.daemon_threads = True

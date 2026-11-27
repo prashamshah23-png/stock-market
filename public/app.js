@@ -66,7 +66,7 @@ const signed = (v, d = 2) => v == null || isNaN(v) ? '—' : (v > 0 ? '+' : v < 
 const pct = v => v == null || isNaN(v) ? '—' : signed(v) + '%';
 const arrow = v => v > 0 ? '▲ ' : v < 0 ? '▼ ' : '';
 const dir = v => v > 0 ? 'up' : v < 0 ? 'down' : 'flat';
-const big = v => v == null ? '—' : v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'K' : String(Math.round(v));
+const big = v => v == null ? '—' : v >= 1e12 ? (v / 1e12).toFixed(2) + 'T' : v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'K' : String(Math.round(v));
 const ago = ts => { if (!ts) return '—'; const s = Math.max(0, Math.round(Date.now() / 1000 - ts)); return s < 45 ? 'just now' : s < 3600 ? Math.round(s / 60) + 'm ago' : s < 86400 ? Math.round(s / 3600) + 'h ago' : Math.round(s / 86400) + 'd ago'; };
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
@@ -240,6 +240,7 @@ function renderAuth(mode = 'login', prefill = {}) {
     const btn = $('#authBtn'); btn.disabled = true; btn.textContent = signup ? 'Creating account…' : 'Signing in…';
     try {
       const r = await api('/api/auth/' + (signup ? 'signup' : 'login'), { body });
+      if (r.need_code) return show2FA(r.ticket);
       ME = r.user; if (location.pathname === '/admin') renderAdminPage(); else startApp();
     } catch (err) {
       btn.disabled = false; btn.textContent = signup ? 'Create account' : 'Sign in';
@@ -252,16 +253,16 @@ function dropGuideUI() { $('#chat')?.remove(); $('#chatFab')?.remove(); $('#tour
 function signedOut() { if (ME) toast({ title: 'You were signed out', body: 'Sign in again to keep getting alerts here.', level: 'info' }); renderAuth('login'); }
 
 /* ================================================================ APP SHELL */
-const NAV_BASE = [['watchlist', 'Watchlist', 'list'], ['markets', 'Markets', 'grid'], ['opportunities', 'Ideas', 'target'], ['alerts', 'Alerts', 'bell'], ['settings', 'Settings', 'sliders'], ['account', 'Account', 'user']];
+const NAV_BASE = [['watchlist', 'Watchlist', 'list'], ['portfolio', 'Portfolio', 'briefcase'], ['markets', 'Markets', 'grid'], ['opportunities', 'Ideas', 'target'], ['alerts', 'Alerts', 'bell'], ['tools', 'Tools', 'search'], ['settings', 'Settings', 'sliders'], ['account', 'Account', 'user'], ['more', 'More', 'grid']];
 let NAV = NAV_BASE;
 
 function startApp() {
   NAV = NAV_BASE;
-  const tabs = NAV.filter(n => n[0] !== 'account');   // phone tab bar: account lives under Settings
+  const tabs = ['watchlist', 'portfolio', 'markets', 'alerts', 'more'].map(k => NAV.find(n => n[0] === k));   // phone tab bar; the rest sit under More
   root.innerHTML = `<div class="app">
     <aside class="side">
       <div class="brand"><img src="/icon.svg" alt="">StockPulse</div>
-      <nav class="nav" id="nav">${NAV.map(([k, l, i]) => `<a href="#/${k}" data-r="${k}">${icon(i)}${l}${k === 'alerts' ? '<span class="count hidden" data-unread></span>' : ''}</a>`).join('')}</nav>
+      <nav class="nav" id="nav">${NAV.filter(n => n[0] !== 'more').map(([k, l, i]) => `<a href="#/${k}" data-r="${k}">${icon(i)}${l}${k === 'alerts' ? '<span class="count hidden" data-unread></span>' : ''}</a>`).join('')}<a href="/paper" class="paperlink">${icon('gauge')}Practice trading${icon('ext')}</a></nav>
       <div class="side-foot">
         <div class="status"><span class="dot" id="mdot"></span><span id="mlabel">Connecting…</span></div>
         <div style="display:flex;gap:6px">
@@ -317,7 +318,7 @@ async function shareList() {
     });
   } catch (e) { toast({ title: 'Could not share', body: e.message, level: 'high' }); }
 }
-const mktToggle = () => `<div class="seg mkt" role="group" aria-label="Market">${[['US', 'US'], ['IN', 'India'], ['CRYPTO', 'Crypto'], ['COMMOD', 'Commodities']].map(([k, l]) => `<button data-mkt="${k}" class="${S.market_code === k ? 'on' : ''}" aria-pressed="${S.market_code === k}">${l}</button>`).join('')}</div>`;
+const mktToggle = () => `<div class="seg mkt" role="group" aria-label="Market">${[['US', 'US'], ['IN', 'India'], ['CRYPTO', 'Crypto'], ['COMMOD', 'Commodities'], ['FX', 'Currencies']].map(([k, l]) => `<button data-mkt="${k}" class="${S.market_code === k ? 'on' : ''}" aria-pressed="${S.market_code === k}">${l}</button>`).join('')}</div>`;
 function bindMkt() {
   $$('[data-mkt]').forEach(b => b.onclick = async () => {
     if (S.market_code === b.dataset.mkt) return;
@@ -372,6 +373,9 @@ function renderView(force) {
   else if (route === 'settings') { if (force || !$('#settingsView')) { v.innerHTML = settingsView(); bindSettings(); } syncSettings(); }
   else if (route === 'account') { if (force || !$('#accountView')) { v.innerHTML = accountView(); bindAccount(); } }
   else if (route === 'markets') { if (force || !$('#marketsView')) { v.innerHTML = marketsShell(); bindMarkets(); } paintSectors(); }
+  else if (route === 'portfolio') { if (force || !$('#pfView')) { v.innerHTML = portfolioShell(); bindPortfolio(); } }
+  else if (route === 'tools') { if (force || !$('#toolsView')) { v.innerHTML = toolsShell(); bindTools(); } }
+  else if (route === 'more') { if (force || !$('#moreView')) v.innerHTML = moreView(); }
   if (openSym) paintDrawerHead();
 }
 
@@ -561,7 +565,7 @@ const fday = d => d ? new Date(d + 'T12:00:00').toLocaleDateString([], { weekday
 const daysTo = d => d ? Math.round((new Date(d + 'T12:00:00') - new Date(new Date().toDateString() + ' 12:00')) / 864e5) : null;
 function marketsShell() {
   return `<div id="marketsView"><div class="top"><div><h1>Markets</h1><div class="sub">How each part of the market is doing, and IPOs coming up.</div></div><div class="spacer"></div>${mktToggle()}</div>
-    <div class="tabs" id="mTabs" role="tablist"><button data-t="sectors" role="tab">${icon('grid')}Sectors</button><button data-t="ipos" role="tab">${icon('rocket')}Upcoming IPOs</button></div>
+    <div class="tabs" id="mTabs" role="tablist"><button data-t="sectors" role="tab">${icon('grid')}Sectors</button><button data-t="ipos" role="tab">${icon('rocket')}Upcoming IPOs</button><button data-t="econ" role="tab">${icon('calendar')}Calendar</button><button data-t="deals" role="tab">${icon('briefcase')}Big investors</button><button data-t="popular" role="tab">${icon('user')}Most watched</button></div>
     <div id="mBody"></div></div>`;
 }
 function bindMarkets() {
@@ -573,6 +577,7 @@ function bindMarkets() {
 function paintSectors() { if (route === 'markets' && mktTab === 'sectors' && Date.now() - sectTimer > 60000) loadSectors(); }
 function paintMarkets(fetchNow) {
   $$('#mTabs button').forEach(b => { b.classList.toggle('on', b.dataset.t === mktTab); b.setAttribute('aria-selected', b.dataset.t === mktTab); });
+  if (['econ', 'deals', 'popular'].includes(mktTab)) { if (fetchNow) paintMarketsExtra(mktTab); return; }
   if (mktTab === 'sectors') { drawSectors(); if (fetchNow) loadSectors(); } else { drawIpos(); if (fetchNow || !IPOS) loadIpos(); }
 }
 async function loadSectors() {
@@ -818,6 +823,7 @@ function settingsView() {
       <p class="note">Bigger numbers mean fewer, more important alerts.</p>
     </div></section>
   </div>
+  ${extraSettings()}
   <details class="adv"><summary>${icon('sliders')}Advanced settings</summary>
   <div class="grid2" style="margin-top:16px">
     <section class="panel"><div class="panel-h"><h2>Technical signals</h2></div><div class="panel-b" style="padding-top:4px">
@@ -870,6 +876,7 @@ function bindSettings() {
   const ds = $('#devSound'); if (ds) ds.onchange = () => { soundOn = ds.checked; store.set('sp_sound', soundOn ? '1' : '0'); paintChrome(); if (soundOn) beep('info'); };
   $('#genTopic').onclick = () => { const el = $('[data-s="ntfy_topic"]'); const a = new Uint8Array(6); crypto.getRandomValues(a); el.value = 'stockpulse-' + [...a].map(b => b.toString(36).padStart(2, '0')).join('').slice(0, 10); el.dispatchEvent(new Event('change')); };
   $('#testBtn').onclick = () => api('/api/test-notify', { body: {} });
+  bindExtraSettings();
 }
 
 /* ---------- account */
@@ -890,6 +897,7 @@ function accountView() {
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="logoutBtn">${icon('logout')}Sign out</button><button class="btn quiet" id="logoutAll">Sign out of all devices</button></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-tour>${icon('activity')}Take the tour again</button>${ME.guest ? '<button class="btn primary" data-upgrade>Save my account</button>' : ''}</div>
       <p class="help" style="margin-bottom:0"><a href="/status" target="_blank" rel="noopener">Service status</a></p></div></section>
+    ${extraAccount()}
     <section class="panel" style="border-color:var(--down-fill)"><div class="panel-h"><h2 style="color:var(--down)">Delete account</h2></div><form class="panel-b" id="delForm">
       <p class="help" style="margin-top:0">Permanently deletes your account, watchlist, settings and alert history. This cannot be undone.</p>
       <label class="field"><span>Enter your password to confirm</span><input class="input" name="password" type="password" autocomplete="current-password"><small class="help err hidden" data-err="password"></small></label>
@@ -906,7 +914,7 @@ function bindAccount() {
     try { await api('/api/account/password', { body: { current: f.current.value, new: f.new.value } }); f.reset(); toast({ title: 'Password updated', body: 'Other devices were signed out.', level: 'info' }); }
     catch (err) { showErr(f, err.field || 'current', err.message); }
   };
-  $$('[data-tour]').forEach(b => b.onclick = startTour); bindGuest();
+  $$('[data-tour]').forEach(b => b.onclick = startTour); bindGuest(); bindExtraAccount();
   $('#logoutBtn').onclick = async () => { await unlinkDevice(); await api('/api/auth/logout', { body: {} }); ME = null; renderAuth('login'); };
   $('#logoutAll').onclick = async () => { if (!confirm('Sign out on every device, including this one?')) return; await unlinkDevice(); await api('/api/account/logout-all', { body: {} }); ME = null; renderAuth('login'); };
   $('#delForm').onsubmit = async e => {
@@ -947,6 +955,8 @@ function openDrawer(sym) {
     <div class="chart"><canvas id="chart" aria-label="Price chart"></canvas><div class="tip hidden" id="tip"></div></div>
     <div class="zoomhint">Scroll on the chart to zoom, drag to move along it, double-click to reset.</div>
     <div class="kv" id="dkv"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm" href="/paper?sym=${encodeURIComponent(sym)}">${icon('gauge')}Practice-trade ${esc(sym.replace(/\.NS$|-USD$/, ''))}</a></div>
+    <div class="fundwrap"><div class="sec">${icon('briefcase')}<h2 style="margin:0;font-size:16px">Company facts</h2></div><div id="fund"><div class="help">Loading…</div></div></div>
     ${w ? `<form id="wForm">
       <div class="sec">${icon('target')}<h2 style="margin:0;font-size:16px">My alerts for <span class="mono">${esc(sym)}</span></h2></div>
       <div id="lvls" class="lvls"><span class="help">Finding support and resistance…</span></div>
@@ -1020,7 +1030,7 @@ function openDrawer(sym) {
     };
     $('#delW').onclick = async () => { if (!confirm(`Remove ${sym} from your watchlist? Its targets and position will be deleted.`)) return; S = await api('/api/watchlist/' + encodeURIComponent(sym), { method: 'DELETE' }); closeDrawer(); renderView(true); };
   } else $('#addW').onclick = async () => { try { S = await api('/api/watchlist', { body: { symbol: sym } }); closeDrawer(); renderView(true); toast({ title: `${sym} added`, level: 'info' }); } catch (e) { toast({ title: 'Could not add', body: e.message, level: 'high' }); } };
-  loadChart(); loadNews(sym); loadBacktest(sym); loadLevels(sym); loadJournal(sym);
+  loadChart(); loadNews(sym); loadBacktest(sym); loadLevels(sym); loadJournal(sym); loadFund(sym);
   $('#cmpBtn').onclick = () => pickCompare(sym);
   let jv = 'neutral';
   $$('#jView button').forEach(b => b.onclick = () => { jv = b.dataset.v; $$('#jView button').forEach(x => x.classList.toggle('on', x === b)); });
@@ -1116,7 +1126,7 @@ function zoomChart(f, centerFrac = 0.5) {
   drawChart();
 }
 let drag = null, hoverIdx = null;
-const mkOf = x => /=F$/.test(x) ? 'COMMOD' : /-(USD|INR|EUR|USDT)$/.test(x) ? 'CRYPTO' : /\.(NS|BO)$/.test(x) || /^\^(NSE|BSE|CNX)/.test(x) ? 'IN' : 'US';
+const mkOf = x => /=X$/.test(x) ? 'FX' : /=F$/.test(x) ? 'COMMOD' : /-(USD|INR|EUR|USDT)$/.test(x) ? 'CRYPTO' : /\.(NS|BO)$/.test(x) || /^\^(NSE|BSE|CNX)/.test(x) ? 'IN' : 'US';
 let CMP = [], LEVELS = null;   // CMP: [{sym, data}] other stocks drawn as % change
 const CMP_COLORS = ['--primary', '--signal', '--violet'];
 function alignTo(t, other) {      // other stock's close at (or just before) each of our timestamps
@@ -1305,6 +1315,7 @@ const POPULAR = {
   US: ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'TSLA', 'META', 'SPY'],
   IN: ['RELIANCE.NS', 'TCS.NS', 'HDFCBANK.NS', 'INFY.NS', 'ICICIBANK.NS', 'SBIN.NS', 'ITC.NS', 'BHARTIARTL.NS'],
   CRYPTO: ['BTC-USD', 'ETH-USD', 'SOL-USD', 'XRP-USD', 'BNB-USD', 'DOGE-USD'],
+  FX: ['INR=X', 'EURUSD=X', 'GBPUSD=X', 'JPY=X', 'EURINR=X', 'AEDINR=X'],
   COMMOD: ['GC=F', 'SI=F', 'HG=F', 'CL=F', 'PL=F', 'NG=F'],
 };
 const quickAdd = () => `<div class="quick"><span class="t3 small">Popular:</span>${(POPULAR[S.market_code] || POPULAR.US).filter(s => !S.watchlist.some(w => w.symbol === s)).map(s => `<button class="chip mono" data-qa="${esc(s)}">${icon('plus')}${esc(COMMOD_NAMES[s] || s.replace(/\.NS$|-USD$/, ''))}</button>`).join('')}</div>`;
