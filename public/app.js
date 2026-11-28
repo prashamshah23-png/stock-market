@@ -277,7 +277,7 @@ function startApp() {
   </div>`;
   $('#meBtn').onclick = () => go('account');
   $('#soundBtn').onclick = () => { soundOn = !soundOn; store.set('sp_sound', soundOn ? '1' : '0'); paintChrome(); if (soundOn) beep('info'); };
-  $('#themeBtn').onclick = () => { const order = ['system', 'dark', 'light']; const cur = store.get('sp_theme', 'system'); const nx = order[(order.indexOf(cur) + 1) % 3]; store.set('sp_theme', nx); if (nx === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = nx; paintChrome(); if (openSym) drawChart(); };
+  $('#themeBtn').onclick = () => { const nx = (document.documentElement.dataset.theme || 'dark') === 'dark' ? 'light' : 'dark'; store.set('sp_theme', nx); document.documentElement.dataset.theme = nx; paintChrome(); if (openSym) drawChart(); };
   paintChrome();
   connect(); loadAlerts();
   onRoute();
@@ -331,9 +331,9 @@ function paintChrome() {
   if (!ME) return;
   $('#avatar').textContent = (ME.name || ME.email).split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
   $('#meName').textContent = ME.name; $('#meEmail').textContent = ME.email;
-  const t = store.get('sp_theme', 'system');
-  $('#themeBtn').innerHTML = icon({ system: 'monitor', dark: 'moon', light: 'sun' }[t]) + ({ system: 'Auto', dark: 'Dark', light: 'Light' }[t]);
-  $('#themeBtn').title = 'Theme: ' + t;
+  const t = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+  $('#themeBtn').innerHTML = icon(t === 'dark' ? 'moon' : 'sun') + (t === 'dark' ? 'Dark' : 'Light');
+  $('#themeBtn').title = t === 'dark' ? 'Dark mode on. Click for light mode.' : 'Light mode on. Click for dark mode.';
   $('#soundBtn').innerHTML = icon(soundOn ? 'sound' : 'mute'); $('#soundBtn').title = soundOn ? 'Alert sound on' : 'Alert sound off';
   $('#soundBtn').setAttribute('aria-label', $('#soundBtn').title);
 }
@@ -421,14 +421,16 @@ function explainColumns() {
 function greet() { const h = new Date().getHours(); return h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
 function watchlistShell() {
   const notif = false;
-  return `<div class="top"><div><h1>${greet()}, ${esc(ME.name.split(' ')[0])}</h1><div class="sub" id="upd"></div></div><div class="spacer"></div>
-    ${mktToggle()}<a class="btn" href="/paper">${icon('activity')}Practice trading</a><button class="btn" id="shareBtn">${icon('share')}Share</button><button class="btn" id="refreshBtn">${icon('refresh')}Refresh</button></div>
+  return `<div class="home"><header class="home-head">
+      <div class="home-title"><h1>${greet()}, ${esc(ME.name.split(' ')[0])}</h1><div class="sub" id="upd"></div></div>
+      <div class="home-actions">${mktToggle()}
+        <button class="btn icon" id="refreshBtn" title="Refresh prices" aria-label="Refresh prices">${icon('refresh')}</button>
+        <button class="btn icon" id="shareBtn" title="Share this watchlist" aria-label="Share this watchlist">${icon('share')}</button></div>
+    </header>
     ${guestBanner()}
-    ${typeof jumpLinks === 'function' ? jumpLinks() : ''}
     ${notif ? `<div class="banner" id="notifBanner">${icon('bell')}<span style="flex:1">Turn on browser notifications to get pop-ups while this tab is in the background.</span><button class="btn primary sm" id="notifOn">Turn on</button><button class="btn quiet sm icon" id="notifX" aria-label="Dismiss">${icon('x')}</button></div>` : ''}
     <div class="indexes" id="idx"></div>
-    <div class="stats" id="stats"></div>
-    <div class="cols">
+    <div class="home-grid">
       <section class="panel" id="wlPanel">
         <div class="panel-h"><h2>Watchlist</h2><span class="t3" id="wlCount" style="font-size:13px"></span><button class="linkbtn small" id="explainBtn">What do these mean?</button><div class="spacer"></div>
           <div class="search">${icon('search')}<input class="input" id="addInput" placeholder="${S.market_code === 'COMMOD' ? 'Add a commodity, e.g. gold' : S.market_code === 'CRYPTO' ? 'Add a coin, e.g. Bitcoin' : S.market_code === 'IN' ? 'Add a stock, ETF or mutual fund' : 'Add a stock or ETF'}" autocomplete="off" aria-label="Add to watchlist"><div class="sugg hidden" id="sugg"></div></div>
@@ -439,11 +441,13 @@ function watchlistShell() {
         </div>
         <div id="wl"></div>
       </section>
-      <aside class="rail" style="display:flex;flex-direction:column;gap:16px">
+      <aside class="home-rail">
+        <section class="panel"><div class="panel-h"><h2>Today at a glance</h2></div><div class="glance" id="stats"></div></section>
         <section class="panel"><div class="panel-h"><h2>Latest alerts</h2><div class="spacer"></div><a href="#/alerts" style="font-size:13px">View all</a></div><div id="railAlerts"></div></section>
         <section class="panel"><div class="panel-h"><h2>Ideas to look at</h2><div class="spacer"></div><a href="#/opportunities" style="font-size:13px">View all</a></div><div id="railOpps"></div></section>
+        ${typeof shortcutsCard === 'function' ? shortcutsCard() : ''}
       </aside>
-    </div>`;
+    </div></div>`;
 }
 function spark(arr, prev, w = 110, h = 32) {
   if (!arr || arr.length < 2) return `<svg class="spk" viewBox="0 0 ${w} ${h}"></svg>`;
@@ -478,11 +482,11 @@ function paintWatchlist() {
     st += `<div class="stat"><div class="label">Portfolio value</div><div class="v num">${money(val, 0)}</div><div class="d num ${dir(pnl)}">${arrow(pnl)}${sm(signed(pnl, 0))} all time</div></div>
            <div class="stat"><div class="label">Today's P&amp;L</div><div class="v num ${dir(dp)}">${sm(signed(dp, 0))}</div><div class="d t3">${pos.length} position${pos.length > 1 ? 's' : ''}</div></div>`;
   } else {
-    st += `<div class="stat"><div class="label">Watching</div><div class="v num">${S.quotes.length}</div><div class="d t3">Add shares in a stock's details to track P&amp;L</div></div>
-           <div class="stat"><div class="label">Advancers / decliners</div><div class="v num"><span class="up">${adv}</span> <span class="t3">/</span> <span class="down">${q.length - adv}</span></div><div class="d t3">in your watchlist today</div></div>`;
+    st += `<div class="stat"><div class="label">Watching</div><div class="v num">${S.quotes.length}</div><div class="d t3">stocks on your list</div></div>
+           <div class="stat"><div class="label">Up / down today</div><div class="v num"><span class="up">${adv}</span> <span class="t3">/</span> <span class="down">${q.length - adv}</span></div><div class="d t3">on your watchlist</div></div>`;
   }
   st += `<div class="stat"><div class="label">Biggest mover</div><div class="v"><span class="mono">${mover ? esc(COMMOD_NAMES[mover.symbol] || mover.symbol) : '—'}</span></div><div class="d num ${mover ? dir(mover.change_pct) : ''}">${mover ? arrow(mover.change_pct) + pct(mover.change_pct) + ' today' : '—'}</div></div>
-         <div class="stat"><div class="label">Unread alerts</div><div class="v num ${S.unread ? '' : 't3'}" style="${S.unread ? 'color:var(--signal)' : ''}">${S.unread}</div><div class="d t3">${S.opportunities.length} setups found by the scanner</div></div>`;
+         <div class="stat"><div class="label">Unread alerts</div><div class="v num ${S.unread ? '' : 't3'}" style="${S.unread ? 'color:var(--signal)' : ''}">${S.unread}</div><div class="d t3"><a href="#/alerts">read them</a></div></div>`;
   $('#stats').innerHTML = st;
   // rows
   $('#wlCount').textContent = `${S.quotes.length} stocks`;

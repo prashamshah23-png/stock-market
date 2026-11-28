@@ -299,8 +299,8 @@ function extraSettings() {
       ${SW('weekly_report', 'Weekly report', 'Every Sunday morning: how your stocks did this week, plus earnings, IPOs and big economic news coming up.')}
       ${SW('deal_alerts', 'Big investor moves', 'When an insider or a big investor buys or sells a lot of a stock you watch.')}
       ${NUM('portfolio_drop_pct', 'Portfolio drop warning (%)', 'Urgent alert if your whole portfolio falls this much in a day. 0 = off.', '0.5')}
-      <div class="set"><div><div class="t">Language / भाषा</div><div class="h">Menus, buttons and headings. Stock names and alerts stay in English.</div></div>
-        <select class="input" id="langSel" style="width:auto;min-width:140px" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी (Hindi)</option></select></div>
+      <div class="set"><div><div class="t">Language / भाषा</div><div class="h"><b>Simple English</b> swaps finance words for everyday ones ("RSI" becomes "speed score", "oversold" becomes "fell fast"). Hindi covers menus, buttons and headings.</div></div>
+        <select class="input" id="langSel" style="width:auto;min-width:170px" aria-label="Language"><option value="en">English</option><option value="simple">Simple English (easier)</option><option value="hi">हिन्दी (Hindi)</option></select></div>
     </div></section></div>`;
 }
 async function bindExtraSettings() {
@@ -405,6 +405,15 @@ const jumpLinks = () => `<nav class="jump" aria-label="Quick links"><span class=
   <a href="#/portfolio">${icon('briefcase')}My portfolio</a><a href="#/markets/ipos">${icon('rocket')}IPOs</a><a href="#/markets/econ">${icon('calendar')}Economic calendar</a>
   <a href="#/opportunities">${icon('target')}Ideas</a><a href="#/tools/screener">${icon('search')}Stock finder</a><a href="#/tools/calc">${icon('gauge')}SIP calculator</a>
   <a href="#/tools/learn">${icon('book')}Learn the basics</a><a href="/paper" class="hl">${icon('activity')}Practice trading</a></nav>`;
+
+const shortcutsCard = () => `<section class="panel"><div class="panel-h"><h2>Shortcuts</h2></div><nav class="shortcuts" aria-label="Shortcuts">
+  <a href="/paper" class="hl">${icon('activity')}<span><b>Practice trading</b><small>Pretend money, real prices</small></span></a>
+  <a href="#/portfolio">${icon('briefcase')}<span><b>My portfolio</b><small>What your shares are worth</small></span></a>
+  <a href="#/markets/ipos">${icon('rocket')}<span><b>Upcoming IPOs</b><small>Set reminders</small></span></a>
+  <a href="#/markets/econ">${icon('calendar')}<span><b>Economic calendar</b><small>Rate decisions, inflation…</small></span></a>
+  <a href="#/tools/screener">${icon('search')}<span><b>Stock finder</b><small>Filter by P/E, RSI, moves</small></span></a>
+  <a href="#/tools/calc">${icon('gauge')}<span><b>SIP calculator</b><small>Plan monthly investing</small></span></a>
+  <a href="#/tools/learn">${icon('book')}<span><b>Learn the basics</b><small>10 short lessons</small></span></a></nav></section>`;
 
 /* ================================================================ POP-UPS: install the app, try practice trading */
 const promoAge = k => Date.now() - (+store.get(k, '0') || 0);
