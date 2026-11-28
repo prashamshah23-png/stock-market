@@ -1330,7 +1330,7 @@ async function loadNews(sym) {
 }
 
 /* ================================================================ GUIDE: tour + assistant */
-const GUIDE_IMG = '/guide.webp';
+const GUIDE_IMG = '/guide-suit.webp';
 const COMMOD_NAMES = { 'GC=F': 'Gold', 'SI=F': 'Silver', 'HG=F': 'Copper', 'CL=F': 'Crude oil', 'PL=F': 'Platinum', 'NG=F': 'Natural gas', 'PA=F': 'Palladium', 'BZ=F': 'Brent oil', 'ALI=F': 'Aluminium' };
 const POPULAR = {
   US: ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'TSLA', 'META', 'SPY'],

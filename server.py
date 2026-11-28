@@ -1741,7 +1741,7 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("inde
           "/admin": ("index.html", "text/html; charset=utf-8"), "/theme.js": ("theme.js", "text/javascript; charset=utf-8"),
           "/sw.js": ("sw.js", "text/javascript; charset=utf-8"), "/icon-192.png": ("icon-192.png", "image/png"),
           "/icon-512.png": ("icon-512.png", "image/png"), "/apple-touch-icon.png": ("icon-192.png", "image/png"),
-          "/robots.txt": ("robots.txt", "text/plain; charset=utf-8"), "/guide.webp": ("guide.webp", "image/webp"),
+          "/robots.txt": ("robots.txt", "text/plain; charset=utf-8"), "/guide-suit.webp": ("guide-suit.webp", "image/webp"),
           "/paper": ("paper.html", "text/html; charset=utf-8"), "/paper.js": ("paper.js", "text/javascript; charset=utf-8"),
           "/paper.css": ("paper.css", "text/css; charset=utf-8"), "/i18n.js": ("i18n.js", "text/javascript; charset=utf-8"),
           "/learn.js": ("learn.js", "text/javascript; charset=utf-8"),
