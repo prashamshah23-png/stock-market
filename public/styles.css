@@ -746,3 +746,15 @@ th.sortable{cursor:pointer;user-select:none}th.sortable:hover{color:var(--text)}
 .home #wl .chips{flex-wrap:wrap;overflow:visible;row-gap:4px}
 .home #wl .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .home .thead .label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ideas + shortcuts sit under the watchlist, side by side, filling the width */
+.home-main{display:flex;flex-direction:column;gap:var(--s5);min-width:0}
+.home-below{display:grid;grid-template-columns:1fr 1fr;gap:var(--s5);align-items:stretch}
+.home-below>.panel{display:flex;flex-direction:column}
+.home-below #railOpps{flex:1}
+.home-below .shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:2px;flex:1;align-content:start}
+.home-rail #railAlerts .alert:nth-child(n+5){display:flex}
+.home-rail #railAlerts .alert:nth-child(n+7){display:none}
+@media (max-width:1180px){.home-rail{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}}
+@media (max-width:900px){.home-below{grid-template-columns:1fr}}
+@media (max-width:420px){.home-below .shortcuts{grid-template-columns:1fr}}

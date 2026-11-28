@@ -431,6 +431,7 @@ function watchlistShell() {
     ${notif ? `<div class="banner" id="notifBanner">${icon('bell')}<span style="flex:1">Turn on browser notifications to get pop-ups while this tab is in the background.</span><button class="btn primary sm" id="notifOn">Turn on</button><button class="btn quiet sm icon" id="notifX" aria-label="Dismiss">${icon('x')}</button></div>` : ''}
     <div class="indexes" id="idx"></div>
     <div class="home-grid">
+      <div class="home-main">
       <section class="panel" id="wlPanel">
         <div class="panel-h"><h2>Watchlist</h2><span class="t3" id="wlCount" style="font-size:13px"></span><button class="linkbtn small" id="explainBtn">What do these mean?</button><div class="spacer"></div>
           <div class="search">${icon('search')}<input class="input" id="addInput" placeholder="${S.market_code === 'COMMOD' ? 'Add a commodity, e.g. gold' : S.market_code === 'CRYPTO' ? 'Add a coin, e.g. Bitcoin' : S.market_code === 'IN' ? 'Add a stock, ETF or mutual fund' : 'Add a stock or ETF'}" autocomplete="off" aria-label="Add to watchlist"><div class="sugg hidden" id="sugg"></div></div>
@@ -441,11 +442,14 @@ function watchlistShell() {
         </div>
         <div id="wl"></div>
       </section>
+      <div class="home-below">
+        <section class="panel"><div class="panel-h"><h2>Ideas to look at</h2><div class="spacer"></div><a href="#/opportunities" style="font-size:13px">View all</a></div><div id="railOpps"></div></section>
+        ${typeof shortcutsCard === 'function' ? shortcutsCard() : ''}
+      </div>
+      </div>
       <aside class="home-rail">
         <section class="panel"><div class="panel-h"><h2>Today at a glance</h2></div><div class="glance" id="stats"></div></section>
         <section class="panel"><div class="panel-h"><h2>Latest alerts</h2><div class="spacer"></div><a href="#/alerts" style="font-size:13px">View all</a></div><div id="railAlerts"></div></section>
-        <section class="panel"><div class="panel-h"><h2>Ideas to look at</h2><div class="spacer"></div><a href="#/opportunities" style="font-size:13px">View all</a></div><div id="railOpps"></div></section>
-        ${typeof shortcutsCard === 'function' ? shortcutsCard() : ''}
       </aside>
     </div></div>`;
 }
