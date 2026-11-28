@@ -283,6 +283,25 @@ def _fill(a, cur, sym, side, qty, price, why="market"):
     return None
 
 
+def _day_pl(a, sym, qty, px, prev):
+    """Today's gain on a holding. Shares bought today count from the price paid, older shares from yesterday's close."""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    bq = bc = sq = 0.0
+    for t in a["trades"]:
+        if datetime.fromtimestamp(t["ts"], timezone.utc).strftime("%Y-%m-%d") != today:
+            break   # trades are newest first
+        if t["symbol"] != sym:
+            continue
+        if t["side"] == "buy":
+            bq += t["qty"]; bc += t["total"]
+        else:
+            sq += t["qty"]
+    new = min(qty, max(0.0, bq - sq))          # today's sells use up today's buys first
+    new_cost = bc / bq * new if bq else 0.0
+    old = qty - new
+    return (px - prev) * old + (px * new - new_cost) if prev else (px * new - new_cost)
+
+
 def _whole_only(sym):
     return S["market_of"](sym) in ("US", "IN")
 
@@ -402,7 +421,7 @@ def paper_state(uid):
             px = qq.get("price") or ps["avg"]
             pos.append({"symbol": s, "name": qq.get("name") or s, "qty": ps["qty"], "avg": ps["avg"], "price": px,
                         "value": px * ps["qty"], "pl": (px - ps["avg"]) * ps["qty"], "pl_pct": (px / ps["avg"] - 1) * 100,
-                        "change_pct": qq.get("change_pct"), "day_pl": (px - qq["prev_close"]) * ps["qty"] if qq.get("prev_close") else 0})
+                        "change_pct": qq.get("change_pct"), "day_pl": _day_pl(a, s, ps["qty"], px, qq.get("prev_close"))})
         val = a["cash"] + sum(x_["value"] for x_ in pos)
         sells = [t for t in a["trades"] if t["side"] == "sell" and t.get("pl") is not None]
         out["accounts"][cur] = {"currency": cur, "cash": a["cash"], "start": a["start"], "value": val, "invested": val - a["cash"],
