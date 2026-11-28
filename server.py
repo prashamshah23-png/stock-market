@@ -272,7 +272,37 @@ def tok_hash(t):
     return hashlib.sha256(t.encode()).hexdigest()
 
 
+def device_name(agent):
+    a = agent or ""
+    b = "Edge" if "Edg/" in a else "Chrome" if "Chrome/" in a else "Firefox" if "Firefox/" in a else "Safari" if "Safari/" in a else "a browser"
+    o = ("iPhone" if "iPhone" in a else "iPad" if "iPad" in a else "Android" if "Android" in a else "Windows" if "Windows" in a
+         else "Mac" if "Mac OS" in a else "Linux" if "Linux" in a else "an unknown device")
+    return f"{b} on {o}"
+
+
+def note_device(uid, agent):
+    """Remember which devices sign in; tell the owner when a new one does."""
+    try:
+        cfg = get_cfg(uid)
+        if cfg.get("guest"):
+            return
+        dev = hashlib.sha256((agent or "").encode()).hexdigest()[:16]
+        known = cfg.get("devices") or []
+        if dev in known:
+            return
+        cfg["devices"] = (known + [dev])[-20:]
+        set_cfg(uid, cfg)
+        if known:   # not the very first sign-in
+            when = datetime.now(timezone.utc).strftime("%d %b %Y, %H:%M UTC")
+            fire(uid, f"signin|{dev}|{int(time.time())}", "SECURITY", "security", "New sign-in to your account",
+                 f"{device_name(agent)} signed in on {when}. If this wasn't you, change your password in Account now and "
+                 "press \"Sign out of all devices\".", "high", settings=cfg["settings"])
+    except Exception as e:
+        log_error(f"device check: {str(e)[:100]}")
+
+
 def new_session(uid, agent, remember=True):
+    note_device(uid, agent)
     token = secrets.token_urlsafe(32)
     days = SESSION_DAYS if remember else 1
     x("INSERT INTO sessions VALUES (?,?,?,?,?)", (tok_hash(token), uid, time.time(), time.time() + days * 86400, (agent or "")[:200]))
@@ -293,8 +323,14 @@ def is_admin(u):
         return False
     if ADMIN_EMAILS:
         return u["email"].lower() in ADMIN_EMAILS
-    first = q("SELECT MIN(id) m FROM users")
-    return bool(first) and first[0]["m"] == u["id"]
+    owner = kv_get("owner_id")
+    if owner is None:
+        first = q("SELECT MIN(id) m FROM users")
+        if not first or first[0]["m"] is None:
+            return False
+        kv_set("owner_id", str(first[0]["m"]))
+        owner = str(first[0]["m"])
+    return str(u["id"]) == owner and not u["email"].endswith(GUEST_DOMAIN)
 
 
 GUEST_DOMAIN = "@guest.invalid"
@@ -1115,7 +1151,7 @@ def ntfy_push(topic, title, body, level):
         log_error(f"Phone push failed: {e}")
 
 
-URGENT_KINDS = {"target", "rule", "position", "ipo", "test", "portfolio", "econ"}
+URGENT_KINDS = {"target", "rule", "position", "ipo", "test", "portfolio", "econ", "security"}
 digest_pending = {}   # uid -> [alerts waiting to be bundled]
 digest_lock = threading.Lock()
 
@@ -1714,7 +1750,8 @@ def admin_stats():
             popular[s] = popular.get(s, 0) + 1
         mk = (cfg.get("settings") or {}).get("market", "US")
         markets[mk] = markets.get(mk, 0) + 1
-        rows.append({"id": u["id"], "name": u["name"], "email": u["email"], "created": u["created"], "stocks": len(wl), "market": mk})
+        rows.append({"id": u["id"], "name": u["name"], "email": u["email"], "created": u["created"], "stocks": len(wl), "market": mk,
+                     "guest": u["email"].endswith(GUEST_DOMAIN)})
     last_seen = {r["user_id"]: r["m"] for r in q("SELECT user_id, MAX(created) m FROM sessions GROUP BY user_id")}
     for r in rows:
         r["last_sign_in"] = last_seen.get(r["id"])
@@ -1729,6 +1766,14 @@ def admin_stats():
         "push_devices": count("SELECT COUNT(*) n FROM push_subs"),
         "popular": sorted(popular.items(), key=lambda kv: -kv[1])[:15], "markets": markets,
         "user_list": rows[:200], "errors": state["errors"][-10:], "status": status_payload(),
+        "guests": sum(1 for r in rows if r["guest"]),
+        "signins": [{"name": r["name"], "email": r["email"], "device": device_name(r["agent"]), "ts": r["created"], "guest": r["email"].endswith(GUEST_DOMAIN),
+                     "new_account": abs(r["created"] - r["ucreated"]) < 120, "active": r["expires"] > now}
+                    for r in q("SELECT s.created, s.expires, s.agent, u.name, u.email, u.created ucreated FROM sessions s JOIN users u ON u.id=s.user_id "
+                               "ORDER BY s.created DESC LIMIT 30")],
+        "security": {"failed_24h": sum(1 for e in SEC_EVENTS if e["kind"] == "login_failed" and now - e["ts"] < 86400),
+                     "blocked_24h": sum(1 for e in SEC_EVENTS if e["kind"] == "login_blocked" and now - e["ts"] < 86400),
+                     "recent": [{**e, "who": (e["who"][:2] + "***@" + e["who"].split("@")[-1]) if "@" in e["who"] else "***"} for e in SEC_EVENTS[-15:][::-1]]},
     }
 
 
@@ -1766,8 +1811,30 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' 
        "manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://accounts.google.com; object-src 'none'")
 
 
+def public_error(e):
+    """Short, safe message for the browser. Details stay in the server log."""
+    msg = str(e)
+    if isinstance(e, ValueError) and len(msg) < 120 and not re.search(r"(?i)sql|select|insert|table|traceback|password|secret|token|key=|postgres|sqlite", msg):
+        return msg   # our own friendly messages, e.g. "Unknown symbol"
+    return "Something went wrong. Please try again."
+
+
+SEC_EVENTS = []
+
+
+def sec_event(kind, who=""):
+    """Keep the last 300 security events (failed or blocked sign-ins) for the admin page."""
+    SEC_EVENTS.append({"ts": time.time(), "kind": kind, "who": (who or "")[:60]})
+    del SEC_EVENTS[:-300]
+
+
+DUMMY_HASH = hash_pw(secrets.token_urlsafe(16))
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    server_version = "StockPulse"
+    sys_version = ""
 
     def log_message(self, *a):
         pass
@@ -1779,7 +1846,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
         self.send_header("Content-Security-Policy", CSP)
-        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()")
+        self.send_header("X-Permitted-Cross-Domain-Policies", "none")
+        self.send_header("X-DNS-Prefetch-Control", "off")
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         if self.https():
@@ -1919,6 +1988,12 @@ class Handler(BaseHTTPRequestHandler):
                 b = paper_leaderboard()
                 return self.send_json({cur: ([{**{k: v for k, v in e.items() if k != "uid"}, "me": e["uid"] == uid} for e in rows] if isinstance(rows, list) else rows)
                                       for cur, rows in b.items()})
+            if path == "/api/sessions":
+                mine = tok_hash(self.token() or "")
+                return self.send_json([{"id": r["token_hash"][:16], "device": device_name(r["agent"]), "since": r["created"], "expires": r["expires"],
+                                        "current": r["token_hash"] == mine}
+                                       for r in q("SELECT token_hash, created, expires, agent FROM sessions WHERE user_id=? AND expires>? ORDER BY created DESC",
+                                                  (uid, time.time()))])
             if path == "/api/2fa":
                 t = get_cfg(uid).get("totp") or {}
                 return self.send_json({"on": bool(t.get("on")), "backup_left": len(t.get("backup") or [])})
@@ -1982,7 +2057,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:
             traceback.print_exc()
             log_error(f"{path}: {str(e)[:150]}")
-            self.send_json({"error": str(e)}, 500)
+            self.send_json({"error": public_error(e)}, 500)
 
     def history(self, sym, rng):
         def pack(b, s50, s200, rs):
@@ -2018,7 +2093,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.app_post(u, path, data)
         except Exception as e:
             traceback.print_exc()
-            self.send_json({"error": str(e)}, 500)
+            log_error(f"{path}: {str(e)[:150]}")
+            self.send_json({"error": public_error(e)}, 500)
 
     def auth(self, path, data):
         if path == "/api/auth/signup":
@@ -2063,12 +2139,26 @@ class Handler(BaseHTTPRequestHandler):
             email = str(data.get("email", "")).strip().lower()
             pw = str(data.get("password", ""))
             key = f"{self.client_ip()}|{email}"
-            if rate_limited(key) or rate_limited(f"acct|{email}", limit=20, window=3600):
+            ipkey = f"{self.client_ip()}|anylogin"
+            if str(data.get("website", "")).strip():   # hidden field only bots fill in
+                return self.send_json({"error": "Email or password is incorrect"}, 401)
+            if rate_limited(key) or rate_limited(f"acct|{email}", limit=20, window=3600) or rate_limited(ipkey, limit=30, window=3600):
+                sec_event("login_blocked", email)
                 return self.send_json({"error": "Too many attempts. Try again in 10 minutes."}, 429)
+            if not EMAIL_RE.match(email) or len(pw) > 200:
+                check_pw(pw[:200], DUMMY_HASH)
+                return self.send_json({"error": "Email or password is incorrect"}, 401)
             rows = q("SELECT id, pw FROM users WHERE email=?", (email,))
-            if not rows or not check_pw(pw, rows[0]["pw"]):
-                login_failures.setdefault(key, []).append(time.time())
-                login_failures.setdefault(f"acct|{email}", []).append(time.time())
+            ok = check_pw(pw, rows[0]["pw"]) if rows else (check_pw(pw, DUMMY_HASH) and False)   # same work either way
+            if not rows or not ok or email.endswith(GUEST_DOMAIN):
+                for k in (key, f"acct|{email}", ipkey):
+                    login_failures.setdefault(k, []).append(time.time())
+                sec_event("login_failed", email)
+                if rows and len([t for t in login_failures.get(f"acct|{email}", []) if time.time() - t < 3600]) == 5:
+                    fire(rows[0]["id"], f"badpw|{int(time.time() // 3600)}", "SECURITY", "security",
+                         "Someone is trying to sign in to your account",
+                         "5 wrong passwords in the last hour. If this wasn't you, your account is still safe, but consider changing "
+                         "to a longer password and turning on two-step sign-in in Account.", "high")
                 return self.send_json({"error": "Email or password is incorrect"}, 401)
             login_failures.pop(key, None)
             if (get_cfg(rows[0]["id"]).get("totp") or {}).get("on"):
@@ -2195,6 +2285,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": prob, "field": "new"}, 400)
             x("UPDATE users SET pw=? WHERE id=?", (hash_pw(str(data["new"])), uid))
             x("DELETE FROM sessions WHERE user_id=? AND token_hash<>?", (uid, tok_hash(self.token())))
+            return self.send_json({"ok": True})
+        if path == "/api/sessions/revoke":
+            sid = str(data.get("id", ""))[:16]
+            rows = q("SELECT token_hash FROM sessions WHERE user_id=?", (uid,))
+            hit = [r["token_hash"] for r in rows if r["token_hash"].startswith(sid) and len(sid) == 16]
+            if not hit:
+                return self.send_json({"error": "That device is already signed out"}, 404)
+            x("DELETE FROM sessions WHERE token_hash=? AND user_id=?", (hit[0], uid))
             return self.send_json({"ok": True})
         if path == "/api/account/logout-all":
             x("DELETE FROM sessions WHERE user_id=?", (uid,))
@@ -2554,6 +2652,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Connection", "keep-alive")
         self.end_headers()
         self.close_connection = True
+        mine = [c for c in clients if c[0] == uid]
+        for old in mine[:-7]:   # at most 8 live connections per account
+            try:
+                old[1].put_nowait("event: bye\ndata: {}\n\n")
+            except Exception:
+                pass
+            if old in clients:
+                clients.remove(old)
         cq = queue.Queue(maxsize=200)
         entry = (uid, cq)
         clients.append(entry)

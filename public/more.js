@@ -1,7 +1,7 @@
 /* StockPulse extra pages: Portfolio, Tools (screener, calculators, learn), More, and add-ons to Markets, Settings, Account and the stock drawer. */
 'use strict';
-Object.assign(KIND_ICON, { portfolio: 'briefcase', paper: 'gauge', weekly: 'calendar', deal: 'briefcase', econ: 'calendar' });
-FILTERS.push(['weekly', 'Weekly reports'], ['deal', 'Big investors'], ['econ', 'Economic news'], ['portfolio', 'Portfolio'], ['paper', 'Practice trades']);
+Object.assign(KIND_ICON, { security: 'shield', portfolio: 'briefcase', paper: 'gauge', weekly: 'calendar', deal: 'briefcase', econ: 'calendar' });
+FILTERS.push(['security', 'Security'], ['weekly', 'Weekly reports'], ['deal', 'Big investors'], ['econ', 'Economic news'], ['portfolio', 'Portfolio'], ['paper', 'Practice trades']);
 const FX_NAMES = { 'INR=X': 'USD/INR', 'EURUSD=X': 'EUR/USD', 'GBPUSD=X': 'GBP/USD', 'JPY=X': 'USD/JPY', 'EURINR=X': 'EUR/INR', 'GBPINR=X': 'GBP/INR', 'AUDUSD=X': 'AUD/USD', 'CNY=X': 'USD/CNY', 'AEDINR=X': 'AED/INR', 'SGDINR=X': 'SGD/INR', 'CAD=X': 'USD/CAD', 'CHF=X': 'USD/CHF' };
 Object.assign(COMMOD_NAMES, FX_NAMES);
 POPULAR.FX = ['INR=X', 'EURUSD=X', 'GBPUSD=X', 'JPY=X', 'EURINR=X', 'AEDINR=X'];
@@ -317,12 +317,22 @@ async function bindExtraSettings() {
   if ($('#tgOff')) $('#tgOff').onclick = async () => { await api('/api/telegram/unlink', { body: {} }); renderView(true); };
 }
 function extraAccount() {
-  return `<section class="panel"><div class="panel-h"><h2>${icon('shield')}Two-step sign-in</h2></div><div class="panel-b" id="tfaBox"><div class="help">Loading…</div></div></section>
+  return `<section class="panel"><div class="panel-h"><h2>${icon('monitor')}Where you're signed in</h2></div><div class="panel-b" id="devBox"><div class="help">Loading…</div></div></section>
+    `<section class="panel"><div class="panel-h"><h2>${icon('shield')}Two-step sign-in</h2></div><div class="panel-b" id="tfaBox"><div class="help">Loading…</div></div></section>
     <section class="panel"><div class="panel-h"><h2>${icon('download')}Download your data</h2></div><div class="panel-b">
       <p class="help" style="margin-top:0">Spreadsheet files (CSV) that open in Excel, Google Sheets or Numbers.</p>
       <div class="dlgrid">${[['watchlist', 'Watchlist'], ['portfolio', 'Portfolio'], ['alerts', 'Alert history'], ['journal', 'Journal'], ['paper', 'Practice trades']].map(([k, l]) => `<a class="btn" href="/api/export/${k}.csv">${icon('download')}${l}</a>`).join('')}</div></div></section>`;
 }
+async function paintDevices() {
+  const box = $('#devBox'); if (!box) return;
+  let list; try { list = await api('/api/sessions'); } catch { return; }
+  box.innerHTML = `<p class="help" style="margin-top:0">Every device signed in to your account. Don't recognise one? Sign it out, then change your password.</p>
+    ${list.map(s => `<div class="devrow"><span>${icon(/iPhone|Android|iPad/.test(s.device) ? 'phone' : 'monitor')}<b>${esc(s.device)}</b>${s.current ? ' <span class="chip">This device</span>' : ''}<span class="t3 small">signed in ${ago(s.since)}</span></span>
+      ${s.current ? '' : `<button class="btn sm" data-revoke="${esc(s.id)}">Sign out</button>`}</div>`).join('')}`;
+  $$('[data-revoke]', box).forEach(b => b.onclick = async () => { try { await api('/api/sessions/revoke', { body: { id: b.dataset.revoke } }); toast({ title: 'Device signed out', level: 'info' }); paintDevices(); } catch (e) { toast({ title: e.message, level: 'high' }); } });
+}
 async function bindExtraAccount() {
+  paintDevices();
   const box = $('#tfaBox'); if (!box) return;
   if (ME.guest) { box.innerHTML = '<p class="help" style="margin:0">Save your guest account first, then you can turn this on.</p>'; return; }
   let t; try { t = await api('/api/2fa'); } catch { return; }

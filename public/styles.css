@@ -811,3 +811,6 @@ th.sortable{cursor:pointer;user-select:none}th.sortable:hover{color:var(--text)}
   .mfret{grid-template-columns:repeat(3,1fr)}
 }
 @media (max-width:760px){.brief-row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.brief-row::-webkit-scrollbar{display:none}.bchip{flex:none}}
+
+.devrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.devrow>span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.devrow svg.i{color:var(--text-3)}
