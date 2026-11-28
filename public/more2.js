@@ -261,3 +261,33 @@ function paintMyFunds() {
     if (toolTab === 'funds') { $$('#tTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === 'funds')); const body = $('#tBody'); body.innerHTML = mfShell(); bindMF(); return; }
     return _pt();
   }; }
+
+
+/* ================================================================ admin: everyone's practice trading */
+let ADM_PAPER_OPEN = null;
+async function loadAdminPaper() {
+  const box = $('#admPaper'); if (!box) return;
+  let rows; try { rows = await api('/api/admin/paper'); } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const sum = $('#admPaperSum');
+  const traders = rows.length, trades = rows.reduce((t, r) => t + r.trades, 0), week = rows.filter(r => Date.now() / 1000 - r.last_trade < 7 * 86400).length;
+  if (sum) sum.textContent = `${traders} people · ${trades} trades · ${week} traded this week`;
+  const acc = (r, c) => { const a = r.accounts[c]; return a && a.trades ? `<b class="num">${money(a.value, 0, c)}</b> <span class="${dir(a.pl_pct)} small">${pct(a.pl_pct)}</span><div class="t3 small">${a.holdings} holdings · ${a.trades} trades${a.closed ? ` · ${a.wins}/${a.closed} sales won` : ''}</div>` : '<span class="t3">—</span>'; };
+  box.innerHTML = rows.length ? `<div class="scroll-x"><table class="adm-users"><thead><tr><th class="label">Person</th><th class="label">US account ($10,000 start)</th><th class="label">India account (₹1,00,000 start)</th><th class="label r">Badges</th><th class="label">Last trade</th><th></th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td><b>${esc(r.name)}</b>${r.guest ? ' <span class="chip">Guest</span>' : `<div class="t3 small">${esc(r.email)}</div>`}${r.public ? '' : '<div class="t3 small">hidden from leaderboard</div>'}</td>
+      <td>${acc(r, 'USD')}</td><td>${acc(r, 'INR')}</td><td class="r num">${r.badges}${r.streak ? ` <span class="small" title="day streak">🔥${r.streak}</span>` : ''}</td>
+      <td class="t2 small">${r.last_trade ? ago(r.last_trade) : '—'}</td><td class="r"><button class="btn sm" data-pp="${r.id}">${ADM_PAPER_OPEN === r.id ? 'Hide' : 'Details'}</button></td></tr>
+      ${ADM_PAPER_OPEN === r.id ? `<tr><td colspan="6"><div id="admPP" class="adm-pp"><div class="help">Loading live prices…</div></div></td></tr>` : ''}`).join('')}</tbody></table></div>`
+    : '<div class="empty">Nobody has made a practice trade yet.</div>';
+  $$('[data-pp]', box).forEach(b => b.onclick = () => { ADM_PAPER_OPEN = ADM_PAPER_OPEN === +b.dataset.pp ? null : +b.dataset.pp; loadAdminPaper(); });
+  if (ADM_PAPER_OPEN) loadAdminPaperUser(ADM_PAPER_OPEN);
+}
+async function loadAdminPaperUser(id) {
+  const el = $('#admPP'); if (!el) return;
+  let d; try { d = await api('/api/admin/paper/' + id); } catch (e) { el.innerHTML = `<div class="help">${esc(e.message)}</div>`; return; }
+  const part = c => { const a = d.accounts[c]; if (!a || !a.trades.length) return '';
+    return `<div class="adm-pp-acct"><h3>${c === 'USD' ? 'US account' : 'India account'} · <span class="num">${money(a.value, 2, c)}</span> <span class="${dir(a.pl_pct)}">${pct(a.pl_pct)}</span> <span class="t3 small">cash ${money(a.cash, 0, c)} · today ${a.day_pl >= 0 ? '+' : '−'}${money(Math.abs(a.day_pl), 2, c)}</span></h3>
+      ${a.positions.length ? `<table><thead><tr><th class="label">Holding</th><th class="label r">Qty</th><th class="label r">Avg cost</th><th class="label r">Now</th><th class="label r">Profit / loss</th></tr></thead><tbody>${a.positions.map(p => `<tr><td class="mono">${esc(p.symbol)}</td><td class="r num">${+p.qty.toFixed(6)}</td><td class="r num">${money(p.avg, 2, c)}</td><td class="r num">${money(p.price, 2, c)}</td><td class="r num ${dir(p.pl)}">${money(p.pl, 2, c)} (${pct(p.pl_pct)})</td></tr>`).join('')}</tbody></table>` : '<p class="t3 small">No holdings right now.</p>'}
+      ${a.orders.length ? `<p class="small t2">${a.orders.length} waiting order${a.orders.length > 1 ? 's' : ''}: ${a.orders.map(o => `${o.type === 'stop' ? 'stop-loss' : o.side} ${+o.qty} ${esc(o.symbol)} @ ${money(o.price, 2, c)}`).join(', ')}</p>` : ''}
+      <div class="label" style="margin-top:8px">Last trades</div>${a.trades.slice(0, 8).map(t => `<div class="small t2">${new Date(t.ts * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · ${t.side === 'buy' ? 'bought' : 'sold'} ${+t.qty.toFixed(6)} <span class="mono">${esc(t.symbol)}</span> at ${money(t.price, 2, c)}${t.pl != null ? ` · <span class="${dir(t.pl)}">${money(t.pl, 2, c)}</span>` : ''}${t.note ? ` · "${esc(t.note)}"` : ''}</div>`).join('')}</div>`; };
+  el.innerHTML = `${part('USD')}${part('INR')}<div class="small t2" style="margin-top:8px">Badges: ${d.badges.filter(b => b.earned).map(b => esc(b.name)).join(', ') || 'none yet'}${d.streak ? ` · ${d.streak}-day streak` : ''}</div>`;
+}

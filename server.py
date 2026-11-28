@@ -2031,6 +2031,14 @@ class Handler(BaseHTTPRequestHandler):
                 if not is_admin(u):
                     return self.send_json({"error": "Only the site owner can see this"}, 403)
                 return self.send_json(admin_stats())
+            if path == "/api/admin/paper" or path.startswith("/api/admin/paper/"):
+                if not is_admin(u):
+                    return self.send_json({"error": "Only the site owner can see this"}, 403)
+                if path == "/api/admin/paper":
+                    return self.send_json(extras.admin_paper())
+                who = path.rsplit("/", 1)[1]
+                d = extras.admin_paper_user(int(who)) if who.isdigit() else None
+                return self.send_json(d) if d else self.send_json({"error": "Not found"}, 404)
             if path == "/api/state":
                 return self.send_json(public_state(uid))
             if path == "/api/alerts":

@@ -814,3 +814,7 @@ th.sortable{cursor:pointer;user-select:none}th.sortable:hover{color:var(--text)}
 
 .devrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
 .devrow>span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.devrow svg.i{color:var(--text-3)}
+
+.adm-pp{padding:12px;background:var(--surface-2);border-radius:var(--r-ctl)}
+.adm-pp-acct{margin-bottom:14px}.adm-pp-acct h3{font-size:15px;margin:0 0 8px}
+.adm-pp table{width:100%;margin-bottom:6px}.adm-pp td,.adm-pp th{padding:4px 8px}

@@ -1504,6 +1504,7 @@ async function loadAdmin() {
         <div class="strow"><b>Server up for</b><span class="t2">${dur(st.uptime)}</span></div>
         <div class="strow"><b>Earnings dates known</b><span class="t2">${st.earnings_known}</span></div></div></section>
     </div>
+    <section class="panel" style="margin-top:16px"><div class="panel-h"><h2>${icon('activity')}Practice trading</h2><span class="t3" style="font-size:13px" id="admPaperSum"></span></div><div id="admPaper"><div class="empty">Loading…</div></div></section>
     <section class="panel" style="margin-top:16px"><div class="panel-h"><h2>Recent sign-ins</h2><span class="t3" style="font-size:13px">newest first · updates every 20 seconds</span></div><div class="scroll-x"><table class="adm-users">
       <thead><tr><th class="label">When</th><th class="label">Name</th><th class="label">Email</th><th class="label">Device</th><th class="label">What</th></tr></thead>
       <tbody>${(A.signins || []).length ? A.signins.map(s => `<tr><td class="t2" title="${new Date(s.ts * 1000).toLocaleString()}">${ago(s.ts)}</td><td>${esc(s.name)}</td><td class="t2">${s.guest ? '<span class="chip">Guest</span>' : esc(s.email)}</td><td class="t2">${esc(s.device)}</td><td>${s.new_account ? '<span class="chip up">New account</span>' : 'Signed in'}${s.active ? '' : ' <span class="t3">(signed out)</span>'}</td></tr>`).join('') : '<tr><td colspan="5"><div class="empty">No sign-ins yet.</div></td></tr>'}</tbody></table></div></section>
@@ -1513,6 +1514,7 @@ async function loadAdmin() {
     ${A.security ? `<section class="panel" style="margin-top:16px"><div class="panel-h"><h2>${icon('shield')}Security</h2><span class="t3" style="font-size:13px">${A.security.failed_24h} wrong passwords · ${A.security.blocked_24h} blocked attempts in 24 h</span></div><div class="panel-b">${A.security.recent.length ? A.security.recent.map(e => `<div class="help">${new Date(e.ts * 1000).toLocaleString()} · ${e.kind === 'login_blocked' ? 'Blocked (too many tries)' : 'Wrong password'} · ${esc(e.who)}</div>`).join('') : '<div class="help">No failed sign-ins since the server started.</div>'}</div></section>` : ''}
     <section class="panel" style="margin-top:16px"><div class="panel-h"><h2>Recent errors</h2></div><div class="panel-b">${A.errors.length ? A.errors.slice().reverse().map(e => `<div class="help">${new Date(e.ts * 1000).toLocaleString()} · ${esc(e.msg)}</div>`).join('') : '<div class="help">None. All good.</div>'}</div></section></div>`;
   $('#admRefresh').onclick = loadAdmin;
+  loadAdminPaper();
   const upd = $('#adminView .sub'); if (upd) upd.textContent = `Only you can open this page. Bookmark it: it isn't linked from the app. Updated ${new Date().toLocaleTimeString()}.`;
 }
 setInterval(() => { if (location.pathname === '/admin' && $('#adminView') && document.visibilityState === 'visible') loadAdmin(); }, 20000);

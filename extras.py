@@ -882,6 +882,48 @@ def mf_post(uid, path, data):
     return mf_mine(uid), 200
 
 
+def admin_paper():
+    """Owner's overview of everyone's practice trading (from saved values, no live price calls)."""
+    out = []
+    for r in S["q"]("SELECT id, name, email, created, config FROM users"):
+        try:
+            p = json.loads(r["config"]).get("paper")
+        except Exception:
+            continue
+        if not p:
+            continue
+        accts, trades, last = {}, 0, 0
+        for cur in PAPER_START:
+            a = p.get(cur)
+            if not a:
+                continue
+            v = a.get("last_value") or a["cash"] + sum(x_["qty"] * x_["avg"] for x_ in a.get("pos", {}).values())
+            sells = [t for t in a.get("trades", []) if t.get("side") == "sell" and t.get("pl") is not None]
+            accts[cur] = {"value": v, "start": a["start"], "pl_pct": (v / a["start"] - 1) * 100, "cash": a["cash"],
+                          "holdings": len(a.get("pos", {})), "trades": len(a.get("trades", [])), "orders": len(a.get("orders", [])),
+                          "wins": sum(1 for t in sells if t["pl"] > 0), "closed": len(sells)}
+            trades += len(a.get("trades", []))
+            if a.get("trades"):
+                last = max(last, a["trades"][0]["ts"])
+        if not trades:
+            continue
+        out.append({"id": r["id"], "name": r["name"], "email": r["email"], "guest": r["email"].endswith(S["GUEST_DOMAIN"]),
+                    "accounts": accts, "trades": trades, "last_trade": last, "public": p.get("public", True),
+                    "badges": sum(1 for b in _badges(_paper(json.loads(r["config"]))) if b["earned"]), "streak": _streak(_paper(json.loads(r["config"])))})
+    out.sort(key=lambda x_: -x_["last_trade"])
+    return out
+
+
+def admin_paper_user(uid):
+    rows = S["q"]("SELECT name, email FROM users WHERE id=?", (uid,))
+    if not rows:
+        return None
+    st = paper_state(uid)
+    return {"name": rows[0]["name"], "email": rows[0]["email"], "badges": st["badges"], "streak": st["streak"],
+            "accounts": {cur: {k: a[k] for k in ("value", "cash", "start", "pl", "pl_pct", "day_pl", "positions", "orders", "trades", "wins", "losses", "realized")}
+                         for cur, a in st["accounts"].items()}}
+
+
 def paper_leaderboard():
     def make():
         board = {cur: [] for cur in PAPER_START}
