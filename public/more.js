@@ -399,8 +399,8 @@ document.addEventListener('click', e => {
 function applySubRoute() {
   const sub = (location.hash.match(/^#\/\w+\/(\w+)/) || [])[1];
   if (!sub) return;
-  if (route === 'markets' && ['sectors', 'ipos', 'econ', 'deals', 'popular'].includes(sub)) { mktTab = sub; store.set('sp_mtab', sub); }
-  if (route === 'tools' && ['screener', 'calc', 'learn', 'weekly'].includes(sub)) { toolTab = sub; store.set('sp_tool', sub); }
+  if (route === 'markets' && ['sectors', 'ipos', 'econ', 'deals', 'popular', 'news'].includes(sub)) { mktTab = sub; store.set('sp_mtab', sub); }
+  if (route === 'tools' && ['screener', 'calc', 'learn', 'weekly', 'funds'].includes(sub)) { toolTab = sub; store.set('sp_tool', sub); }
 }
 const jumpLinks = () => `<nav class="jump" aria-label="Quick links"><span class="t3 small">Jump to:</span>
   <a href="#/portfolio">${icon('briefcase')}My portfolio</a><a href="#/markets/ipos">${icon('rocket')}IPOs</a><a href="#/markets/econ">${icon('calendar')}Economic calendar</a>
@@ -414,6 +414,8 @@ const shortcutsCard = () => `<section class="panel"><div class="panel-h"><h2>Sho
   <a href="#/markets/econ">${icon('calendar')}<span><b>Economic calendar</b><small>Rate decisions, inflation…</small></span></a>
   <a href="#/tools/screener">${icon('search')}<span><b>Stock finder</b><small>Filter by P/E, RSI, moves</small></span></a>
   <a href="#/tools/calc">${icon('gauge')}<span><b>SIP calculator</b><small>Plan monthly investing</small></span></a>
+  <a href="#/markets/news">${icon('news')}<span><b>News feed</b><small>All news for your stocks</small></span></a>
+  <a href="#/tools/funds">${icon('briefcase')}<span><b>Mutual funds</b><small>Track your SIPs (India)</small></span></a>
   <a href="#/tools/learn">${icon('book')}<span><b>Learn the basics</b><small>10 short lessons</small></span></a></nav></section>`;
 
 /* ================================================================ POP-UPS: install the app, try practice trading */

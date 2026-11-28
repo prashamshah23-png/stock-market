@@ -22,6 +22,8 @@ const I = {
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>', dl: '<path d="M12 4v12M6 10l6 6 6-6M4 20h16"/>',
 };
+Object.assign(I, { book: '<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', flame: '<path d="M12 22c4 0 7-3 7-7 0-5-5-7-5-12-3 2-6 6-6 9-1-1-2-2-2-4-2 2-3 4-3 7 0 4 4 7 9 7z"/>' });
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n] || ''}</svg>`;
 
 async function api(path, opts = {}) {
@@ -78,7 +80,7 @@ function renderAuth(step, ticket) {
 
 /* ---------------------------------------------------------------- shell */
 let P = null, ACCT = store.get('pp_acct', 'USD'), page = 'home', tradeSym = null, timer = 0;
-const PAGES = [['home', 'Dashboard', 'home'], ['trade', 'Trade', 'trade'], ['history', 'History', 'list'], ['leaders', 'Leaderboard', 'trophy'], ['how', 'How it works', 'help']];
+const PAGES = [['home', 'Dashboard', 'home'], ['trade', 'Trade', 'trade'], ['journal', 'Journal', 'book'], ['report', 'Report', 'chart'], ['leaders', 'Challenges', 'trophy'], ['history', 'History', 'list'], ['how', 'How it works', 'help']];
 function shell() {
   root.innerHTML = `<header class="pp-top"><a class="pp-brand" href="#/home">${icon('logo')}StockPulse <span>Paper</span></a>
       <span class="pp-badge">Practice money</span>
@@ -88,7 +90,7 @@ function shell() {
       <span class="pp-me" title="${esc(ME.email)}">${esc((ME.name || '?').slice(0, 1).toUpperCase())}</span></header>
     ${ME.guest ? `<div class="pp-guest">You're trying this as a guest. <a href="/#/account">Save your account</a> to keep your practice money.</div>` : ''}
     <main class="pp-main" id="view"></main>
-    <nav class="pp-tabbar">${PAGES.slice(0, 4).map(([k, l, i]) => `<a href="#/${k}" data-p="${k}">${icon(i)}<span>${l}</span></a>`).join('')}</nav>`;
+    <nav class="pp-tabbar">${PAGES.slice(0, 5).map(([k, l, i]) => `<a href="#/${k}" data-p="${k}">${icon(i)}<span>${l}</span></a>`).join('')}</nav>`;
 }
 function onRoute() {
   const m = location.hash.match(/^#\/(\w+)(?:\/(.+))?/) || [];
@@ -111,6 +113,9 @@ function render(full) {
   else if (page === 'history') history_(v);
   else if (page === 'leaders') { if (full) leaders(v); }
   else if (page === 'how') how(v);
+  else if (page === 'journal') { if (full) journal(v); }
+  else if (page === 'report') { if (full) report(v); }
+  if (page === 'home' || full) checkNewBadges();
 }
 const A = () => P.accounts[ACCT];
 const acctSwitch = () => `<div class="seg pp-acct">${[['USD', 'US, crypto & commodities ($)'], ['INR', 'India (₹)']].map(([k, l]) => `<button data-acct="${k}" class="${ACCT === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
@@ -127,8 +132,9 @@ function home(v) {
       <div class="pp-stat"><div class="label">Today</div><div class="v num ${dir(a.day_pl)}">${smoney(a.day_pl, c)}</div></div>
       <div class="pp-stat"><div class="label">Closed trades</div><div class="v num">${a.wins + a.losses}</div><div class="s t3">${a.wins} won · ${a.losses} lost${a.wins + a.losses ? ` · ${smoney(a.realized, c)}` : ''}</div></div>
     </div>
+    ${badgesPanel()}
     <section class="panel"><div class="panel-h"><h2>Account value over time</h2></div><div class="panel-b"><canvas id="eq" class="pp-chart"></canvas>${a.equity.length < 2 ? '<p class="t3 small" style="margin:8px 0 0">The line grows as days pass. It records your value once a day.</p>' : ''}</div></section>
-    <section class="panel" style="margin-top:20px"><div class="panel-h"><h2>What you own</h2><div class="spacer"></div>${a.positions.length ? `<button class="btn danger sm" id="sellEvery">Sell everything</button>` : ''}<a class="btn primary sm" href="#/trade">${icon('trade')}Trade</a></div>
+    <section class="panel" style="margin-top:20px"><div class="panel-h"><h2>What you own</h2><div class="spacer"></div>${a.positions.length ? `<button class="btn danger sm" id="sellEvery">Sell everything</button>` : ''}<a class="btn sm" href="#/history">${icon('list')}History</a><a class="btn primary sm" href="#/trade">${icon('trade')}Trade</a></div>
       ${a.positions.length ? `<div class="scroll-x"><table><thead><tr><th class="label">Holding</th><th class="label r">Quantity</th><th class="label r">Avg cost</th><th class="label r">Price</th><th class="label r">Today</th><th class="label r">Value</th><th class="label r">Profit / loss</th><th></th></tr></thead><tbody>
       ${a.positions.map(p => `<tr><td><b class="mono">${esc(label(p.symbol))}</b><div class="t3 small">${esc(p.name)}</div></td><td class="r num">${num(p.qty)}</td><td class="r num">${money(p.avg, c)}</td><td class="r num">${money(p.price, c)}</td>
         <td class="r num ${dir(p.change_pct)}">${pct(p.change_pct)}</td><td class="r num">${money(p.value, c)}</td><td class="r num ${dir(p.pl)}">${smoney(p.pl, c)}<div class="small">${pct(p.pl_pct)}</div></td>
@@ -185,6 +191,7 @@ function trade(v) {
       <div class="seg" id="qmode" style="margin-bottom:10px"><button type="button" data-q="qty">Quantity</button><button type="button" data-q="amt">Amount of money</button></div>
       <label class="field"><span id="qLbl">How many</span><input class="input num" id="qty" type="number" step="any" min="0" placeholder="e.g. 5"></label>
       <button type="button" class="pp-max hidden" id="maxBtn"></button>
+      <label class="field"><span>Why are you making this trade? <span class="t3">(optional, goes in your journal)</span></span><textarea class="input" id="note" rows="2" maxlength="300" placeholder="e.g. Results were strong and the price dipped"></textarea></label>
       <div class="pp-est" id="est"></div>
       <button class="btn primary wide" id="go" disabled>Choose something to trade</button>
       <p class="t3 small" style="margin:12px 0 0">Want alerts when it hits your price? <a href="/">Add it to your StockPulse watchlist</a>. Practice money only. Real prices from Yahoo Finance (some delayed ~15 min). Market orders fill straight away, even when the market is closed, at the last price.</p>
@@ -267,9 +274,9 @@ async function submit(e) {
   e.preventDefault();
   const go = $('#go'); go.disabled = true;
   try {
-    const r = await api('/api/paper/order', { body: { symbol: Q.symbol, side, type: otype, qty: orderQty(), price: otype === 'market' ? undefined : +$('#px').value } });
+    const r = await api('/api/paper/order', { body: { symbol: Q.symbol, side, type: otype, qty: orderQty(), price: otype === 'market' ? undefined : +$('#px').value, note: $('#note').value.trim() } });
     P = r; toast(r.message, 'Practice trade, not real money.');
-    $('#qty').value = ''; paintTradeQuote(); paintForm();
+    $('#qty').value = ''; $('#note').value = ''; paintTradeQuote(); paintForm(); checkNewBadges();
   } catch (x) { toast('Order not placed', x.message, 'high'); go.disabled = false; }
 }
 
@@ -287,13 +294,21 @@ function history_(v) {
   bindAcct();
   $('#reset').onclick = async () => { if (!confirm('Reset this practice account? All its trades and holdings will be cleared.')) return; P = await api('/api/paper/reset', { body: { account: ACCT } }); render(true); toast('Account reset', 'Fresh practice money is ready.'); };
 }
+let lbMode = 'week';
 async function leaders(v) {
-  v.innerHTML = `<div class="pp-head"><div><h1>Leaderboard</h1><p class="t2">Who's doing best with their practice money. First names only.</p></div>${acctSwitch()}</div><div id="lb"><div class="empty">Loading…</div></div>`;
+  v.innerHTML = `<div class="pp-head"><div><h1>Challenges</h1><p class="t2">Each week, whoever grows their practice money the most wins a badge. First names only.</p></div>${acctSwitch()}</div><div id="lb"><div class="empty">Loading…</div></div>`;
   bindAcct();
   let b; try { b = await api('/api/paper/leaderboard'); } catch { return; }
-  const rows = b[ACCT] || [];
-  $('#lb').innerHTML = `<section class="panel">${rows.length ? `<table><tbody>${rows.map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td class="num pp-rank">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</td><td><b>${esc(r.name)}</b>${r.me ? ' <span class="chip">You</span>' : ''}</td><td class="t3 small">${r.trades} trades</td><td class="r num ${dir(r.pl_pct)}"><b>${pct(r.pl_pct)}</b></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nobody has traded yet. Be the first!</div>'}</section>
+  const week = lbMode === 'week', rows = (week ? b[ACCT + '_week'] : b[ACCT]) || [], lw = b[ACCT + '_last_winner'];
+  const end = new Date(); end.setUTCDate(end.getUTCDate() + ((7 - end.getUTCDay()) % 7)); end.setUTCHours(23, 59, 0, 0);
+  const left = Math.max(0, end - Date.now()), dLeft = Math.floor(left / 864e5), hLeft = Math.floor(left % 864e5 / 36e5);
+  $('#lb').innerHTML = `<div class="pp-challenge"><div>${icon('trophy')}<span><b>This week's challenge</b><span class="t2 small">Best % return from Monday to Sunday${ACCT === 'INR' ? ' (India account)' : ' (US account)'}. Ends in ${dLeft ? dLeft + ' day' + (dLeft > 1 ? 's ' : ' ') : ''}${hLeft} h. Make at least one trade this week to enter.</span></span></div>
+      ${lw ? `<div class="pp-lastwin">Last week's winner: <b>${esc(lw.name)}</b> <span class="${dir(lw.ret)}">${pct(lw.ret)}</span></div>` : ''}</div>
+    <div class="seg" style="margin:16px 0"><button data-lb="week" class="${week ? 'on' : ''}">This week</button><button data-lb="all" class="${week ? '' : 'on'}">All time</button></div>
+    <section class="panel">${rows.length ? `<table><tbody>${rows.map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td class="num pp-rank">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</td><td><b>${esc(r.name)}</b>${r.me ? ' <span class="chip">You</span>' : ''}</td><td class="t3 small">${week ? r.week_trades + ' trades this week' : r.trades + ' trades'}</td><td class="r num ${dir(week ? r.week_pct : r.pl_pct)}"><b>${pct(week ? r.week_pct : r.pl_pct)}</b></td></tr>`).join('')}</tbody></table>`
+      : `<div class="empty">${week ? 'Nobody has traded this week yet. Make a trade to take the lead!' : 'Nobody has traded yet. Be the first!'}</div>`}</section>
     <div class="set" style="margin-top:16px"><div><div class="t">Show me on the leaderboard</div><div class="h">Only your first name and your % return are shown.</div></div><label class="switch"><input type="checkbox" id="pub" ${P.public ? 'checked' : ''}><i></i></label></div>`;
+  $$('[data-lb]').forEach(x => x.onclick = () => { lbMode = x.dataset.lb; leaders(v); });
   $('#pub').onchange = async e => { P = await api('/api/paper/public', { body: { public: e.target.checked } }); toast(e.target.checked ? "You're on the leaderboard" : "You're hidden from the leaderboard"); };
 }
 function how(v) {
@@ -319,3 +334,60 @@ async function boot() {
   clearInterval(timer); timer = setInterval(() => { if (document.visibilityState === 'visible' && page !== 'leaders') refresh(); }, 30000);
 }
 boot();
+
+
+/* ---------------------------------------------------------------- badges and streaks */
+const BADGE_ICON = { first_trade: '🎯', first_profit: '💰', stop_loss: '🛡️', limit_fill: '⏳', spread: '🧺', two_markets: '🌏', ten_trades: '🔟', fifty_trades: '🏅', up10: '📈', journal5: '📝', streak5: '🔥', weekly_winner: '🏆' };
+function badgesPanel() {
+  const bs = P.badges || [], got = bs.filter(b => b.earned).length;
+  return `<section class="panel pp-badges"><div class="panel-h"><h2>Achievements</h2><span class="t3 small">${got} of ${bs.length}</span><div class="spacer"></div>
+      ${P.streak ? `<span class="pp-streak" title="Days in a row with at least one trade">${icon('flame')}${P.streak}-day streak</span>` : '<span class="t3 small">Trade today to start a streak</span>'}</div>
+    <div class="pp-badge-grid">${bs.map(b => `<div class="pp-b ${b.earned ? 'on' : ''}" title="${esc(b.desc)}"><span class="e">${BADGE_ICON[b.id] || '⭐'}</span><b>${esc(b.name)}${b.count > 1 ? ' ×' + b.count : ''}</b><span class="t3 small">${esc(b.desc)}</span></div>`).join('')}</div></section>`;
+}
+function checkNewBadges() {
+  if (!P || !P.badges) return;
+  const now = P.badges.filter(b => b.earned).map(b => b.id), seen = (store.get('pp_badges', '') || '').split(',').filter(Boolean);
+  if (store.get('pp_badges', null) !== null) now.filter(id => !seen.includes(id)).forEach(id => { const b = P.badges.find(x => x.id === id); toast(`${BADGE_ICON[id] || '⭐'} New badge: ${b.name}`, b.desc); });
+  store.set('pp_badges', now.join(','));
+}
+
+/* ---------------------------------------------------------------- journal */
+async function journal(v) {
+  v.innerHTML = `<div class="pp-head"><div><h1>Trade journal</h1><p class="t2">Why you made each trade, and whether the price went your way afterwards.</p></div></div><div id="jl"><div class="empty">Loading…</div></div>`;
+  let rows; try { rows = await api('/api/paper/journal'); } catch { return; }
+  const box = $('#jl');
+  if (!rows.length) { box.innerHTML = `<div class="empty"><h3>No trades yet</h3><p>When you trade, write down why. Later you'll see here if you were right.</p><a class="btn primary" href="#/trade">Make a trade</a></div>`; return; }
+  const right = rows.filter(r => r.right === true).length, judged = rows.filter(r => r.right != null).length;
+  box.innerHTML = `${judged ? `<div class="pp-jsum"><b>${right} of ${judged}</b> trades went your way so far <span class="t3 small">(a buy is "right" if the price rose after, a sell if it fell)</span></div>` : ''}
+    ${rows.map(t => { const c = t.account;
+      return `<article class="pp-j"><div class="pp-jh"><span class="chip ${t.side === 'buy' ? 'up' : 'down'}">${t.side === 'buy' ? 'Bought' : 'Sold'}</span><b class="mono">${esc(label(t.symbol))}</b><span class="t3 small">${num(t.qty)} at ${money(t.price, c)} · ${new Date(t.ts * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' })}</span><div class="spacer"></div>
+        ${t.since_pct != null ? `<span class="pp-verdict ${t.right === true ? 'good' : t.right === false ? 'bad' : ''}">${t.right === true ? '✓ Went your way' : t.right === false ? '✗ Went against you' : 'Too early to tell'} <span class="num">(${pct(t.since_pct)} since)</span></span>` : ''}</div>
+        <label class="pp-jf"><span>Why I did it</span><textarea class="input" rows="2" maxlength="300" data-jid="${t.id}" data-acct="${c}" data-k="note" placeholder="Add your reason…">${esc(t.note || '')}</textarea></label>
+        <label class="pp-jf"><span>What I learned</span><textarea class="input" rows="1" maxlength="300" data-jid="${t.id}" data-acct="${c}" data-k="lesson" placeholder="Looking back, what would you do differently?">${esc(t.lesson || '')}</textarea></label></article>`; }).join('')}`;
+  $$('[data-jid]', box).forEach(el => el.onchange = async () => { try { await api('/api/paper/note', { body: { account: el.dataset.acct, id: el.dataset.jid, [el.dataset.k]: el.value } }); toast('Saved to your journal'); } catch (e) { toast('Not saved', e.message, 'high'); } });
+}
+
+/* ---------------------------------------------------------------- performance report */
+async function report(v) {
+  v.innerHTML = `<div class="pp-head"><div><h1>Performance report</h1><p class="t2">How your trading is going, and how it compares with simply buying the market.</p></div>${acctSwitch()}</div><div id="rp"><div class="empty">Crunching your numbers…</div></div>`;
+  bindAcct();
+  let all; try { all = await api('/api/paper/report'); } catch { return; }
+  const r = all[ACCT], c = ACCT;
+  if (!r.trades) { $('#rp').innerHTML = `<div class="empty"><h3>No trades in this account yet</h3><a class="btn primary" href="#/trade">Make a trade</a></div>`; return; }
+  const beat = r.bench_pct != null ? r.return_pct - r.bench_pct : null;
+  const hold = d => d == null ? '—' : d < 1 ? Math.max(1, Math.round(d * 24)) + ' h' : d.toFixed(1) + ' days';
+  $('#rp').innerHTML = `<div class="pp-vs ${beat == null ? '' : beat >= 0 ? 'win' : 'lose'}"><div><div class="label">You</div><b class="num ${dir(r.return_pct)}">${pct(r.return_pct)}</b></div><div class="vs">vs</div>
+      <div><div class="label">${esc(r.bench_name)}</div><b class="num ${dir(r.bench_pct)}">${pct(r.bench_pct)}</b></div>
+      <p>${beat == null ? '' : beat >= 0 ? `You're <b>beating</b> the market by ${Math.abs(beat).toFixed(2)} points since ${new Date(r.since * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' })}.` : `Just buying ${esc(r.bench_name)} would have done ${Math.abs(beat).toFixed(2)} points better so far. That's normal for most traders, and a useful lesson.`}</p></div>
+    <div class="pp-stats" style="grid-template-columns:repeat(4,1fr)">
+      <div class="pp-stat"><div class="label">Win rate</div><div class="v num">${r.win_rate == null ? '—' : r.win_rate.toFixed(0) + '%'}</div><div class="s t3">${r.wins} won · ${r.losses} lost of ${r.closed} closed</div></div>
+      <div class="pp-stat"><div class="label">Average win</div><div class="v num up">${r.avg_win == null ? '—' : smoney(r.avg_win, c)}</div></div>
+      <div class="pp-stat"><div class="label">Average loss</div><div class="v num down">${r.avg_loss == null ? '—' : smoney(r.avg_loss, c)}</div></div>
+      <div class="pp-stat"><div class="label">Average hold</div><div class="v num">${hold(r.avg_hold_days)}</div><div class="s t3">from first buy to sell</div></div></div>
+    <div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+      <section class="panel"><div class="panel-h"><h2>Best and worst sale</h2></div><div class="panel-b">
+        ${r.best ? `<div class="pp-bw"><span>🏆 Best</span><b class="mono">${esc(label(r.best.symbol))}</b><b class="num up">${smoney(r.best.pl, c)}</b></div>` : '<p class="t3">Sell something to see this.</p>'}
+        ${r.worst && r.worst.pl < 0 ? `<div class="pp-bw"><span>💧 Worst</span><b class="mono">${esc(label(r.worst.symbol))}</b><b class="num down">${smoney(r.worst.pl, c)}</b></div>` : ''}</div></section>
+      <section class="panel"><div class="panel-h"><h2>Profit or loss by holding</h2></div><div class="panel-b">${r.by_symbol.length ? r.by_symbol.map(s => `<div class="pp-bw"><b class="mono">${esc(label(s.symbol))}</b><span class="bar"><i class="${s.pl >= 0 ? 'up' : 'down'}" style="width:${Math.min(100, Math.abs(s.pl) / Math.max(...r.by_symbol.map(x => Math.abs(x.pl)), 1) * 100)}%"></i></span><b class="num ${dir(s.pl)}">${smoney(s.pl, c)}</b></div>`).join('') : '<p class="t3">Nothing yet.</p>'}</div></section></div>
+    <p class="note">Includes profits you've taken (sold) and ones still on paper (holdings you own now). Practice results don't predict real ones.</p>`;
+}

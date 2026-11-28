@@ -303,7 +303,7 @@ def _paper(cfg):
     return p
 
 
-def _fill(a, cur, sym, side, qty, price, why="market"):
+def _fill(a, cur, sym, side, qty, price, why="market", note=""):
     """Apply a trade to an account. Returns an error string or None."""
     cost = qty * price
     pos = a["pos"].get(sym)
@@ -318,16 +318,18 @@ def _fill(a, cur, sym, side, qty, price, why="market"):
         else:
             a["pos"][sym] = {"qty": round(qty, 6), "avg": price, "since": time.time()}
         pl = None
+        held = None
     else:
         if not pos or pos["qty"] + 1e-9 < qty:
             return f"You only have {pos['qty'] if pos else 0:g} of {sym}"
         a["cash"] += cost
         pl = (price - pos["avg"]) * qty
+        held = time.time() - pos.get("since", time.time())
         pos["qty"] = round(pos["qty"] - qty, 6)
         if pos["qty"] <= 1e-9:
             a["pos"].pop(sym)
     a["trades"].insert(0, {"id": secrets.token_hex(4), "ts": time.time(), "symbol": sym, "side": side, "qty": qty, "price": price,
-                           "total": cost, "pl": pl, "how": why})
+                           "total": cost, "pl": pl, "how": why, "held": held, "note": str(note or "")[:300]})
     del a["trades"][300:]
     return None
 
@@ -381,7 +383,7 @@ def paper_order(uid, data):
         cfg = S["get_cfg"](uid)
         a = _paper(cfg)[cur]
         if typ == "market":
-            err = _fill(a, cur, sym, side, qty, price)
+            err = _fill(a, cur, sym, side, qty, price, note=data.get("note", ""))
             if err:
                 return {"error": err}, 400
             msg = f"{'Bought' if side == 'buy' else 'Sold'} {qty:g} {sym} at {S['fmt'](price, cur)}"
@@ -398,7 +400,7 @@ def paper_order(uid, data):
                 return {"error": f"You only have {a['pos'].get(sym, {}).get('qty', 0):g} of {sym}"}, 400
             if len(a["orders"]) >= 50:
                 return {"error": "Too many open orders"}, 400
-            a["orders"].append({"id": secrets.token_hex(4), "ts": time.time(), "symbol": sym, "side": side, "qty": qty, "type": typ,
+            a["orders"].append({"id": secrets.token_hex(4), "ts": time.time(), "symbol": sym, "side": side, "qty": qty, "type": typ, "note": str(data.get("note") or "")[:300],
                                 "price": lim, "name": q_.get("name")})
             msg = f"Order placed: {side} {qty:g} {sym} when the price {'falls to' if (side == 'buy' or typ == 'stop') else 'rises to'} {S['fmt'](lim, cur)}"
         S["set_cfg"](uid, cfg)
@@ -444,6 +446,19 @@ def paper_post(uid, path, data):
             if missing:
                 msg += f". Couldn't get a price for {', '.join(missing)}; try again shortly"
             return {"ok": True, "message": msg, **st}, 200
+        elif path == "/api/paper/note":
+            cur = data.get("account")
+            if cur not in PAPER_START:
+                return {"error": "Unknown account"}, 400
+            t = next((t for t in p[cur]["trades"] if t["id"] == data.get("id")), None)
+            if not t:
+                return {"error": "Trade not found"}, 404
+            if "note" in data:
+                t["note"] = str(data.get("note") or "")[:300]
+            if "lesson" in data:
+                t["lesson"] = str(data.get("lesson") or "")[:300]
+            S["set_cfg"](uid, cfg)
+            return {"ok": True}, 200
         elif path == "/api/paper/public":
             p["public"] = bool(data.get("public"))
         else:
@@ -461,7 +476,7 @@ def paper_state(uid):
     p = _paper(cfg)
     syms = list({s for cur in PAPER_START for s in p[cur]["pos"]})
     qs = live_quotes(syms)
-    out = {"public": p["public"], "accounts": {}}
+    out = {"public": p["public"], "accounts": {}, "badges": _badges(p), "streak": _streak(p)}
     for cur in PAPER_START:
         a = p[cur]
         pos = []
@@ -482,9 +497,41 @@ def paper_state(uid):
     return out
 
 
+def _week_id(ts=None):
+    y, w, _ = datetime.fromtimestamp(ts or time.time(), timezone.utc).isocalendar()
+    return f"{y}-W{w:02d}"
+
+
+def _crown_weekly_winners():
+    """Once a week: the best return last week in each account gets a 'Weekly winner' badge."""
+    prev = _week_id(time.time() - 7 * 86400)
+    for cur in PAPER_START:
+        key = f"paper_winner|{prev}|{cur}"
+        if S["kv_get"](key) is not None:
+            continue
+        best = None
+        for r in S["q"]("SELECT id, config FROM users"):
+            try:
+                a = (json.loads(r["config"]).get("paper") or {}).get(cur) or {}
+            except Exception:
+                continue
+            lw = a.get("last_week") or {}
+            if lw.get("id") == prev and lw.get("traded") and (best is None or lw["ret"] > best[1]):
+                best = (r["id"], lw["ret"])
+        S["kv_set"](key, json.dumps(best))
+        if best and best[1] > 0:
+            with cfg_lock:
+                cfg = S["get_cfg"](best[0])
+                _paper(cfg).setdefault("awards", []).append({"id": "weekly_winner", "week": prev, "account": cur, "ret": best[1]})
+                S["set_cfg"](best[0], cfg)
+            S["fire"](best[0], f"paper|winner|{prev}|{cur}", "PAPER", "paper", "You won last week's practice-trading challenge!",
+                      f"Best return in the {'India' if cur == 'INR' else 'US'} account: {best[1]:+.2f}%. A Weekly winner badge is on your dashboard.", "info")
+
+
 def paper_engine():
     """Fill waiting limit/stop orders and record each account's value once a day."""
     day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    rolled = []
     for uid in S["all_users"]():
         cfg = S["get_cfg"](uid)
         if "paper" not in cfg:
@@ -505,10 +552,17 @@ def paper_engine():
                                   or (o["type"] == "stop" and px <= o["price"]))
                     if not hit:
                         keep.append(o); continue
-                    err = _fill(a, cur, o["symbol"], o["side"], o["qty"], px, o["type"])
+                    err = _fill(a, cur, o["symbol"], o["side"], o["qty"], px, o["type"], o.get("note", ""))
                     fills.append((cur, o, px, err))
                 a["orders"] = keep
                 v = round(_value(a, qs), 2)
+                wk = _week_id()
+                w = a.get("week") or {}
+                if w.get("id") != wk:
+                    if w.get("id"):
+                        a["last_week"] = {"id": w["id"], "ret": round((a.get("last_value", v) / w["start"] - 1) * 100, 2) if w.get("start") else 0,
+                                          "traded": any(_week_id(t["ts"]) == w["id"] for t in a["trades"][:300])}
+                    a["week"] = {"id": wk, "start": v}
                 if a["equity"] and a["equity"][-1][0] == day:
                     a["equity"][-1][1] = v
                 else:
@@ -516,12 +570,316 @@ def paper_engine():
                 del a["equity"][:-400]
                 a["last_value"] = v
             S["set_cfg"](uid, cfg)
+        rolled.append(uid)
         for cur, o, px, err in fills:
             title = (f"Paper order cancelled: {o['side']} {o['qty']:g} {o['symbol']}" if err else
                      f"Paper trade filled: {'bought' if o['side'] == 'buy' else 'sold'} {o['qty']:g} {o['symbol']}")
             S["fire"](uid, f"paper|{o['id']}", o["symbol"], "paper", title,
                       err or f"{'Stop-loss' if o['type'] == 'stop' else 'Limit'} order filled at {S['fmt'](px, cur)}. Practice money only.",
                       "info", settings=cfg["settings"])
+
+
+def _paper_engine_tail():
+    S["_safe"](_crown_weekly_winners)
+
+
+BADGES = [
+    ("first_trade", "First trade", "Made your first practice trade"),
+    ("first_profit", "First profit", "Sold something for more than you paid"),
+    ("stop_loss", "Safety first", "A stop-loss order protected you"),
+    ("limit_fill", "Patient buyer", "A limit order filled at your price"),
+    ("spread", "Spread out", "Own 5 different things at once"),
+    ("two_markets", "Globetrotter", "Traded in both the US and India accounts"),
+    ("ten_trades", "Getting going", "Made 10 trades"),
+    ("fifty_trades", "Seasoned trader", "Made 50 trades"),
+    ("up10", "Up 10%", "An account grew 10% above its starting money"),
+    ("journal5", "Thinker", "Wrote a reason for 5 trades"),
+    ("streak5", "On a roll", "Traded 5 days in a row"),
+    ("weekly_winner", "Weekly winner", "Best return in a week's challenge"),
+]
+
+
+def _streak(p):
+    days = sorted({datetime.fromtimestamp(t["ts"], timezone.utc).date() for cur in PAPER_START for t in p[cur]["trades"]}, reverse=True)
+    if not days:
+        return 0
+    today = datetime.now(timezone.utc).date()
+    if (today - days[0]).days > 1:
+        return 0
+    n = 1
+    for a, b in zip(days, days[1:]):
+        if (a - b).days == 1:
+            n += 1
+        else:
+            break
+    return n
+
+
+def _best_streak(p):
+    days = sorted({datetime.fromtimestamp(t["ts"], timezone.utc).date() for cur in PAPER_START for t in p[cur]["trades"]})
+    best = n = 0
+    for i, d in enumerate(days):
+        n = n + 1 if i and (d - days[i - 1]).days == 1 else 1
+        best = max(best, n)
+    return best
+
+
+def _badges(p):
+    tr = [t for cur in PAPER_START for t in p[cur]["trades"]]
+    have = {
+        "first_trade": bool(tr),
+        "first_profit": any(t["side"] == "sell" and (t.get("pl") or 0) > 0 for t in tr),
+        "stop_loss": any(t.get("how") == "stop" for t in tr),
+        "limit_fill": any(t.get("how") == "limit" for t in tr),
+        "spread": any(len(p[cur]["pos"]) >= 5 for cur in PAPER_START) or bool(p.get("spread_once")),
+        "two_markets": all(p[cur]["trades"] for cur in PAPER_START),
+        "ten_trades": len(tr) >= 10, "fifty_trades": len(tr) >= 50,
+        "up10": any(p[cur].get("last_value", 0) >= p[cur]["start"] * 1.10 for cur in PAPER_START),
+        "journal5": sum(1 for t in tr if t.get("note")) >= 5,
+        "streak5": _best_streak(p) >= 5,
+        "weekly_winner": bool(p.get("awards")),
+    }
+    if have["spread"]:
+        p["spread_once"] = True
+    return [{"id": k, "name": n, "desc": d, "earned": have.get(k, False),
+             "count": len(p.get("awards", [])) if k == "weekly_winner" else None} for k, n, d in BADGES]
+
+
+def paper_journal(uid):
+    """Every trade with its reason, and what the price did afterwards."""
+    p = _paper(S["get_cfg"](uid))
+    rows = [(cur, t) for cur in PAPER_START for t in p[cur]["trades"][:80]]
+    qs = live_quotes(list({t["symbol"] for _, t in rows}))
+    out = []
+    for cur, t in sorted(rows, key=lambda r: -r[1]["ts"]):
+        now = (qs.get(t["symbol"]) or {}).get("price")
+        since = (now / t["price"] - 1) * 100 if now and t["price"] else None
+        right = None if since is None or abs(since) < 0.5 else (since > 0) == (t["side"] == "buy")
+        out.append({**t, "account": cur, "now": now, "since_pct": since, "right": right})
+    return out
+
+
+def paper_report(uid):
+    p = _paper(S["get_cfg"](uid))
+    st = paper_state(uid)
+    res = {}
+    for cur in PAPER_START:
+        a, acc = p[cur], st["accounts"][cur]
+        sells = [t for t in a["trades"] if t["side"] == "sell" and t.get("pl") is not None]
+        wins = [t for t in sells if t["pl"] > 0]
+        held = [t["held"] for t in sells if t.get("held")]
+        bench_sym = "^NSEI" if cur == "INR" else "SPY"
+        bench = None
+        try:
+            bars = S["get_daily"](bench_sym, 3600)["bars"]
+            start = next((b["c"] for b in bars if b["t"] >= a["created"] - 86400), None) or bars[0]["c"]
+            nowp = (S["state"]["indexes"].get(bench_sym) or {}).get("price") or bars[-1]["c"]
+            bench = (nowp / start - 1) * 100
+        except Exception:
+            pass
+        by = {}
+        for t in a["trades"]:
+            if t.get("pl") is not None:
+                by[t["symbol"]] = by.get(t["symbol"], 0) + t["pl"]
+        for pos in acc["positions"]:
+            by[pos["symbol"]] = by.get(pos["symbol"], 0) + pos["pl"]
+        best = max(sells, key=lambda t: t["pl"]) if sells else None
+        worst = min(sells, key=lambda t: t["pl"]) if sells else None
+        res[cur] = {"currency": cur, "trades": len(a["trades"]), "closed": len(sells), "wins": len(wins), "losses": len(sells) - len(wins),
+                    "win_rate": len(wins) / len(sells) * 100 if sells else None,
+                    "avg_win": sum(t["pl"] for t in wins) / len(wins) if wins else None,
+                    "avg_loss": sum(t["pl"] for t in sells if t["pl"] <= 0) / max(1, len(sells) - len(wins)) if len(sells) > len(wins) else None,
+                    "best": best and {k: best[k] for k in ("symbol", "pl", "ts", "price", "qty")},
+                    "worst": worst and {k: worst[k] for k in ("symbol", "pl", "ts", "price", "qty")},
+                    "avg_hold_days": sum(held) / len(held) / 86400 if held else None,
+                    "return_pct": acc["pl_pct"], "bench_name": "NIFTY 50" if cur == "INR" else "S&P 500 (SPY)", "bench_pct": bench,
+                    "by_symbol": sorted([{"symbol": k, "pl": v} for k, v in by.items()], key=lambda r: -r["pl"]),
+                    "since": a["created"]}
+    return res
+
+
+# ------------------------------------------------------------------ news feed
+GOOD = ("beat", "beats", "surge", "surges", "soar", "soars", "jump", "jumps", "rally", "rallies", "record high", "upgrade", "upgraded", "raises",
+        "raised guidance", "growth", "wins", "approval", "approved", "strong", "gain", "gains", "outperform", "bullish", "rebound", "tops", "boost",
+        "profit rises", "higher", "buyback", "dividend hike", "expands", "partnership", "deal")
+BAD = ("miss", "misses", "plunge", "plunges", "slump", "slumps", "fall", "falls", "drop", "drops", "cut", "cuts", "downgrade", "downgraded",
+       "lawsuit", "probe", "loss", "losses", "weak", "decline", "declines", "layoff", "layoffs", "recall", "fraud", "bearish", "warns", "warning",
+       "sink", "sinks", "tumble", "tumbles", "crash", "lower", "fine", "fined", "investigation", "default", "bankruptcy", "selloff", "sell-off")
+
+
+def _tone(title):
+    t = " " + title.lower() + " "
+    g = sum(t.count(" " + w + " ") + t.count(" " + w + ",") for w in GOOD)
+    b = sum(t.count(" " + w + " ") + t.count(" " + w + ",") for w in BAD)
+    return "good" if g > b else "bad" if b > g else "neutral"
+
+
+def _news_for(sym):
+    def make():
+        j = S["http_json"]("https://query1.finance.yahoo.com/v1/finance/search?" + urllib.parse.urlencode({"q": sym, "quotesCount": 0, "newsCount": 10}))
+        return [{"title": n.get("title"), "link": n.get("link"), "publisher": n.get("publisher"), "ts": n.get("providerPublishTime"),
+                 "symbol": sym, "related": n.get("relatedTickers") or []} for n in j.get("news", []) if n.get("title") and n.get("link")]
+    return cached(("news", sym), 900, make)
+
+
+def newsfeed(uid, mk):
+    cfg = S["get_cfg"](uid)
+    syms = [w["symbol"] for w in cfg["watchlist"] if S["market_of"](w["symbol"]) == mk and not w["symbol"].startswith("^")][:15]
+    mine = bool(syms)
+    if not syms:
+        syms = S["MARKETS"][mk]["watch"][:6]
+    with ThreadPoolExecutor(max_workers=5) as ex:
+        lists = list(ex.map(lambda s: S["_quiet"](_news_for, s) or [], syms))
+    seen, items = set(), []
+    for lst in lists:
+        for n in lst:
+            if n["link"] in seen:
+                continue
+            seen.add(n["link"])
+            items.append({**n, "tone": _tone(n["title"])})
+    items.sort(key=lambda n: -(n["ts"] or 0))
+    return {"items": items[:80], "symbols": syms, "mine": mine}
+
+
+# ------------------------------------------------------------------ mutual funds (India), from mfapi.in
+def mf_search(qtext):
+    qtext = qtext.strip()[:60]
+    if len(qtext) < 2:
+        return []
+    def make():
+        rows = S["http_json"]("https://api.mfapi.in/mf/search?" + urllib.parse.urlencode({"q": qtext}), timeout=15)
+        rows = [r for r in rows if r.get("schemeCode")]
+        rows.sort(key=lambda r: (("Direct" not in r["schemeName"]), ("Growth" not in r["schemeName"]), r["schemeName"]))
+        return [{"code": r["schemeCode"], "name": r["schemeName"]} for r in rows[:25]]
+    return cached(("mfs", qtext.lower()), 3600, make)
+
+
+def _mf_raw(code):
+    def make():
+        j = S["http_json"](f"https://api.mfapi.in/mf/{int(code)}", timeout=20)
+        pts = []
+        for d in j.get("data") or []:
+            try:
+                pts.append((datetime.strptime(d["date"], "%d-%m-%Y").date(), float(d["nav"])))
+            except (KeyError, ValueError):
+                continue
+        pts.sort()
+        if not pts:
+            raise ValueError("No prices for this fund")
+        return {"meta": j.get("meta") or {}, "nav": pts}
+    return cached(("mf", str(code)), 6 * 3600, make)
+
+
+def _nav_on(pts, day):
+    """NAV on a date, or the next trading day after it."""
+    lo, hi = 0, len(pts) - 1
+    if day > pts[-1][0]:
+        return None
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if pts[mid][0] < day:
+            lo = mid + 1
+        else:
+            hi = mid
+    return pts[lo]
+
+
+def _ret(pts, days):
+    last = pts[-1]
+    target = last[0] - timedelta(days=days)
+    if pts[0][0] > target:
+        return None
+    then = _nav_on(pts, target)
+    if not then:
+        return None
+    r = last[1] / then[1]
+    return ((r ** (365 / days) - 1) if days > 365 else (r - 1)) * 100
+
+
+def mf_detail(code):
+    raw = _mf_raw(code)
+    pts, m = raw["nav"], raw["meta"]
+    last, prev = pts[-1], pts[-2] if len(pts) > 1 else pts[-1]
+    yr = [p for p in pts if p[0] >= last[0] - timedelta(days=366)]
+    step = max(1, len(yr) // 120)
+    series = [[p[0].isoformat(), p[1]] for p in yr[::step]] + ([[last[0].isoformat(), last[1]]] if yr and yr[::step][-1] != last else [])
+    nifty = None
+    try:
+        bars = S["get_daily"]("^NSEI", 3600)["bars"]
+        t0 = datetime.combine(yr[0][0], datetime.min.time(), timezone.utc).timestamp()
+        nb = [b for b in bars if b["t"] >= t0]
+        if nb:
+            nifty = (nb[-1]["c"] / nb[0]["c"] - 1) * 100
+    except Exception:
+        pass
+    return {"code": int(code), "name": m.get("scheme_name"), "house": m.get("fund_house"), "category": (m.get("scheme_category") or "").replace("Scheme - ", ""),
+            "nav": last[1], "date": last[0].isoformat(), "day_pct": (last[1] / prev[1] - 1) * 100,
+            "returns": {"1m": _ret(pts, 30), "3m": _ret(pts, 91), "1y": _ret(pts, 365), "3y": _ret(pts, 365 * 3), "5y": _ret(pts, 365 * 5)},
+            "series": series, "nifty_1y": nifty, "since": pts[0][0].isoformat()}
+
+
+def _mf_value(f, pts):
+    """What a holding is worth: units you entered, or a monthly SIP replayed on real past prices."""
+    nav = pts[-1][1]
+    units, invested, buys = float(f.get("units") or 0), float(f.get("invested") or 0), 0
+    if f.get("sip") and f.get("start"):
+        d = datetime.strptime(f["start"], "%Y-%m-%d").date()
+        today = pts[-1][0]
+        while d <= today:
+            hit = _nav_on(pts, d)
+            if hit:
+                units += f["sip"] / hit[1]; invested += f["sip"]; buys += 1
+            y, mth = (d.year + (d.month // 12), d.month % 12 + 1)
+            d = d.replace(year=y, month=mth, day=min(d.day, 28))
+    value = units * nav
+    return {"units": units, "invested": invested, "value": value, "gain": value - invested if invested else None,
+            "gain_pct": (value / invested - 1) * 100 if invested else None, "installments": buys}
+
+
+def mf_mine(uid):
+    funds = S["get_cfg"](uid).get("funds") or []
+    out = []
+    def one(f):
+        try:
+            d = mf_detail(f["code"])
+            return {**f, **{k: d[k] for k in ("name", "house", "category", "nav", "date", "day_pct", "returns")}, **_mf_value(f, _mf_raw(f["code"])["nav"])}
+        except Exception as e:
+            return {**f, "error": str(e)[:100]}
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        out = list(ex.map(one, funds))
+    tot_v = sum(r.get("value") or 0 for r in out)
+    tot_i = sum(r.get("invested") or 0 for r in out)
+    return {"funds": out, "value": tot_v, "invested": tot_i, "gain": tot_v - tot_i, "gain_pct": (tot_v / tot_i - 1) * 100 if tot_i else None}
+
+
+def mf_post(uid, path, data):
+    with cfg_lock:
+        cfg = S["get_cfg"](uid)
+        funds = cfg.setdefault("funds", [])
+        if path == "/api/mf/delete":
+            cfg["funds"] = [f for f in funds if str(f["code"]) != str(data.get("code"))]
+        else:
+            try:
+                code = int(data.get("code"))
+                _mf_raw(code)
+            except Exception:
+                return {"error": "Pick a fund from the search list"}, 400
+            f = {"code": code, "added": time.time()}
+            try:
+                if data.get("sip"):
+                    f["sip"] = float(data["sip"])
+                    f["start"] = datetime.strptime(str(data.get("start")), "%Y-%m-%d").date().isoformat()
+                    if f["sip"] <= 0 or f["start"] > datetime.now().date().isoformat():
+                        raise ValueError
+                if data.get("units"):
+                    f["units"] = float(data["units"]); f["invested"] = float(data.get("invested") or 0)
+            except (TypeError, ValueError):
+                return {"error": "Check the SIP amount and start date, or the units"}, 400
+            if len(funds) >= 30:
+                return {"error": "You can track up to 30 funds"}, 400
+            cfg["funds"] = [x for x in funds if x["code"] != code] + [f]
+        S["set_cfg"](uid, cfg)
+    return mf_mine(uid), 200
 
 
 def paper_leaderboard():
@@ -540,11 +898,24 @@ def paper_leaderboard():
                     continue
                 v = a.get("last_value") or a["cash"] + sum(x_["qty"] * x_["avg"] for x_ in a.get("pos", {}).values())
                 nm = "Guest" if r["email"].endswith(S["GUEST_DOMAIN"]) else r["name"].split(" ")[0][:16]
-                board[cur].append({"name": nm, "pl_pct": round((v / a["start"] - 1) * 100, 2), "trades": len(a["trades"]), "uid": r["id"]})
+                wk = a.get("week") or {}
+                board[cur].append({"name": nm, "pl_pct": round((v / a["start"] - 1) * 100, 2), "trades": len(a["trades"]), "uid": r["id"],
+                                   "week_pct": round((v / wk["start"] - 1) * 100, 2) if wk.get("start") and wk.get("id") == _week_id() else 0.0,
+                                   "week_trades": sum(1 for t in a["trades"][:300] if _week_id(t["ts"]) == _week_id())})
+        out = {}
         for cur in board:
-            board[cur].sort(key=lambda b: -b["pl_pct"])
-            board[cur] = board[cur][:25]
-        return board
+            out[cur] = sorted(board[cur], key=lambda b: -b["pl_pct"])[:25]
+            out[cur + "_week"] = sorted([b for b in board[cur] if b["week_trades"]], key=lambda b: -b["week_pct"])[:25]
+            w = S["kv_get"](f"paper_winner|{_week_id(time.time() - 7 * 86400)}|{cur}")
+            try:
+                w = json.loads(w) if w else None
+            except Exception:
+                w = None
+            if w:
+                nm = (S["q"]("SELECT name FROM users WHERE id=?", (w[0],)) or [{"name": "?"}])[0]["name"].split(" ")[0][:16]
+                out[cur + "_last_winner"] = {"name": nm, "ret": w[1]}
+        out["week"] = _week_id()
+        return out
     return cached("leader", 120, make)
 
 
@@ -912,7 +1283,7 @@ def extras_engine():
         if now - last["deals"] > 3 * 3600:
             last["deals"] = now; S["_safe"](refresh_deals)
         if now - last["paper"] > 60:
-            last["paper"] = now; S["_safe"](paper_engine)
+            last["paper"] = now; S["_safe"](paper_engine); _paper_engine_tail()
         if now - last["pf"] > 300:
             last["pf"] = now; S["_safe"](check_portfolios)
         S["_safe"](check_econ_reminders)

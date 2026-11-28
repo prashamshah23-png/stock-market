@@ -429,6 +429,7 @@ function watchlistShell() {
     </header>
     ${guestBanner()}
     ${notif ? `<div class="banner" id="notifBanner">${icon('bell')}<span style="flex:1">Turn on browser notifications to get pop-ups while this tab is in the background.</span><button class="btn primary sm" id="notifOn">Turn on</button><button class="btn quiet sm icon" id="notifX" aria-label="Dismiss">${icon('x')}</button></div>` : ''}
+    <div id="brief"></div>
     <div class="indexes" id="idx"></div>
     <div class="home-grid">
       <div class="home-main">
@@ -436,6 +437,7 @@ function watchlistShell() {
         <div class="panel-h"><h2>Watchlist</h2><span class="t3" id="wlCount" style="font-size:13px"></span><button class="linkbtn small" id="explainBtn">What do these mean?</button><div class="spacer"></div>
           <div class="search">${icon('search')}<input class="input" id="addInput" placeholder="${S.market_code === 'COMMOD' ? 'Add a commodity, e.g. gold' : S.market_code === 'CRYPTO' ? 'Add a coin, e.g. Bitcoin' : S.market_code === 'IN' ? 'Add a stock, ETF or mutual fund' : 'Add a stock or ETF'}" autocomplete="off" aria-label="Add to watchlist"><div class="sugg hidden" id="sugg"></div></div>
         </div>
+        <div id="folders" class="folders"></div>
         <div class="thead">
           <span class="label" data-sort="sym" title="Company and ticker symbol">Stock</span><span class="label" data-sort="chg" title="Price line for today">Today</span><span class="label" style="text-align:right" data-sort="price" title="Latest price and change since yesterday">Price</span>
           <span class="label" style="text-align:right" data-sort="chg1m" title="Change over the last month">1 month</span><span class="label" style="text-align:right" data-sort="rsi" title="How fast it moved lately: under 30 fell fast, over 70 rose fast">RSI</span><span class="label" title="Things StockPulse noticed today">Signals</span>
@@ -496,7 +498,7 @@ function paintWatchlist() {
   $('#wlCount').textContent = `${S.quotes.length} stocks`;
   $$('.thead [data-sort]').forEach(h => { h.classList.toggle('on', h.dataset.sort === sortKey); h.textContent = h.textContent.replace(/ [↑↓]$/, '') + (h.dataset.sort === sortKey ? (sortDir > 0 ? ' ↑' : ' ↓') : ''); });
   const wl = Object.fromEntries(S.watchlist.map(w => [w.symbol, w]));
-  $('#wl').innerHTML = S.quotes.length ? sorted().map(qq => {
+  $('#wl').innerHTML = S.quotes.length ? sorted().filter(qq => typeof inFolder !== 'function' || inFolder(qq)).map(qq => {
     const w = wl[qq.symbol] || {};
     const delBtn = `<button class="wl-del" data-del-sym="${esc(qq.symbol)}" aria-label="Remove ${esc(qq.symbol)} from watchlist" title="Remove from watchlist">${icon('x')}</button>`;
     if (qq.loading) return `<div class="row"><div><div class="sym">${esc(qq.symbol)}</div><div class="nm">Loading…</div></div>${delBtn}</div>`;
@@ -505,7 +507,7 @@ function paintWatchlist() {
     const chips = (qq.signals || []).map(s => `<span class="chip ${s.c === 'neutral' ? '' : s.c}" title="${esc(chipHelp(s.t))}">${esc(s.t)}</span>`).join('');
     const trend = qq.trend ? `<span class="chip" title="${qq.trend === 'up' ? 'Above its average price of the last 200 trading days: the long-term trend is up.' : 'Below its average price of the last 200 trading days: the long-term trend is down.'}">${qq.trend === 'up' ? 'Long-term up' : 'Long-term down'}</span>` : '';
     return `<div class="row" data-open="${esc(qq.symbol)}" tabindex="0" role="button" aria-label="${esc(qq.symbol)} details">
-      <div style="min-width:0"><div class="sym">${esc(COMMOD_NAMES[qq.symbol] || qq.symbol)}</div><div class="nm">${esc(qq.name)}</div>
+      <div style="min-width:0"><div class="sym">${esc(COMMOD_NAMES[qq.symbol] || qq.symbol)}</div><div class="nm">${esc(qq.name)}</div>${typeof goldInr === 'function' ? goldInr(qq.symbol, qq.price) : ''}
         ${tg ? `<div class="tg">${icon('target')}${tg}</div>` : ''}${(w.rules || []).length ? `<div class="tg">${icon('sliders')}${w.rules.length} rule${w.rules.length > 1 ? 's' : ''}</div>` : ''}
         ${qq.earnings ? `<div class="tg" style="color:var(--signal)">${icon('calendar')}Earnings ${earnDate(qq.earnings)}</div>` : ''}${qq.position ? `<div class="nm num ${dir(qq.position.pnl)}">${qq.position.shares} sh · ${arrow(qq.position.pnl)}${pct(qq.position.pnl_pct)}</div>` : ''}
         ${qq.error ? `<div class="err">${esc(qq.error)}</div>` : ''}</div>
@@ -523,6 +525,7 @@ function paintWatchlist() {
     <div style="min-width:0"><div class="tt"><span class="mono">${esc(o.symbol)}</span> <span class="num ${dir(o.day_chg)}" style="font-weight:500;font-size:13px">${arrow(o.day_chg)}${pct(o.day_chg)}</span></div><div class="bb">${esc(o.setups[0])}</div></div></div>`).join('')
     : `<div class="empty" style="padding:24px">${S.last_scan ? 'No setups right now.' : 'The scanner is running its first check…'}</div>`;
   bindWatchlist();
+  if (typeof paintFolders === 'function') { paintFolders(); paintBriefing(); loadBriefData(); }
 }
 let wlBound = false;
 function bindWatchlist() {
@@ -586,7 +589,7 @@ const fday = d => d ? new Date(d + 'T12:00:00').toLocaleDateString([], { weekday
 const daysTo = d => d ? Math.round((new Date(d + 'T12:00:00') - new Date(new Date().toDateString() + ' 12:00')) / 864e5) : null;
 function marketsShell() {
   return `<div id="marketsView"><div class="top"><div><h1>Markets</h1><div class="sub">How each part of the market is doing, and IPOs coming up.</div></div><div class="spacer"></div>${mktToggle()}</div>
-    <div class="tabs" id="mTabs" role="tablist"><button data-t="sectors" role="tab">${icon('grid')}Sectors</button><button data-t="ipos" role="tab">${icon('rocket')}Upcoming IPOs</button><button data-t="econ" role="tab">${icon('calendar')}Calendar</button><button data-t="deals" role="tab">${icon('briefcase')}Big investors</button><button data-t="popular" role="tab">${icon('user')}Most watched</button></div>
+    <div class="tabs" id="mTabs" role="tablist"><button data-t="sectors" role="tab">${icon('grid')}Sectors</button><button data-t="ipos" role="tab">${icon('rocket')}Upcoming IPOs</button><button data-t="econ" role="tab">${icon('calendar')}Calendar</button><button data-t="deals" role="tab">${icon('briefcase')}Big investors</button><button data-t="popular" role="tab">${icon('user')}Most watched</button><button data-t="news" role="tab">${icon('news')}News</button></div>
     <div id="mBody"></div></div>`;
 }
 function bindMarkets() {
@@ -598,7 +601,7 @@ function bindMarkets() {
 function paintSectors() { if (route === 'markets' && mktTab === 'sectors' && Date.now() - sectTimer > 60000) loadSectors(); }
 function paintMarkets(fetchNow) {
   $$('#mTabs button').forEach(b => { b.classList.toggle('on', b.dataset.t === mktTab); b.setAttribute('aria-selected', b.dataset.t === mktTab); });
-  if (['econ', 'deals', 'popular'].includes(mktTab)) { if (fetchNow) paintMarketsExtra(mktTab); return; }
+  if (['econ', 'deals', 'popular', 'news'].includes(mktTab)) { if (fetchNow) paintMarketsExtra(mktTab); return; }
   if (mktTab === 'sectors') { drawSectors(); if (fetchNow) loadSectors(); } else { drawIpos(); if (fetchNow || !IPOS) loadIpos(); }
 }
 async function loadSectors() {
@@ -976,7 +979,7 @@ function openDrawer(sym) {
     <div class="chart"><canvas id="chart" aria-label="Price chart"></canvas><div class="tip hidden" id="tip"></div></div>
     <div class="zoomhint">Scroll on the chart to zoom, drag to move along it, double-click to reset.</div>
     <div class="kv" id="dkv"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm" href="/paper?sym=${encodeURIComponent(sym)}">${icon('gauge')}Practice-trade ${esc(sym.replace(/\.NS$|-USD$/, ''))}</a></div>
+    <div id="ptrade"></div>
     <div class="fundwrap"><div class="sec">${icon('briefcase')}<h2 style="margin:0;font-size:16px">Company facts</h2></div><div id="fund"><div class="help">Loading…</div></div></div>
     ${w ? `<form id="wForm">
       <div class="sec">${icon('target')}<h2 style="margin:0;font-size:16px">My alerts for <span class="mono">${esc(sym)}</span></h2></div>
@@ -990,6 +993,7 @@ function openDrawer(sym) {
       <label class="field"><span>Take-profit alert at a gain of (%)</span><input class="input num" name="take_pct" type="number" step="any" placeholder="e.g. 20" value="${w.take_pct ?? ''}"></label></div>
       <label class="field"><span>Notes</span><input class="input" name="notes" maxlength="500" value="${esc(w.notes ?? '')}" placeholder="Why are you watching this?"></label>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary">Save alerts</button><button type="button" class="btn quiet danger" id="delW">Remove from watchlist</button></div></form>
+      ${typeof quickAlertsHtml === 'function' ? quickAlertsHtml(sym) : ''}
       <div class="sec">${icon('sliders')}<h2 style="margin:0;font-size:16px">Custom alert rules</h2></div>
       <p class="help" style="margin-top:0">Get an alert when a rule becomes true, for example "RSI below 25" or "5-day change below −8".</p>
       <div class="rules" id="rules"></div>
@@ -1121,6 +1125,8 @@ function paintDrawerHead() {
   const rows = [['Previous close', m(q.prev_close)], ['Open', m(q.open)], ['Day range', q.day_low ? `${m(q.day_low)} – ${m(q.day_high)}` : '—'],
     ['52-week range', q.low52 ? `${m(q.low52, 0)} – ${m(q.high52, 0)}` : '—'], ['RSI (14)', q.rsi != null ? q.rsi.toFixed(1) : '—'], ['Volume', big(q.volume) + (q.avg_vol ? ` · avg ${big(q.avg_vol)}` : '')],
     ['50-day average', m(q.sma50)], ['200-day average', m(q.sma200)], ['5 days', `<span class="${dir(q.chg_5d)}">${pct(q.chg_5d)}</span>`]];
+  const gi = typeof goldInr === 'function' ? goldInr(openSym, q.price, true) : '';
+  if (gi) rows.unshift(['Price in India', gi]);
   if (q.dividend) rows.push(['Dividend yield', `${q.dividend.yield != null ? q.dividend.yield.toFixed(2) + '%' : '—'} <span class="t3">· last ${m(q.dividend.last.amount)}</span>`]);
   kv.innerHTML = rows.map(([k, v]) => `<div><b>${k}</b><span>${v}</span></div>`).join('');
 }

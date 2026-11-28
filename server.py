@@ -1239,6 +1239,7 @@ RULE_METRICS = {
     "price": "Price", "change_pct": "Today's change (%)", "rsi": "RSI (14)", "rel_vol": "Volume vs average (×)",
     "from_sma50": "Distance from 50-day average (%)", "from_sma200": "Distance from 200-day average (%)",
     "from_high52": "Distance from 52-week high (%)", "chg_5d": "5-day change (%)",
+    "pct_from_ref": "Change since I set this alert (%)",
 }
 
 
@@ -1250,8 +1251,18 @@ def clean_rules(rules):
         except (TypeError, ValueError, AttributeError):
             continue
         if metric in RULE_METRICS and op in ("above", "below"):
-            out.append({"id": str(r.get("id") or secrets.token_hex(4))[:12], "metric": metric, "op": op, "value": val,
-                        "repeat": "daily" if r.get("repeat") == "daily" else "once"})
+            rule = {"id": str(r.get("id") or secrets.token_hex(4))[:12], "metric": metric, "op": op, "value": val,
+                    "repeat": "daily" if r.get("repeat") == "daily" else "once"}
+            if metric == "pct_from_ref":
+                try:
+                    rule["ref"] = float(r.get("ref"))
+                except (TypeError, ValueError):
+                    continue
+                if rule["ref"] <= 0:
+                    continue
+            if r.get("label"):
+                rule["label"] = str(r["label"])[:80]
+            out.append(rule)
     return out
 
 
@@ -1266,7 +1277,7 @@ def apply_rules(uid, item, m, snap, s):
             "from_sma50": pct(price, m["sma50"]), "from_sma200": pct(price, m["sma200"]),
             "from_high52": pct(price, m["high52"]), "chg_5d": m["chg_5d"]}
     for r in item.get("rules") or []:
-        v = vals.get(r["metric"])
+        v = pct(price, r.get("ref")) if r["metric"] == "pct_from_ref" else vals.get(r["metric"])
         if v is None:
             continue
         if (r["op"] == "above" and v >= r["value"]) or (r["op"] == "below" and v <= r["value"]):
@@ -1275,7 +1286,10 @@ def apply_rules(uid, item, m, snap, s):
             shown = fmt(v, m["currency"]) if r["metric"] == "price" else f"{v:.2f}"
             target = fmt(r["value"], m["currency"]) if r["metric"] == "price" else f"{r['value']:g}"
             key = f"{sym}|rule|{r['id']}|{r['op']}|{r['value']}" + (f"|{day}" if r["repeat"] == "daily" else "")
-            fire(uid, key, sym, "rule", f"{sym}: {label} is {r['op']} {target}",
+            title = f"{sym}: {r['label']}" if r.get("label") else f"{sym}: {label} is {r['op']} {target}"
+            if r["metric"] == "pct_from_ref":
+                shown = f"{v:+.2f}% since {fmt(r['ref'], m['currency'])}"
+            fire(uid, key, sym, "rule", title,
                  f"Now {shown}. Price {fmt(price, m['currency'])} ({m['change_pct']:+.2f}% today).", "high",
                  permanent=r["repeat"] != "daily", settings=s)
     e = state["earnings"].get(sym.upper())
@@ -1682,6 +1696,7 @@ def public_state(uid):
             "opportunities": [o for o in state["opportunities"] if o.get("market", "US") == mk],
             "universe_size": len(MARKETS[mk]["universe"]),
             "indexes": [state["indexes"][s] for s in MARKETS[mk]["indexes"] if s in state["indexes"]],
+            "world": {s: {k: state["indexes"][s].get(k) for k in ("price", "change_pct", "name")} for s in ("SPY", "QQQ", "^NSEI", "^BSESN", "BTC-USD", "GC=F", "INR=X") if s in state["indexes"]},
             "market": state["markets"][mk], "last_poll": state["last_poll"], "last_scan": state["last_scan"],
             "unread": unread, "errors": state["errors"][-5:], "rule_metrics": RULE_METRICS,
         }
@@ -1745,7 +1760,7 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("inde
           "/paper": ("paper.html", "text/html; charset=utf-8"), "/paper.js": ("paper.js", "text/javascript; charset=utf-8"),
           "/paper.css": ("paper.css", "text/css; charset=utf-8"), "/i18n.js": ("i18n.js", "text/javascript; charset=utf-8"),
           "/learn.js": ("learn.js", "text/javascript; charset=utf-8"),
-          "/more.js": ("more.js", "text/javascript; charset=utf-8")}
+          "/more.js": ("more.js", "text/javascript; charset=utf-8"), "/more2.js": ("more2.js", "text/javascript; charset=utf-8")}
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
        "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; worker-src 'self'; "
        "manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://accounts.google.com; object-src 'none'")
@@ -1884,9 +1899,26 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"title": r[0], "body": r[1]} if r else {"title": "Nothing to report yet", "body": "Add some stocks to your watchlist first."})
             if path == "/api/paper":
                 return self.send_json(paper_state(uid))
+            if path == "/api/paper/report":
+                return self.send_json(paper_report(uid))
+            if path == "/api/paper/journal":
+                return self.send_json(paper_journal(uid))
+            if path == "/api/newsfeed":
+                mk = (qs.get("market") or ["US"])[0]
+                return self.send_json(newsfeed(uid, mk if mk in MARKETS else "US"))
+            if path == "/api/mf":
+                return self.send_json(mf_mine(uid))
+            if path == "/api/mf/search":
+                return self.send_json(mf_search((qs.get("q") or [""])[0]))
+            if path.startswith("/api/mf/fund/"):
+                code = path.rsplit("/", 1)[1]
+                if not code.isdigit():
+                    return self.send_json({"error": "Unknown fund"}, 400)
+                return self.send_json(mf_detail(code))
             if path == "/api/paper/leaderboard":
                 b = paper_leaderboard()
-                return self.send_json({cur: [{**{k: v for k, v in e.items() if k != "uid"}, "me": e["uid"] == uid} for e in rows] for cur, rows in b.items()})
+                return self.send_json({cur: ([{**{k: v for k, v in e.items() if k != "uid"}, "me": e["uid"] == uid} for e in rows] if isinstance(rows, list) else rows)
+                                      for cur, rows in b.items()})
             if path == "/api/2fa":
                 t = get_cfg(uid).get("totp") or {}
                 return self.send_json({"on": bool(t.get("on")), "backup_left": len(t.get("backup") or [])})
@@ -2200,11 +2232,13 @@ class Handler(BaseHTTPRequestHandler):
                         w["rules"] = clean_rules(data["rules"])
                         if not w["rules"]:
                             w.pop("rules")
-                    for k in ("above", "below", "shares", "cost", "stop_pct", "take_pct", "notes"):
+                    for k in ("above", "below", "shares", "cost", "stop_pct", "take_pct", "notes", "folder"):
                         if k not in data:
                             continue
                         v = data[k]
-                        if k != "notes":
+                        if k == "folder":
+                            v = str(v or "").strip()[:30]
+                        elif k != "notes":
                             try:
                                 v = float(v) if v not in ("", None) else None
                             except (ValueError, TypeError):
@@ -2241,6 +2275,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(public_state(uid))
         if path in ("/api/portfolio", "/api/portfolio/edit", "/api/portfolio/delete"):
             body, code = ex_portfolio_post(uid, path, data)
+            return self.send_json(body, code)
+        if path in ("/api/mf", "/api/mf/delete"):
+            body, code = mf_post(uid, path, data)
             return self.send_json(body, code)
         if path.startswith("/api/paper/"):
             body, code = paper_post(uid, path, data)
@@ -2540,7 +2577,7 @@ class Handler(BaseHTTPRequestHandler):
 import extras
 extras.setup(globals())
 from extras import (ex_fundamentals, ex_portfolio, ex_portfolio_post, ex_screener, ex_popular, ex_csv, weekly_text, paper_state,
-                    paper_post, paper_leaderboard, totp_new_secret, totp_ok, totp_check_login, tg_notify, tg_link_code, tg_send, TG)
+                    paper_post, paper_leaderboard, paper_report, paper_journal, newsfeed, mf_mine, mf_search, mf_detail, mf_post, totp_new_secret, totp_ok, totp_check_login, tg_notify, tg_link_code, tg_send, TG)
 ex_cfg_lock = extras.cfg_lock
 
 
