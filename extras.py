@@ -25,7 +25,13 @@ def cached(key, age, make):
     c = cache.get(key)
     if c and time.time() - c[0] < age:
         return c[1]
-    v = make()
+    try:
+        v = make()
+    except Exception:
+        if c:   # Yahoo busy or down: show the last good answer instead of an error
+            cache[key] = (time.time() - age + 120, c[1])   # try again in 2 minutes
+            return c[1]
+        raise
     cache[key] = (time.time(), v)
     return v
 
@@ -44,16 +50,27 @@ def _yf_session(force=False):
         return _yf["op"], _yf["crumb"]
 
 
+yf_block = {"until": 0}
+
+
 def yf_get(url):
-    for attempt in range(2):
-        op, crumb = _yf_session(force=attempt > 0)
+    if time.time() < yf_block["until"]:
+        raise RuntimeError("Yahoo is busy, using backup data")
+    for attempt in range(3):
+        u = url.replace("query2.", "query1.") if attempt == 1 else url
         try:
-            sep = "&" if "?" in url else "?"
-            with op.open(urllib.request.Request(url + sep + "crumb=" + urllib.parse.quote(crumb), headers=S["UA"]), timeout=15) as r:
+            op, crumb = _yf_session(force=attempt == 2)
+            sep = "&" if "?" in u else "?"
+            with op.open(urllib.request.Request(u + sep + "crumb=" + urllib.parse.quote(crumb), headers=S["UA"]), timeout=15) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
-            if e.code not in (401, 403) or attempt:
-                raise
+            if e.code == 429 and attempt < 1:
+                time.sleep(1.5); continue
+            if e.code in (401, 403) and attempt < 2:
+                continue
+            if e.code == 429:
+                yf_block["until"] = time.time() + 600   # rest 10 minutes, use backup data meanwhile
+            raise
 
 
 def yf_quotes(syms):
@@ -131,7 +148,13 @@ def ex_fundamentals(sym):
 def ex_screener(mk):
     def make():
         syms = S["MARKETS"][mk]["universe"]
-        qs = yf_quotes(syms)
+        try:
+            qs = yf_quotes(syms)
+        except Exception as e:
+            S["log_error"](f"Stock finder quotes: {str(e)[:100]}")
+            qs = {}
+        if len(qs) < len(syms) // 2:
+            return _screen_backup(syms)
         rows = []
         for sym in syms:
             r = qs.get(sym)
@@ -148,6 +171,32 @@ def ex_screener(mk):
                          })
         return rows
     return cached(("screen", mk), 600, make)
+
+
+def _screen_backup(syms):
+    """Same table built from daily price history (no P/E or size, which only the quote service has)."""
+    def one(sym):
+        d = S["get_daily"](sym, 1800)
+        b = d.get("bars") or []
+        if len(b) < 2:
+            return None
+        m = d.get("meta") or {}
+        md = S["state"]["market_data"].get(sym) or {}
+        price = md.get("price") or m.get("regularMarketPrice") or b[-1]["c"]
+        prev = md.get("prev_close") or b[-2]["c"]
+        ind = S["analyze_daily"](d, price)
+        hi = ind.get("high52")
+        f = (cache.get(("fund", sym)) or (0, {}))[1]
+        return {"symbol": sym, "name": md.get("name") or m.get("shortName") or m.get("longName") or sym, "price": price,
+                "currency": m.get("currency"), "change_pct": (price / prev - 1) * 100 if prev else None,
+                "pe": f.get("pe"), "market_cap": f.get("market_cap"), "div_yield": (md.get("dividend") or {}).get("yield"),
+                "from_high": (price / hi - 1) * 100 if hi else None, "rating": None, "rsi": ind.get("rsi"), "chg_1m": ind.get("chg_1m"),
+                "trend": ("up" if price > ind["sma200"] else "down") if ind.get("sma200") else None}
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        rows = [r for r in ex.map(lambda s: S["_quiet"](one, s), syms) if r]
+    if not rows:
+        raise RuntimeError("Prices are busy right now. Try again in a minute.")
+    return rows
 
 
 # ------------------------------------------------------------------ portfolio

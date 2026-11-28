@@ -133,7 +133,8 @@ function screenerShell() {
 }
 async function loadScreener() {
   const mk = S.market_code;
-  try { SCR = { mk, rows: await api('/api/screener?market=' + mk) }; } catch (e) { $('#scrList').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  try { SCR = { mk, rows: await api('/api/screener?market=' + mk) }; }
+  catch (e) { $('#scrList').innerHTML = `<div class="empty"><h3>The stock finder is busy</h3><p>Our price provider is getting a lot of requests right now. Try again in a minute.</p><button class="btn" id="scrRetry">${icon('refresh')}Try again</button></div>`; $('#scrRetry').onclick = loadScreener; return; }
   paintScreener();
   $$('#scrP [data-p]').forEach(b => b.onclick = () => { scrPreset = b.dataset.p; $$('#scrP [data-p]').forEach(x => x.classList.toggle('on', x === b)); paintScreener(); });
   ['fChg', 'fPe', 'fR1', 'fR2', 'fName'].forEach(id => $('#' + id).oninput = paintScreener);
@@ -149,7 +150,7 @@ function paintScreener() {
   rows.sort((a, b) => ((a[k] ?? -1e18) > (b[k] ?? -1e18) ? 1 : -1) * d);
   const inWl = new Set(S.watchlist.map(w => w.symbol));
   const th = (key, l, r = true) => `<th class="label ${r ? 'r' : ''} sortable" data-k="${key}">${l}${k === key ? (d > 0 ? ' ▲' : ' ▼') : ''}</th>`;
-  $('#scrList').innerHTML = `<div class="panel-h"><h2>${rows.length} of ${SCR.rows.length} match</h2></div><div class="scroll-x"><table><thead><tr>${th('symbol', 'Stock', false)}${th('price', 'Price')}${th('change_pct', 'Today')}${th('chg_1m', '1 month')}${th('pe', 'P/E')}${th('market_cap', 'Size')}${th('rsi', 'RSI')}${th('from_high', 'From high')}${th('div_yield', 'Dividend')}<th class="label">Analysts</th><th></th></tr></thead><tbody>
+  $('#scrList').innerHTML = `<div class="panel-h"><h2>${rows.length} of ${SCR.rows.length} match</h2>${SCR.rows.some(r => r.pe != null) ? '' : '<span class="t3 small">P/E and company size are briefly unavailable; prices and everything else are live.</span>'}</div><div class="scroll-x"><table><thead><tr>${th('symbol', 'Stock', false)}${th('price', 'Price')}${th('change_pct', 'Today')}${th('chg_1m', '1 month')}${th('pe', 'P/E')}${th('market_cap', 'Size')}${th('rsi', 'RSI')}${th('from_high', 'From high')}${th('div_yield', 'Dividend')}<th class="label">Analysts</th><th></th></tr></thead><tbody>
     ${rows.map(r => `<tr><td><button class="linkbtn" data-open="${esc(r.symbol)}"><b class="mono">${esc(label(r.symbol))}</b></button><div class="t3" style="font-size:12px">${esc(r.name)}</div></td>
       <td class="r num">${money(r.price, 2, r.currency)}</td><td class="r num ${dir(r.change_pct)}">${pct(r.change_pct)}</td><td class="r num ${dir(r.chg_1m)}">${pct(r.chg_1m)}</td>
       <td class="r num">${r.pe ? r.pe.toFixed(1) : '—'}</td><td class="r num">${r.market_cap ? big(r.market_cap) : '—'}</td><td class="r num">${r.rsi != null ? r.rsi.toFixed(0) : '—'}</td>
