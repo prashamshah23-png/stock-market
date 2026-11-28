@@ -453,10 +453,11 @@ function showPaperPromo() {
     w.addEventListener('click', e => { if (e.target === w) promoBusy = false; });
   });
 }
-let promoTick = 0;
+let promoTick = 0, installShownThisVisit = false;
 setInterval(() => {
   promoTick++;
-  if (!promoReady() || promoTick < 2) return;
-  if (!isStandalone() && promoAge('sp_install_seen') > 3 * DAY) return showInstallPromo();
+  if (!promoReady()) return;
+  // every time the site is opened in a browser (not from the installed app), ask once to install it
+  if (!isStandalone() && !installShownThisVisit) { installShownThisVisit = true; return showInstallPromo(); }
   if (promoAge('sp_paper_seen') > 7 * DAY && promoAge('sp_install_seen') > 40000) return showPaperPromo();
 }, 5000);
