@@ -722,6 +722,53 @@ def _news_for(sym):
     return cached(("news", sym), 900, make)
 
 
+ARTICLE_HOSTS = ("finance.yahoo.com", "www.yahoo.com", "news.yahoo.com", "uk.finance.yahoo.com", "in.finance.yahoo.com")
+
+
+def _meta(h, prop):
+    import re as _re, html as _html
+    m = _re.search(r'<meta[^>]+(?:property|name)="' + _re.escape(prop) + r'"[^>]+content="([^"]*)"', h) or \
+        _re.search(r'<meta[^>]+content="([^"]*)"[^>]+(?:property|name)="' + _re.escape(prop) + r'"', h)
+    return _html.unescape(m.group(1)).strip() if m else None
+
+
+def article(url):
+    """Headline, picture, summary and the opening paragraphs of a Yahoo Finance story, for the in-app reader.
+    Only Yahoo pages are fetched (never other addresses), and only a short preview is shown: the full story stays on the publisher's site."""
+    import re as _re, html as _html
+    u = urllib.parse.urlparse(str(url))
+    if u.scheme != "https" or (u.hostname or "").lower() not in ARTICLE_HOSTS or u.port not in (None, 443):
+        raise ValueError("This story can only be read on the publisher's website")
+    def make():
+        req = urllib.request.Request(urllib.parse.urlunparse(u._replace(fragment="")), headers={**S["UA"], "Accept-Language": "en-US,en;q=0.9"})
+        with urllib.request.urlopen(req, timeout=12) as r:
+            final = urllib.parse.urlparse(r.geturl())
+            if (final.hostname or "").lower() not in ARTICLE_HOSTS:
+                raise ValueError("This story can only be read on the publisher's website")
+            h = r.read(3_000_000).decode("utf-8", "ignore")
+        i = h.find('data-testid="article-body"')
+        body = h[i:i + 400_000] if i > 0 else ""
+        blocks = []
+        for m in _re.finditer(r"<(p|h2|h3)\b[^>]*>(.*?)</\1>", body, _re.S):
+            t = _html.unescape(_re.sub(r"<[^>]+>", "", m.group(2)))
+            t = _re.sub(r"\s+", " ", t).strip()
+            if len(t) < 3 or t.lower().startswith(("read more", "story continues", "view comments", "related:", "click here")):
+                continue
+            blocks.append({"h": m.group(1) != "p", "t": t})
+        preview, chars = [], 0
+        for b in blocks:
+            if chars > 1500 and not b["h"]:
+                break
+            preview.append(b); chars += len(b["t"])
+        author = _re.search(r'"author":\{"@type":"Person","name":"([^"]+)"', h)
+        provider = _re.search(r'"provider":\{"@type":"Organization","name":"([^"]+)"', h)
+        pub = _re.search(r'"datePublished":"([^"]+)"', h)
+        return {"title": _meta(h, "og:title"), "summary": _meta(h, "og:description"), "image": _meta(h, "og:image"),
+                "author": author and author.group(1), "provider": provider and provider.group(1), "published": pub and pub.group(1),
+                "preview": preview, "more": len(blocks) > len(preview), "url": urllib.parse.urlunparse(final)}
+    return cached(("art", u.geturl()), 3600, make)
+
+
 def newsfeed(uid, mk):
     cfg = S["get_cfg"](uid)
     syms = [w["symbol"] for w in cfg["watchlist"] if S["market_of"](w["symbol"]) == mk and not w["symbol"].startswith("^")][:15]
@@ -1314,12 +1361,164 @@ def ex_csv(uid, what):
     return "﻿" + buf.getvalue()
 
 
+# ------------------------------------------------------------------ Top 10 picks (rebuilt every other day)
+PICK_MARKETS = ("US", "IN", "CRYPTO", "COMMOD")
+PICK_EVERY = 2 * 86400
+picks_lock = threading.Lock()
+
+
+def _pick_metrics(sym):
+    d = S["get_daily"](sym, 3600)
+    b = d.get("bars") or []
+    if len(b) < 220:
+        return None
+    closes = [x_["c"] for x_ in b]
+    yr = closes[-252:]
+    price = closes[-1]
+    rets = [yr[i] / yr[i - 1] - 1 for i in range(1, len(yr))]
+    mean = sum(rets) / len(rets)
+    vol = (sum((r - mean) ** 2 for r in rets) / (len(rets) - 1)) ** 0.5 * (252 ** 0.5) * 100
+    peak, mdd = yr[0], 0.0
+    for c in yr:
+        peak = max(peak, c)
+        mdd = min(mdd, (c / peak - 1) * 100)
+    ch = lambda n: (price / closes[-n - 1] - 1) * 100 if len(closes) > n else None
+    sma = lambda n: sum(closes[-n:]) / n
+    m = d.get("meta") or {}
+    return {"symbol": sym, "name": m.get("shortName") or m.get("longName") or sym, "currency": m.get("currency") or "USD", "price": price,
+            "r1y": ch(252), "r6m": ch(126), "r3m": ch(63), "r1m": ch(21), "vol": vol, "mdd": mdd,
+            "sma50": sma(50), "sma200": sma(200), "rsi": S["rsi"](closes[-120:]), "high": max(x_["h"] for x_ in b[-252:])}
+
+
+def _score(m, news, extra):
+    why, score = [], 1.0
+    up200, golden, above50 = m["price"] > m["sma200"], m["sma50"] > m["sma200"], m["price"] > m["sma50"]
+    score += 1.5 * up200 + 1.0 * golden + 0.5 * above50
+    if up200 and golden:
+        why.append("Steady uptrend: above its 50- and 200-day averages")
+    elif not up200:
+        why.append("Below its 200-day average (long-term trend is down)")
+    if (m["r6m"] or 0) > 0:
+        score += min(1.5, m["r6m"] / 20)
+    if (m["r1y"] or 0) > 0:
+        score += min(1.0, m["r1y"] / 40)
+    ra = (m["r1y"] or 0) / max(m["vol"], 1)
+    score += 1.5 if ra > 1 else 1.0 if ra > 0.5 else 0.5 if ra > 0 else 0
+    if m["r1y"] is not None:
+        why.append(f"{m['r1y']:+.0f}% over the past year, {m['r6m']:+.0f}% over 6 months")
+    r, off = m["rsi"] or 50, (m["price"] / m["high"] - 1) * 100
+    if up200 and 35 <= r <= 60:
+        score += 1.0
+        why.append(f"Cooled off recently (RSI {r:.0f}, {abs(off):.0f}% below its 1-year high), a calmer entry point")
+    elif r > 75:
+        score -= 1.0
+        why.append(f"Rose very fast lately (RSI {r:.0f}): often pauses or dips after this")
+    elif off > -3 and r > 70:
+        score -= 0.5
+    if m["vol"] > 60:
+        score -= 1.0
+    if m["mdd"] < -40:
+        score -= 0.5
+        why.append(f"Fell as much as {abs(m['mdd']):.0f}% from a peak this year")
+    if news:
+        g, bad = sum(1 for n in news if n["tone"] == "good"), sum(1 for n in news if n["tone"] == "bad")
+        score += max(-1.0, min(1.0, (g - bad) / max(len(news), 1) * 2))
+        if g or bad:
+            why.append(f"Recent news: {g} positive and {bad} negative headlines of {len(news)}")
+    rating = (extra or {}).get("averageAnalystRating") or ""
+    if rating[:1] in ("1", "2"):
+        score += 0.5
+        why.append(f"Analysts' average view: {rating.split(' - ')[-1]}")
+    pe = (extra or {}).get("trailingPE")
+    if pe is not None and (pe <= 0 or pe > 80):
+        score -= 0.5
+        why.append(f"Expensive or loss-making on earnings (P/E {pe:.0f})" if pe > 0 else "Company is currently loss-making")
+    score = max(0.0, min(10.0, score))
+    risk = max(1, min(10, round(m["vol"] / 8 + abs(m["mdd"]) / 20)))
+    return round(score, 1), risk, why[:4]
+
+
+def _min_invest(mk, m):
+    p, cur = m["price"], m["currency"]
+    if mk == "CRYPTO":
+        return {"smallest": 10.0, "note": "Coins can be bought in small fractions, so $10 is enough to start."}
+    if mk == "COMMOD":
+        return {"smallest": None, "note": "Futures are for professionals. Most people buy these through a gold, silver or commodity ETF or fund, often from ₹100 or $10."}
+    if mk == "IN":
+        return {"smallest": p, "note": f"1 share costs {S['fmt'](p, 'INR')}. With a typical ₹20 brokerage fee, buy at least about ₹2,000 so fees stay under 1%."}
+    return {"smallest": p, "note": f"1 share costs {S['fmt'](p, cur)}. Many US apps let you buy a fraction of a share from about $5."}
+
+
+def build_picks(mk):
+    syms = [s for s in S["MARKETS"][mk]["universe"] if s not in ("SPY", "QQQ", "IWM", "DIA")]
+    with ThreadPoolExecutor(max_workers=5) as ex:
+        ms = [m for m in ex.map(lambda s: S["_quiet"](_pick_metrics, s), syms) if m]
+    try:
+        quotes = yf_quotes([m["symbol"] for m in ms]) if mk in ("US", "IN") else {}
+    except Exception:
+        quotes = {}
+    first = sorted(ms, key=lambda m: -_score(m, None, quotes.get(m["symbol"]))[0])[:20]   # news only for the strongest 20
+    with ThreadPoolExecutor(max_workers=5) as ex:
+        news = dict(zip([m["symbol"] for m in first], ex.map(lambda m: S["_quiet"](_news_for, m["symbol"]) or [], first)))
+    rows = []
+    for m in first:
+        nw = [{**n, "tone": _tone(n["title"])} for n in news.get(m["symbol"], [])][:10]
+        sc, risk, why = _score(m, nw, quotes.get(m["symbol"]))
+        rows.append({"symbol": m["symbol"], "name": m["name"], "currency": m["currency"], "price": m["price"], "score": sc, "risk": risk,
+                     "r1y": m["r1y"], "r6m": m["r6m"], "r1m": m["r1m"], "vol": m["vol"], "mdd": m["mdd"], "rsi": m["rsi"], "why": why,
+                     "invest": _min_invest(mk, m), "headlines": [{"title": n["title"], "link": n["link"], "tone": n["tone"]} for n in nw[:3]]})
+    rows.sort(key=lambda r: (-r["score"], r["risk"]))
+    top = [r for r in rows if r["score"] >= 5][:10]   # only list stocks whose signals are at least mixed-to-positive
+    old = _picks_load(mk)
+    prev_rank = {p["symbol"]: i for i, p in enumerate((old or {}).get("picks", []))}
+    for i, p in enumerate(top):
+        p["rank"] = i + 1
+        p["prev_rank"] = prev_rank[p["symbol"]] + 1 if p["symbol"] in prev_rank else None
+    data = {"market": mk, "built": time.time(), "next": time.time() + PICK_EVERY, "checked": len(ms), "picks": top,
+            "dropped": [p["symbol"] for p in (old or {}).get("picks", []) if p["symbol"] not in {t["symbol"] for t in top}]}
+    S["kv_set"]("picks|" + mk, json.dumps(data))
+    return data
+
+
+def _picks_load(mk):
+    v = S["kv_get"]("picks|" + mk)
+    try:
+        return json.loads(v) if v else None
+    except Exception:
+        return None
+
+
+def picks_get(mk):
+    d = _picks_load(mk)
+    if not d or time.time() - d["built"] > PICK_EVERY + 6 * 3600:
+        if picks_lock.acquire(blocking=False):
+            def go():
+                try:
+                    build_picks(mk)
+                finally:
+                    picks_lock.release()
+            threading.Thread(target=go, daemon=True).start()
+        if not d:
+            return {"market": mk, "building": True, "picks": []}
+    return d
+
+
+def refresh_picks():
+    for mk in PICK_MARKETS:
+        d = _picks_load(mk)
+        if not d or time.time() - d["built"] > PICK_EVERY:
+            with picks_lock:
+                S["_safe"](lambda: build_picks(mk))
+
+
 # ------------------------------------------------------------------ background jobs
 def extras_engine():
-    last = {"econ": 0, "deals": 0, "pf": 0, "paper": 0}
+    last = {"econ": 0, "deals": 0, "pf": 0, "paper": 0, "picks": 0}
     time.sleep(20)
     while True:
         now = time.time()
+        if now - last["picks"] > 3600:   # checks hourly; each market's list is rebuilt once it is 2 days old
+            last["picks"] = now; threading.Thread(target=lambda: S["_safe"](refresh_picks), daemon=True).start()
         if now - last["econ"] > 6 * 3600:
             last["econ"] = now; S["_safe"](refresh_econ)
         if now - last["deals"] > 3 * 3600:

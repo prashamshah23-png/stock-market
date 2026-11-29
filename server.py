@@ -1807,7 +1807,7 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("inde
           "/learn.js": ("learn.js", "text/javascript; charset=utf-8"),
           "/more.js": ("more.js", "text/javascript; charset=utf-8"), "/more2.js": ("more2.js", "text/javascript; charset=utf-8")}
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-       "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; worker-src 'self'; "
+       "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://s.yimg.com; connect-src 'self'; worker-src 'self'; "
        "manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://accounts.google.com; object-src 'none'")
 
 
@@ -1972,6 +1972,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(paper_report(uid))
             if path == "/api/paper/journal":
                 return self.send_json(paper_journal(uid))
+            if path == "/api/picks":
+                mk = (qs.get("market") or ["US"])[0]
+                if mk not in extras.PICK_MARKETS:
+                    return self.send_json({"market": mk, "unsupported": True, "picks": []})
+                return self.send_json(extras.picks_get(mk))
+            if path == "/api/article":
+                return self.send_json(extras.article((qs.get("url") or [""])[0]))
             if path == "/api/newsfeed":
                 mk = (qs.get("market") or ["US"])[0]
                 return self.send_json(newsfeed(uid, mk if mk in MARKETS else "US"))

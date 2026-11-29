@@ -318,7 +318,7 @@ async function bindExtraSettings() {
 }
 function extraAccount() {
   return `<section class="panel"><div class="panel-h"><h2>${icon('monitor')}Where you're signed in</h2></div><div class="panel-b" id="devBox"><div class="help">Loading…</div></div></section>
-    `<section class="panel"><div class="panel-h"><h2>${icon('shield')}Two-step sign-in</h2></div><div class="panel-b" id="tfaBox"><div class="help">Loading…</div></div></section>
+    <section class="panel"><div class="panel-h"><h2>${icon('shield')}Two-step sign-in</h2></div><div class="panel-b" id="tfaBox"><div class="help">Loading…</div></div></section>
     <section class="panel"><div class="panel-h"><h2>${icon('download')}Download your data</h2></div><div class="panel-b">
       <p class="help" style="margin-top:0">Spreadsheet files (CSV) that open in Excel, Google Sheets or Numbers.</p>
       <div class="dlgrid">${[['watchlist', 'Watchlist'], ['portfolio', 'Portfolio'], ['alerts', 'Alert history'], ['journal', 'Journal'], ['paper', 'Practice trades']].map(([k, l]) => `<a class="btn" href="/api/export/${k}.csv">${icon('download')}${l}</a>`).join('')}</div></div></section>`;

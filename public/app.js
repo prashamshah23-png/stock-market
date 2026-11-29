@@ -116,7 +116,7 @@ let route = 'watchlist', alertFilter = 'all', sortKey = store.get('sp_sort', 'cu
 let soundOn = store.get('sp_sound', '0') === '1';
 let deviceNotif = store.get('sp_notify_device', '1') === '1';   // per device/browser, not per account
 let lastPx = {}, openSym = null, chartRange = '1y', chartData = null, chartView = null, chartCur = null;
-let chartOpts = (() => { try { return { type: 'line', sma50: true, sma200: true, vol: true, rsi: false, levels: true, ...JSON.parse(store.get('sp_chart', '{}')) }; } catch { return { type: 'line', sma50: true, sma200: true, vol: true, rsi: false }; } })();
+let chartOpts = (() => { try { return { type: 'line', sma50: false, sma200: false, vol: true, rsi: false, levels: false, ...JSON.parse(store.get('sp_chart2', '{}')) }; } catch { return { type: 'line', sma50: false, sma200: false, vol: true, rsi: false, levels: false }; } })();
 
 /* ================================================================ AUTH */
 const ART = `<svg class="art" viewBox="0 0 520 260" aria-hidden="true">
@@ -1021,7 +1021,7 @@ function openDrawer(sym) {
     $$('#ctype button').forEach(b => b.classList.toggle('on', b.dataset.t === chartOpts.type));
     $$('#ctogs [data-o]').forEach(b => { b.classList.toggle('on', !!chartOpts[b.dataset.o]); b.setAttribute('aria-pressed', !!chartOpts[b.dataset.o]); });
   };
-  const saveOpts = () => { store.set('sp_chart', JSON.stringify(chartOpts)); paintTools(); drawChart(); };
+  const saveOpts = () => { store.set('sp_chart2', JSON.stringify(chartOpts)); paintTools(); drawChart(); };
   $$('#ctype button').forEach(b => b.onclick = () => { chartOpts.type = b.dataset.t; saveOpts(); });
   $$('#ctogs [data-o]').forEach(b => b.onclick = () => { chartOpts[b.dataset.o] = !chartOpts[b.dataset.o]; saveOpts(); });
   $('#zIn').onclick = () => zoomChart(0.7, 1); $('#zOut').onclick = () => zoomChart(1.45, 1);   // keep the latest prices in view $('#zReset').onclick = () => { chartView = null; drawChart(); };
@@ -1229,32 +1229,36 @@ function drawChart(hover = hoverIdx) {
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr);
   const candle = chartOpts.type === 'candle' && D.o && D.h;
-  const L = 8, R = 62, T = 10, B = 22, gap = chartOpts.rsi ? 16 : 0;
-  const rsiH = chartOpts.rsi ? Math.round((H - T - B) * 0.24) : 0, mainBot = H - B - rsiH - gap;
+  const L = 8, R = 62, T = 30, B = 26;
+  const volH = chartOpts.vol && D.v ? Math.round((H - T - B) * 0.16) : 0, rsiH = chartOpts.rsi ? Math.round((H - T - B) * 0.22) : 0;
+  const gap = 10, priceBot = H - B - volH - (volH ? gap : 0) - rsiH - (rsiH ? gap : 0);
   const slot = (W - L - R) / N, X = i => L + (i - i0 + 0.5) * slot;
   const idx = []; for (let i = i0; i <= i1; i++) idx.push(i);
-  // value range of what's on screen
+  const C = { up: css('--up'), down: css('--down'), grid: css('--grid'), line: css('--line'), t3: css('--text-3'), t2: css('--text-2'), text: css('--text'), sig: css('--signal'), pri: css('--primary'), bg: css('--surface') };
+  const q = (S.quotes || []).find(x => x.symbol === openSym) || {};
+  const prevClose = chartRange === '1d' ? (q.prev_close ?? null) : null;
+  // nice round price scale
   const vals = [];
   idx.forEach(i => { if (candle) vals.push(D.h[i], D.l[i]); else vals.push(D.c[i]); if (chartOpts.sma50 && D.sma50[i] != null) vals.push(D.sma50[i]); if (chartOpts.sma200 && D.sma200[i] != null) vals.push(D.sma200[i]); });
-  let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.07 || 1; lo -= pad; hi += pad;
-  const volTop = mainBot - (mainBot - T) * 0.2;
-  const Y = v => T + (1 - (v - lo) / (hi - lo)) * ((chartOpts.vol ? volTop - 4 : mainBot) - T);
-  const C = { up: css('--up'), down: css('--down'), grid: css('--grid'), t3: css('--text-3'), t2: css('--text-2'), sig: css('--signal'), pri: css('--primary') };
-  g.font = '11px Inter, system-ui'; g.lineWidth = 1;
-  // grid + price axis
-  for (let k = 0; k <= 4; k++) {
-    const v = lo + ((hi - lo) * k) / 4, y = Y(v); g.strokeStyle = C.grid; g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke();
-    g.fillStyle = C.t3; g.fillText(v >= 1000 ? Math.round(v).toLocaleString() : v.toFixed(v > 100 ? 0 : 2), W - R + 8, y + 4);
-  }
-  // volume bars
-  if (chartOpts.vol && D.v) {
-    const mv = Math.max(1, ...idx.map(i => D.v[i] || 0));
-    g.globalAlpha = 0.35;
-    idx.forEach(i => { const up = D.c[i] >= (D.o ? D.o[i] : D.c[i - 1] ?? D.c[i]); const hgt = ((D.v[i] || 0) / mv) * (mainBot - volTop); g.fillStyle = up ? C.up : C.down; g.fillRect(X(i) - Math.max(0.5, slot * 0.35), mainBot - hgt, Math.max(1, slot * 0.7), hgt); });
-    g.globalAlpha = 1;
-  }
+  if (prevClose) vals.push(prevClose);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const raw = (hi - lo) / 4 || hi * 0.01 || 1, mag = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s2 => s2 >= raw);
+  lo = Math.floor((lo - raw * 0.15) / step) * step; hi = Math.ceil((hi + raw * 0.15) / step) * step;
+  const Y = v => T + (1 - (v - lo) / (hi - lo)) * (priceBot - T);
+  const fmtAxis = v => v >= 1000 ? Math.round(v).toLocaleString() : v.toFixed(step < 1 ? (step < 0.1 ? 3 : 2) : step < 10 ? 1 : 0);
+  g.font = '11px Inter, system-ui'; g.lineWidth = 1; g.textBaseline = 'middle';
+  for (let v = lo; v <= hi + step / 2; v += step) { const y = Y(v); g.strokeStyle = C.grid; g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.fillStyle = C.t3; g.fillText(fmtAxis(v), W - R + 8, y); }
+  // period change, top left (like Yahoo)
+  const first = prevClose ?? D.c[i0], last = D.c[i1], chg = last - first, chgPct = first ? chg / first * 100 : 0, col = chg >= 0 ? C.up : C.down;
+  const per = { '1d': 'today', '5d': 'past 5 days', '1mo': 'past month', '3mo': 'past 3 months', '6mo': 'past 6 months', '1y': 'past year', '5y': 'past 5 years' }[chartRange] || '';
+  g.font = '600 13px Inter, system-ui'; g.fillStyle = col; g.textBaseline = 'alphabetic';
+  const ptxt = `${chg >= 0 ? '+' : '−'}${money(Math.abs(chg), 2, chartCur)} (${chgPct >= 0 ? '+' : '−'}${Math.abs(chgPct).toFixed(2)}%)`;
+  g.fillText(ptxt, L + 2, 18); const pw = g.measureText(ptxt).width; g.font = '12px Inter, system-ui'; g.fillStyle = C.t3; g.fillText(per + (N < n ? ' (zoomed)' : ''), L + 10 + pw, 18);
+  g.textBaseline = 'middle'; g.font = '11px Inter, system-ui';
+  // baseline: previous close (1 day) or start of the period
+  { const by = Y(first); g.setLineDash([2, 4]); g.strokeStyle = C.t3; g.globalAlpha = 0.7; g.beginPath(); g.moveTo(L, by); g.lineTo(W - R, by); g.stroke(); g.globalAlpha = 1; g.setLineDash([]);
+    if (prevClose) { g.fillStyle = C.t3; g.fillText('Prev close', L + 4, by - 8); } }
   // price
-  const first = D.c[i0], last = D.c[i1], upAll = last >= first, col = upAll ? C.up : C.down;
   if (candle) {
     idx.forEach(i => {
       const o = D.o[i], c = D.c[i], up = c >= o; g.strokeStyle = g.fillStyle = up ? C.up : C.down;
@@ -1263,53 +1267,67 @@ function drawChart(hover = hoverIdx) {
       g.fillRect(X(i) - bw / 2, y1, bw, Math.max(1, y2 - y1));
     });
   } else {
-    const base = chartOpts.vol ? volTop : mainBot;
-    const grd = g.createLinearGradient(0, T, 0, base); grd.addColorStop(0, css(upAll ? '--up-fill' : '--down-fill')); grd.addColorStop(1, 'rgba(0,0,0,0)');
-    g.beginPath(); g.moveTo(X(i0), base); idx.forEach(i => g.lineTo(X(i), Y(D.c[i]))); g.lineTo(X(i1), base); g.fillStyle = grd; g.fill();
+    const grd = g.createLinearGradient(0, T, 0, priceBot); grd.addColorStop(0, css(chg >= 0 ? '--up-fill' : '--down-fill')); grd.addColorStop(1, 'rgba(0,0,0,0)');
+    g.beginPath(); g.moveTo(X(i0), priceBot); idx.forEach(i => g.lineTo(X(i), Y(D.c[i]))); g.lineTo(X(i1), priceBot); g.fillStyle = grd; g.fill();
   }
-  const line = (arr, color, w, yf = Y) => { g.beginPath(); g.strokeStyle = color; g.lineWidth = w; let st = false; idx.forEach(i => { const v = arr[i]; if (v == null) return; st ? g.lineTo(X(i), yf(v)) : (g.moveTo(X(i), yf(v)), (st = true)); }); g.stroke(); g.lineWidth = 1; };
-  if (chartOpts.sma200) line(D.sma200, C.pri, 1.25);
-  if (chartOpts.sma50) line(D.sma50, C.sig, 1.25);
-  if (!candle) line(D.c, col, 2);
-  // support / resistance levels
+  const line = (arr, color, w, yf = Y, alpha = 1) => { g.beginPath(); g.strokeStyle = color; g.lineWidth = w; g.globalAlpha = alpha; let st = false; idx.forEach(i => { const v = arr[i]; if (v == null) return; st ? g.lineTo(X(i), yf(v)) : (g.moveTo(X(i), yf(v)), (st = true)); }); g.stroke(); g.lineWidth = 1; g.globalAlpha = 1; };
+  if (chartOpts.sma200) line(D.sma200, C.pri, 1.5, Y, 0.85);
+  if (chartOpts.sma50) line(D.sma50, C.sig, 1.5, Y, 0.85);
+  if (!candle) { g.lineJoin = 'round'; line(D.c, col, 2.2); }
+  // support / resistance: only the two nearest of each, labelled inside the chart so they never cover the price scale
   if (chartOpts.levels && LEVELS) {
-    g.setLineDash([6, 4]); g.font = '10px Inter, system-ui';
+    const near = (arr, below) => arr.filter(l => below ? l.price <= last : l.price >= last).sort((a, b) => Math.abs(a.price - last) - Math.abs(b.price - last)).slice(0, 2);
+    const lv = [...near(LEVELS.support, true).map(l => [l, C.up, 'Support']), ...near(LEVELS.resistance, false).map(l => [l, C.down, 'Resistance'])];
     const used = [];
-    [...LEVELS.support.map(l => [l, C.up]), ...LEVELS.resistance.map(l => [l, C.down])].forEach(([l, c]) => {
+    lv.forEach(([l, c, name]) => {
       if (l.price < lo || l.price > hi) return;
-      const y = Y(l.price); g.strokeStyle = c; g.globalAlpha = 0.6; g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.globalAlpha = 1;
-      if (used.some(u => Math.abs(u - y) < 12)) return;
-      used.push(y); g.fillStyle = c; g.fillText(money(l.price, l.price > 100 ? 0 : 2, chartCur), W - R + 8, y - 3);
+      const y = Y(l.price); g.setLineDash([5, 5]); g.strokeStyle = c; g.globalAlpha = 0.55; g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.globalAlpha = 1; g.setLineDash([]);
+      if (used.some(u => Math.abs(u - y) < 16)) return; used.push(y);
+      const t = `${name} ${money(l.price, l.price > 100 ? 0 : 2, chartCur)}`; g.font = '600 10px Inter, system-ui'; const tw = g.measureText(t).width + 10;
+      g.fillStyle = C.bg; g.globalAlpha = 0.9; g.fillRect(L + 4, y - 8, tw, 16); g.globalAlpha = 1; g.strokeStyle = c; g.strokeRect(L + 4.5, y - 7.5, tw - 1, 15); g.fillStyle = c; g.fillText(t, L + 9, y + 0.5); g.font = '11px Inter, system-ui';
     });
-    g.setLineDash([]); g.font = '11px Inter, system-ui';
+  }
+  // current price pill on the price scale
+  const pill = (y, text, bg, fg = '#fff') => { g.font = '600 11px Inter, system-ui'; const tw = g.measureText(text).width + 10; g.fillStyle = bg; g.beginPath(); g.roundRect ? g.roundRect(W - R + 2, y - 9, Math.max(tw, R - 4), 18, 4) : g.rect(W - R + 2, y - 9, Math.max(tw, R - 4), 18); g.fill(); g.fillStyle = fg; g.fillText(text, W - R + 7, y + 0.5); g.font = '11px Inter, system-ui'; };
+  { const ly = Y(last); g.setLineDash([1, 3]); g.strokeStyle = col; g.beginPath(); g.moveTo(X(i1), ly); g.lineTo(W - R, ly); g.stroke(); g.setLineDash([]); pill(ly, fmtAxis(last), col); }
+  // volume pane (its own space under the price)
+  if (volH) {
+    const top = priceBot + gap, bot = top + volH, mv = Math.max(1, ...idx.map(i => D.v[i] || 0));
+    idx.forEach(i => { const up = D.c[i] >= (D.o ? D.o[i] : D.c[i - 1] ?? D.c[i]); const hgt = ((D.v[i] || 0) / mv) * (volH - 2); g.fillStyle = up ? C.up : C.down; g.globalAlpha = 0.45; g.fillRect(X(i) - Math.max(0.5, slot * 0.35), bot - hgt, Math.max(1, slot * 0.7), hgt); });
+    g.globalAlpha = 1; g.fillStyle = C.t3; g.fillText('Volume', L + 4, top + 7); g.fillText(big(mv), W - R + 8, top + 7);
   }
   // RSI pane
-  if (chartOpts.rsi && D.rsi) {
-    const top = mainBot + gap, bot = H - B, YR = v => top + (1 - v / 100) * (bot - top);
+  if (rsiH && D.rsi) {
+    const top = H - B - rsiH, bot = H - B, YR = v => top + (1 - v / 100) * (bot - top);
     g.strokeStyle = C.grid; g.strokeRect(L, top, W - L - R, bot - top);
-    g.setLineDash([3, 3]); [30, 70].forEach(v => { g.strokeStyle = v === 30 ? C.up : C.down; g.globalAlpha = 0.6; g.beginPath(); g.moveTo(L, YR(v)); g.lineTo(W - R, YR(v)); g.stroke(); g.globalAlpha = 1; g.fillStyle = C.t3; g.fillText(String(v), W - R + 8, YR(v) + 4); }); g.setLineDash([]);
-    g.fillStyle = C.t3; g.fillText('RSI', L + 4, top + 12);
+    g.setLineDash([3, 3]); [30, 70].forEach(v => { g.strokeStyle = v === 30 ? C.up : C.down; g.globalAlpha = 0.6; g.beginPath(); g.moveTo(L, YR(v)); g.lineTo(W - R, YR(v)); g.stroke(); g.globalAlpha = 1; g.fillStyle = C.t3; g.fillText(String(v), W - R + 8, YR(v)); }); g.setLineDash([]);
+    g.fillStyle = C.t3; g.fillText('RSI', L + 4, top + 9);
     line(D.rsi, C.t2, 1.25, YR);
   }
-  // time axis
+  // time axis: evenly spaced, never overlapping
   const intraday = chartRange === '1d' || chartRange === '5d';
-  const fd = ts => new Date(ts * 1000).toLocaleString([], chartRange === '1d' ? { hour: 'numeric', minute: '2-digit' } : chartRange === '5d' ? { weekday: 'short', hour: 'numeric' } : N > 400 ? { month: 'short', year: 'numeric' } : { month: 'short', day: 'numeric' });
-  g.fillStyle = C.t3;
-  [0, 0.33, 0.66, 1].forEach(f => { const i = i0 + Math.round(f * (N - 1)); g.fillText(fd(D.t[i]), Math.max(L, Math.min(X(i) - 20, W - R - 60)), H - 6); });
-  // hover
+  const fd = ts => new Date(ts * 1000).toLocaleString([], chartRange === '1d' ? { hour: 'numeric', minute: '2-digit' } : chartRange === '5d' ? { weekday: 'short', day: 'numeric' } : N > 400 ? { month: 'short', year: 'numeric' } : N > 130 ? { month: 'short', year: '2-digit' } : { month: 'short', day: 'numeric' });
+  g.strokeStyle = C.line; g.beginPath(); g.moveTo(L, H - B + 0.5); g.lineTo(W - R, H - B + 0.5); g.stroke();
+  const ticks = Math.max(2, Math.min(6, Math.floor((W - L - R) / 110)));
+  let lastLbl = '', lastX = -999; g.fillStyle = C.t3; g.textAlign = 'center';
+  for (let k = 0; k <= ticks; k++) { const i = i0 + Math.round(k / ticks * (N - 1)), lbl = fd(D.t[i]); const x = Math.max(L + 30, Math.min(X(i), W - R - 30));
+    if (lbl === lastLbl || x - lastX < 70) continue; lastLbl = lbl; lastX = x; g.fillText(lbl, x, H - B + 14); g.strokeStyle = C.line; g.beginPath(); g.moveTo(X(i), H - B); g.lineTo(X(i), H - B + 4); g.stroke(); }
+  g.textAlign = 'left';
+  // crosshair
   const tip = $('#tip');
   if (hover != null && hover >= i0 && hover <= i1) {
-    const i = hover; g.strokeStyle = C.t3; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(i), T); g.lineTo(X(i), H - B); g.stroke(); g.setLineDash([]);
-    g.fillStyle = css('--text'); g.beginPath(); g.arc(X(i), Y(D.c[i]), 3.5, 0, 7); g.fill();
-    const m = v => money(v, 2, chartCur);
-    const when = new Date(D.t[i] * 1000).toLocaleString([], intraday ? { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric', year: 'numeric' });
+    const i = hover, hy = Y(D.c[i]); g.strokeStyle = C.t3; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(i), T); g.lineTo(X(i), H - B); g.moveTo(L, hy); g.lineTo(W - R, hy); g.stroke(); g.setLineDash([]);
+    g.fillStyle = C.bg; g.beginPath(); g.arc(X(i), hy, 5, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(X(i), hy, 3.5, 0, 7); g.fill();
+    pill(hy, fmtAxis(D.c[i]), C.t2, C.bg);
+    const m = v => money(v, 2, chartCur), fromStart = first ? (D.c[i] / first - 1) * 100 : 0;
+    const when = new Date(D.t[i] * 1000).toLocaleString([], intraday ? { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' } : { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
     tip.classList.remove('hidden');
-    tip.innerHTML = `<b class="num">${m(D.c[i])}</b> <span class="t3">${when}</span>`
-      + (candle ? `<br><span class="t3">Open ${m(D.o[i])} · High ${m(D.h[i])} · Low ${m(D.l[i])}</span>` : '')
-      + (chartOpts.sma50 && D.sma50[i] ? `<br><span style="color:var(--signal)">50-day ${m(D.sma50[i])}</span>` : '')
-      + (chartOpts.sma200 && D.sma200[i] ? ` · <span style="color:var(--primary)">200-day ${m(D.sma200[i])}</span>` : '')
-      + (D.v && D.v[i] ? `<br><span class="t3">Volume ${big(D.v[i])}</span>` : '') + (D.rsi && D.rsi[i] != null ? ` <span class="t3">· RSI ${D.rsi[i].toFixed(0)}</span>` : '');
-    tip.style.left = Math.max(8, Math.min(X(i) + 12, W - 250)) + 'px'; tip.style.top = '14px';
+    tip.innerHTML = `<div class="t3 small">${when}</div><b class="num" style="font-size:15px">${m(D.c[i])}</b> <span class="small ${fromStart >= 0 ? 'up' : 'down'}">${fromStart >= 0 ? '+' : ''}${fromStart.toFixed(2)}%</span>`
+      + (candle ? `<div class="t3 small">Open ${m(D.o[i])} · High ${m(D.h[i])} · Low ${m(D.l[i])}</div>` : '')
+      + (chartOpts.sma50 && D.sma50[i] ? `<div class="small" style="color:var(--signal)">50-day avg ${m(D.sma50[i])}</div>` : '')
+      + (chartOpts.sma200 && D.sma200[i] ? `<div class="small" style="color:var(--primary)">200-day avg ${m(D.sma200[i])}</div>` : '')
+      + (D.v && D.v[i] ? `<div class="t3 small">Volume ${big(D.v[i])}${D.rsi && D.rsi[i] != null ? ` · RSI ${D.rsi[i].toFixed(0)}` : ''}</div>` : '');
+    tip.style.left = (X(i) > W / 2 ? Math.max(8, X(i) - 200) : X(i) + 14) + 'px'; tip.style.top = (T + 4) + 'px';
   } else tip.classList.add('hidden');
   bindChartPointer(cv, W);
 }

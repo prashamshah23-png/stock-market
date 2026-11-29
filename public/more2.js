@@ -291,3 +291,100 @@ async function loadAdminPaperUser(id) {
       <div class="label" style="margin-top:8px">Last trades</div>${a.trades.slice(0, 8).map(t => `<div class="small t2">${new Date(t.ts * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · ${t.side === 'buy' ? 'bought' : 'sold'} ${+t.qty.toFixed(6)} <span class="mono">${esc(t.symbol)}</span> at ${money(t.price, 2, c)}${t.pl != null ? ` · <span class="${dir(t.pl)}">${money(t.pl, 2, c)}</span>` : ''}${t.note ? ` · "${esc(t.note)}"` : ''}</div>`).join('')}</div>`; };
   el.innerHTML = `${part('USD')}${part('INR')}<div class="small t2" style="margin-top:8px">Badges: ${d.badges.filter(b => b.earned).map(b => esc(b.name)).join(', ') || 'none yet'}${d.streak ? ` · ${d.streak}-day streak` : ''}</div>`;
 }
+
+
+/* ================================================================ Ideas → Top 10 picks */
+let ideasTab = store.get('sp_ideas_tab', 'picks'), PICKS = {}, picksBusy = {};
+const riskLabel = r => r <= 3 ? ['Low risk', 'up'] : r <= 6 ? ['Medium risk', 'signal'] : ['High risk', 'down'];
+const scoreLabel = s => s >= 8 ? 'Strong signals' : s >= 6.5 ? 'Mostly positive' : s >= 5 ? 'Mixed' : 'Weak';
+function picksHtml() {
+  const mk = S.market_code, d = PICKS[mk];
+  if (mk === 'FX') return `<div class="empty">Top picks cover stocks, crypto and commodities. Switch market above.</div>`;
+  if (!d) return `<div class="empty">Loading…</div>`;
+  if (!d.building && !d.picks.length) return `<div class="empty"><h3>Nothing scores well in ${esc(S.market_name)} right now</h3><p>None of the ${d.checked} checked reach 5 out of 10, so there's no list until things improve. Checked ${ago(d.built)}.</p></div>`;
+  if (d.building) return `<div class="empty"><h3>Analysing ${esc(S.market_name)}…</h3><p>Checking a year of prices, trends, risk and recent news for every stock. This takes a minute or two the first time.</p></div>`;
+  const inWl = new Set(S.watchlist.map(w => w.symbol));
+  return `<div class="picks-head"><div><b>Top 10 for ${esc(S.market_name)}</b><span class="t3 small">Updated ${ago(d.built)} · next update ${new Date(d.next * 1000).toLocaleDateString([], { weekday: 'long' })} · ${d.checked} checked</span></div>
+      <button class="linkbtn small" id="howScore">How the score works</button></div>
+    ${d.picks.length < 10 ? `<p class="t2 small" style="margin-top:0">Only ${d.picks.length} of ${d.checked} score 5 or more out of 10 right now, so the list is shorter than 10.</p>` : ''}<div class="picks">${d.picks.map(p => { const [rl, rc] = riskLabel(p.risk);
+      const mv = p.prev_rank == null ? '<span class="chip up">New</span>' : p.prev_rank > p.rank ? `<span class="up small">▲ ${p.prev_rank - p.rank}</span>` : p.prev_rank < p.rank ? `<span class="down small">▼ ${p.rank - p.prev_rank}</span>` : '';
+      return `<article class="pick"><div class="pick-rank">${p.rank}</div>
+        <div class="pick-main"><div class="pick-top"><button class="linkbtn" data-open="${esc(p.symbol)}"><b class="mono">${esc(label(p.symbol))}</b></button><span class="t3 small">${esc(p.name)}</span>${mv}</div>
+          <div class="pick-nums"><span class="num">${money(p.price, 2, p.currency)}</span><span class="${dir(p.r1y)} small">1 yr ${pct(p.r1y)}</span><span class="${dir(p.r1m)} small">1 mo ${pct(p.r1m)}</span></div>
+          <ul class="pick-why">${p.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>
+          <div class="pick-inv">${icon('briefcase')}<span>${esc(p.invest.note)}</span></div></div>
+        <div class="pick-scores"><div class="pscore" style="--p:${p.score * 10}%"><b class="num">${p.score.toFixed(1)}</b><span>/10</span></div><div class="small t2">${scoreLabel(p.score)}</div>
+          <div class="prisk ${rc}"><span>${rl}</span><b class="num">${p.risk}/10</b></div>
+          <div class="pick-acts">${inWl.has(p.symbol) ? '<span class="t3 small">Watching</span>' : `<button class="btn sm" data-add="${esc(p.symbol)}">${icon('plus')}Watch</button>`}${S.market_code !== 'COMMOD' ? `<a class="btn sm quiet" href="/paper#/trade/${encodeURIComponent(p.symbol)}">Practice</a>` : ''}</div></div></article>`; }).join('')}</div>
+    ${d.dropped && d.dropped.length ? `<p class="note">Dropped out since last time: ${d.dropped.map(s => esc(label(s))).join(', ')}.</p>` : ''}
+    <p class="note"><b>Not financial advice.</b> These lists are made automatically by a fixed scoring formula from past prices, trends, risk and headlines. Past performance doesn't predict the future, and any of these can fall. Do your own research, and consider practising first in Practice trading.</p>`;
+}
+async function loadPicks(force) {
+  const mk = S.market_code; if (mk === 'FX' || picksBusy[mk]) return;
+  if (PICKS[mk] && !PICKS[mk].building && !force) return;
+  picksBusy[mk] = true;
+  try { PICKS[mk] = await api('/api/picks?market=' + mk); } catch (e) { PICKS[mk] = { picks: [], building: true }; }
+  picksBusy[mk] = false;
+  if (route === 'opportunities' && ideasTab === 'picks') renderView(true);
+  if (PICKS[mk] && PICKS[mk].building) setTimeout(() => route === 'opportunities' && loadPicks(true), 20000);
+}
+function scoreHelp() {
+  modal(`<h2>How the Top 10 is chosen</h2><p class="t2">Every other day, StockPulse checks every big stock in the market against the same rules:</p>
+    <ul class="t2" style="line-height:1.7;padding-left:18px"><li><b>Trend (up to 3 points):</b> is the price above its 50- and 200-day averages?</li><li><b>Growth (up to 2.5):</b> how much it rose over 6 months and a year.</li>
+    <li><b>Steadiness (up to 1.5):</b> growth compared with how much the price swings.</li><li><b>Entry point (±1):</b> a calm dip in an uptrend scores higher; a very fast rise scores lower.</li>
+    <li><b>News (±1):</b> positive vs negative recent headlines.</li><li><b>Extras:</b> analysts' average view (+0.5), very high P/E or losses (−0.5), very jumpy or big recent falls (down to −1.5).</li></ul>
+    <p class="t2"><b>Risk (1–10)</b> comes from how much the price swung and how far it fell from a peak over the past year. 1–3 is low, 4–6 medium, 7–10 high.</p>
+    <p class="t3 small">It's a formula, not a person, and it can't see the future. Use it to find stocks worth researching, not as a reason to buy.</p>
+    <div class="acts"><button class="btn primary" data-act="close">Got it</button></div>`);
+}
+{ const _ov = window.opportunitiesView, _bo = window.bindOpps;
+  window.opportunitiesView = function () {
+    const base = _ov(), mk = S.market_code;
+    const closed = S.market && !S.market.open ? `<div class="banner">${icon('calendar')}<span>The ${esc(S.market_name)} market is closed${S.market.next_change ? ` until ${new Date(S.market.next_change * 1000).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}, so prices and patterns won't change until it opens. Patterns use daily closing prices, so they mostly change once a day.</span></div>` : '';
+    const tabs = `<div class="tabs" id="iTabs"><button data-it="picks" class="${ideasTab === 'picks' ? 'on' : ''}">${icon('target')}Top 10 picks</button><button data-it="patterns" class="${ideasTab === 'patterns' ? 'on' : ''}">${icon('activity')}Today's patterns</button></div>`;
+    if (ideasTab === 'picks') {
+      const head = base.split('<section class="panel">')[0];
+      return head + tabs + picksHtml();
+    }
+    return base.replace('<section class="panel">', tabs + closed + '<section class="panel">');
+  };
+  window.bindOpps = function () {
+    _bo();
+    $$('#iTabs [data-it]').forEach(b => b.onclick = () => { ideasTab = b.dataset.it; store.set('sp_ideas_tab', ideasTab); renderView(true); });
+    if ($('#howScore')) $('#howScore').onclick = scoreHelp;
+    if (ideasTab === 'picks') { loadPicks(); const sb = $('#scanBtn'); if (sb) sb.classList.add('hidden'); }
+  };
+}
+
+
+/* ================================================================ in-app news reader */
+async function openArticle(n) {
+  modal(`<div class="reader"><div class="reader-top"><span class="t3 small">${esc(n.publisher || '')}${n.ts ? ' · ' + ago(n.ts) : ''}</span><button class="btn quiet sm icon" data-act="close" aria-label="Close">${icon('x')}</button></div>
+    <h2 class="reader-title">${esc(n.title || '')}</h2><div id="rdBody"><div class="help">Loading the story…</div></div></div>`, w => w.querySelector('.modal').classList.add('reader-modal'));
+  let a;
+  try { a = await api('/api/article?url=' + encodeURIComponent(n.link)); }
+  catch (e) { a = null; }
+  const box = $('#rdBody'); if (!box) return;
+  const tone = n.tone ? `<span class="chip ${n.tone === 'good' ? 'up' : n.tone === 'bad' ? 'down' : ''}">${n.tone === 'good' ? 'Sounds positive' : n.tone === 'bad' ? 'Sounds negative' : 'Neutral'}</span>` : '';
+  const stocks = (n.related || []).concat(n.symbol ? [n.symbol] : []).filter((s, i, arr) => s && arr.indexOf(s) === i).slice(0, 6);
+  const foot = `<div class="reader-foot">${stocks.length ? `<div class="reader-stocks"><span class="t3 small">Stocks in this story:</span>${stocks.map(s => `<button class="chip" data-rs="${esc(s)}">${esc(label(s))}</button>`).join('')}</div>` : ''}
+    <a class="btn primary" href="${esc((a && a.url) || n.link)}" target="_blank" rel="noopener noreferrer">${icon('ext')}Read the full story${a && a.provider ? ' on ' + esc(a.provider) : ''}</a></div>`;
+  if (!a || (!a.preview.length && !a.summary)) {
+    box.innerHTML = `<p class="t2">This publisher doesn't let other sites show their stories, so tap below to read it on their website.</p>${tone}${foot}`;
+  } else {
+    box.innerHTML = `${a.image ? `<img class="reader-img" src="${esc(a.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
+      <div class="reader-meta">${a.author ? `By <b>${esc(a.author)}</b>` : ''}${a.provider ? ` · ${esc(a.provider)}` : ''}${a.published ? ` · ${new Date(a.published).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ''} ${tone}</div>
+      ${a.summary ? `<p class="reader-sum">${esc(a.summary)}</p>` : ''}
+      <div class="reader-text">${a.preview.map(b => b.h ? `<h3>${esc(b.t)}</h3>` : `<p>${esc(b.t)}</p>`).join('')}</div>
+      ${a.more ? `<div class="reader-fade">The rest of this story is on ${esc(a.provider || 'the publisher')}'s site.</div>` : ''}${foot}`;
+  }
+  $$('[data-rs]', box).forEach(b => b.onclick = () => { closeModal(); openDrawer(b.dataset.rs); });
+}
+// news feed: open stories inside the app instead of a new tab
+document.addEventListener('click', e => {
+  const a = e.target.closest('a.newsrow, #news a');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  const item = (NEWS && NEWS.items || []).find(x => x.link === a.getAttribute('href')) || { link: a.getAttribute('href'), title: a.querySelector('b')?.textContent || a.firstChild?.textContent || '', publisher: a.querySelector('small')?.textContent || '', symbol: openSym };
+  openArticle(item);
+}, true);

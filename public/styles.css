@@ -818,3 +818,42 @@ th.sortable{cursor:pointer;user-select:none}th.sortable:hover{color:var(--text)}
 .adm-pp{padding:12px;background:var(--surface-2);border-radius:var(--r-ctl)}
 .adm-pp-acct{margin-bottom:14px}.adm-pp-acct h3{font-size:15px;margin:0 0 8px}
 .adm-pp table{width:100%;margin-bottom:6px}.adm-pp td,.adm-pp th{padding:4px 8px}
+
+/* ---------- Top 10 picks */
+.picks-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.picks-head b{display:block;font-size:16px}
+.picks{display:grid;gap:12px}
+.pick{display:grid;grid-template-columns:40px minmax(0,1fr) 170px;gap:16px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-panel)}
+.pick-rank{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--primary-fill);color:var(--primary);font-weight:700}
+.pick-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pick-top .mono{font-size:16px}
+.pick-nums{display:flex;gap:12px;margin:4px 0 6px;align-items:baseline}.pick-nums .num{font-weight:600}
+.pick-why{margin:0 0 8px;padding-left:18px;color:var(--text-2);font-size:13.5px;line-height:1.6}
+.pick-inv{display:flex;gap:6px;align-items:flex-start;font-size:12.5px;color:var(--text-3)}.pick-inv svg.i{width:14px;height:14px;margin-top:2px;flex:none}
+.pick-scores{display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}
+.pscore{width:74px;height:74px;border-radius:50%;display:grid;place-content:center;justify-items:center;background:conic-gradient(var(--primary) var(--p),var(--surface-3) 0);position:relative}
+.pscore::before{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--surface)}
+.pscore b,.pscore span{position:relative}.pscore b{font-size:20px;line-height:1}.pscore span{font-size:11px;color:var(--text-3)}
+.prisk{display:flex;gap:6px;align-items:center;font-size:12.5px;padding:3px 8px;border-radius:999px;background:var(--surface-2)}
+.prisk.up{color:var(--up);background:var(--up-fill)}.prisk.down{color:var(--down);background:var(--down-fill)}.prisk.signal{color:var(--signal);background:var(--signal-fill)}
+.pick-acts{display:flex;gap:6px;align-items:center}
+@media (max-width:760px){.pick{grid-template-columns:32px minmax(0,1fr);gap:10px}.pick-scores{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;text-align:left}.pscore{width:58px;height:58px}.pscore b{font-size:16px}}
+
+/* cleaner chart tooltip */
+.chart .tip{background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:10px;padding:8px 10px;min-width:150px;line-height:1.5;pointer-events:none}
+.chart canvas{height:300px}
+.chart canvas.tall{height:380px}
+@media (max-width:760px){.chart canvas{height:260px}.chart canvas.tall{height:330px}}
+
+/* ---------- news reader */
+.modal.reader-modal{width:min(720px,100%);max-height:90vh;overflow:auto;padding:22px 26px}
+.reader-top{display:flex;justify-content:space-between;align-items:center}
+.reader-title{font-size:22px!important;line-height:1.3;margin:6px 0 12px!important;letter-spacing:-.01em}
+.reader-img{width:100%;max-height:320px;object-fit:cover;border-radius:var(--r-panel);margin-bottom:12px;background:var(--surface-2)}
+.reader-meta{font-size:13px;color:var(--text-2);display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.reader-sum{font-size:16px;line-height:1.6;font-weight:500;margin:0 0 12px}
+.reader-text p{font-size:15.5px;line-height:1.75;color:var(--text);margin:0 0 14px}
+.reader-text h3{font-size:16px;margin:18px 0 8px}
+.reader-fade{padding:12px;border-radius:var(--r-ctl);background:var(--surface-2);color:var(--text-2);font-size:14px;text-align:center;margin:4px 0 14px}
+.reader-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px;margin-top:8px}
+.reader-stocks{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.reader-stocks .chip{cursor:pointer;border:1px solid var(--line);height:26px}
+@media (max-width:760px){.modal.reader-modal{padding:18px 16px;max-height:92vh}.reader-title{font-size:19px!important}}
