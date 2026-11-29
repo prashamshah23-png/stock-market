@@ -388,3 +388,12 @@ document.addEventListener('click', e => {
   const item = (NEWS && NEWS.items || []).find(x => x.link === a.getAttribute('href')) || { link: a.getAttribute('href'), title: a.querySelector('b')?.textContent || a.firstChild?.textContent || '', publisher: a.querySelector('small')?.textContent || '', symbol: openSym };
   openArticle(item);
 }, true);
+
+// news alerts (Alerts page, home "Latest alerts", pop-ups): open the story in the reader instead of the stock
+document.addEventListener('click', e => {
+  const el = e.target.closest('.alert[data-link]');
+  if (!el) return;
+  e.preventDefault(); e.stopPropagation();
+  const body = el.querySelector('.bb')?.textContent || '', m = body.match(/^(.*)\s\(([^()]*)\)$/);
+  openArticle({ link: el.dataset.link, title: m ? m[1] : body, publisher: m ? m[2] : '', symbol: el.dataset.sym });
+}, true);

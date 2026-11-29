@@ -857,3 +857,6 @@ th.sortable{cursor:pointer;user-select:none}th.sortable:hover{color:var(--text)}
 .reader-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px;margin-top:8px}
 .reader-stocks{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.reader-stocks .chip{cursor:pointer;border:1px solid var(--line);height:26px}
 @media (max-width:760px){.modal.reader-modal{padding:18px 16px;max-height:92vh}.reader-title{font-size:19px!important}}
+
+.alert .readmore{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:12.5px;font-weight:600;color:var(--primary)}
+.alert .readmore svg.i{width:14px;height:14px}

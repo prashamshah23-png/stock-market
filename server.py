@@ -205,12 +205,17 @@ if PG:
     for stmt in SCHEMA.format(pk="SERIAL PRIMARY KEY", real="DOUBLE PRECISION").split(";"):
         if stmt.strip():
             _c.execute(stmt)
+    _c.execute("ALTER TABLE alerts ADD COLUMN IF NOT EXISTS link TEXT")
     db.commit()
     print("[db] using Postgres", flush=True)
 else:
     db = sqlite3.connect(DB_PATH, check_same_thread=False)
     db.row_factory = sqlite3.Row
     db.executescript("PRAGMA journal_mode=WAL;" + SCHEMA.format(pk="INTEGER PRIMARY KEY AUTOINCREMENT", real="REAL") + ";")
+    try:
+        db.execute("ALTER TABLE alerts ADD COLUMN link TEXT"); db.commit()
+    except sqlite3.OperationalError:
+        pass   # already there
 
 
 def _run(sql, args, fetch, returning_id=False):
@@ -1201,7 +1206,8 @@ def fire(uid, key, symbol, kind, title, body, level="info", permanent=False, set
         return False
     a = {"id": f"{int(time.time()*1000)}{random.randint(100,999)}", "ts": time.time(), "symbol": symbol, "kind": kind,
          "title": title, "body": body, "level": level, "read": False}
-    x("INSERT INTO alerts VALUES (?,?,?,?,?,?,?,?,0)", (a["id"], uid, a["ts"], symbol, kind, title, body, level))
+    x("INSERT INTO alerts(id, user_id, ts, symbol, kind, title, body, level, read, link) VALUES (?,?,?,?,?,?,?,?,0,?)",
+      (a["id"], uid, a["ts"], symbol, kind, title, body, level, link if link and str(link).startswith("https://") else None))
     if link:
         a["link"] = link
     s = settings or get_cfg(uid)["settings"]
@@ -1248,7 +1254,7 @@ def flush_digests():
              "body": parts[:240] + ". Open StockPulse for details.", "count": len(items)}
         # keep a readable copy on the Alerts page (Summaries filter), listing every bundled alert
         full = "\n".join(f"• {a['title']}" for a in items[:25]) + (f"\n…and {len(items) - 25} more" if len(items) > 25 else "")
-        x("INSERT INTO alerts VALUES (?,?,?,?,?,?,?,?,0)", (d["id"], uid, d["ts"], "DIGEST", "digest", d["title"], full, "info"))
+        x("INSERT INTO alerts(id, user_id, ts, symbol, kind, title, body, level, read) VALUES (?,?,?,?,?,?,?,?,0)", (d["id"], uid, d["ts"], "DIGEST", "digest", d["title"], full, "info"))
         send_to_user(uid, "alert", {**d, "body": full, "read": False, "quiet": True})
         send_to_user(uid, "digest", d)
         deliver(uid, d, s, False)
@@ -2049,7 +2055,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/state":
                 return self.send_json(public_state(uid))
             if path == "/api/alerts":
-                return self.send_json(q("SELECT id, ts, symbol, kind, title, body, level, read FROM alerts WHERE user_id=? "
+                return self.send_json(q("SELECT id, ts, symbol, kind, title, body, level, read, link FROM alerts WHERE user_id=? "
                                         "ORDER BY ts DESC LIMIT 300", (uid,)))
             if path == "/api/stream":
                 return self.stream(uid)

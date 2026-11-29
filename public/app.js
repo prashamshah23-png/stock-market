@@ -698,9 +698,9 @@ function bindOpps() {
 /* ---------- alerts */
 const FILTERS = [['all', 'All'], ['digest', 'Summaries'], ['high', 'Urgent'], ['opportunity', 'Opportunities'], ['target', 'My targets'], ['rule', 'My rules'], ['move', 'Price moves'], ['spike', 'Sudden moves'], ['earnings', 'Earnings'], ['news', 'News']];
 function alertItem(a) {
-  return `<div class="alert ${a.level} ${a.read ? '' : 'unread'}" data-sym="${esc(a.symbol)}">
+  return `<div class="alert ${a.level} ${a.read ? '' : 'unread'}${a.link ? ' has-link' : ''}" data-sym="${esc(a.symbol)}"${a.link ? ` data-link="${esc(a.link)}" data-kind="${esc(a.kind)}"` : ''}>
     <span class="ic">${icon(KIND_ICON[a.kind] || 'bell')}</span>
-    <div style="min-width:0"><div class="tt">${esc(a.title)}</div><div class="bb">${esc(a.body)}</div></div>
+    <div style="min-width:0"><div class="tt">${esc(a.title)}</div><div class="bb">${esc(a.body)}</div>${a.link ? `<div class="readmore">${icon('news')}Read the story</div>` : ''}</div>
     <div class="ww"><span title="${new Date(a.ts * 1000).toLocaleString()}">${ago(a.ts)}</span>${a.read ? '' : '<span class="udot" aria-label="Unread"></span>'}</div></div>`;
 }
 function alertsShell() {
