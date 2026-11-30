@@ -274,7 +274,7 @@ async function loadAdminPaper() {
   const acc = (r, c) => { const a = r.accounts[c]; return a && a.trades ? `<b class="num">${money(a.value, 0, c)}</b> <span class="${dir(a.pl_pct)} small">${pct(a.pl_pct)}</span><div class="t3 small">${a.holdings} holdings · ${a.trades} trades${a.closed ? ` · ${a.wins}/${a.closed} sales won` : ''}</div>` : '<span class="t3">—</span>'; };
   box.innerHTML = rows.length ? `<div class="scroll-x"><table class="adm-users"><thead><tr><th class="label">Person</th><th class="label">US account ($10,000 start)</th><th class="label">India account (₹1,00,000 start)</th><th class="label r">Badges</th><th class="label">Last trade</th><th></th></tr></thead><tbody>
     ${rows.map(r => `<tr><td><b>${esc(r.name)}</b>${r.guest ? ' <span class="chip">Guest</span>' : `<div class="t3 small">${esc(r.email)}</div>`}${r.public ? '' : '<div class="t3 small">hidden from leaderboard</div>'}</td>
-      <td>${acc(r, 'USD')}</td><td>${acc(r, 'INR')}</td><td class="r num">${r.badges}${r.streak ? ` <span class="small" title="day streak">🔥${r.streak}</span>` : ''}</td>
+      <td>${acc(r, 'USD')}</td><td>${acc(r, 'INR')}</td><td class="r num">${r.badges}${r.streak ? ` <span class="small t3" title="days in a row with a trade">· ${r.streak}-day streak</span>` : ''}</td>
       <td class="t2 small">${r.last_trade ? ago(r.last_trade) : '—'}</td><td class="r"><button class="btn sm" data-pp="${r.id}">${ADM_PAPER_OPEN === r.id ? 'Hide' : 'Details'}</button></td></tr>
       ${ADM_PAPER_OPEN === r.id ? `<tr><td colspan="6"><div id="admPP" class="adm-pp"><div class="help">Loading live prices…</div></div></td></tr>` : ''}`).join('')}</tbody></table></div>`
     : '<div class="empty">Nobody has made a practice trade yet.</div>';

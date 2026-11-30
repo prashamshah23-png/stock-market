@@ -126,22 +126,28 @@ const ART = `<svg class="art" viewBox="0 0 520 260" aria-hidden="true">
   <path d="M0 190 L40 175 L80 182 L120 150 L160 158 L200 120 L240 132 L280 96 L320 110 L360 70 L400 84 L440 52 L480 60 L520 34" fill="none" stroke="var(--primary)" stroke-width="2.5"/>
   <line x1="0" x2="520" y1="140" y2="140" stroke="var(--signal)" stroke-dasharray="5 5" stroke-width="1.5"/>
   <circle cx="200" cy="120" r="6" fill="var(--signal)"/><rect x="214" y="98" width="148" height="34" rx="8" fill="var(--surface-3)" stroke="var(--line)"/>
-  <text x="226" y="120" fill="var(--text)" font-size="13" font-family="Inter,system-ui" font-weight="600">Target $182 hit ▲</text>
+  <text x="226" y="120" fill="var(--text)" font-size="13" font-family="IBM Plex Sans,system-ui" font-weight="600">Target $182 hit ▲</text>
 </svg>`;
 
 const authAside = () => `<aside class="auth-art">
       <div class="brand"><img src="/icon.svg" alt="">StockPulse</div>
       <div>
-        <h2>Know the moment a stock moves.</h2>
-        <p>US and Indian stocks. Set price targets and your own alert rules, track your positions and get notified about big moves, sudden drops, earnings, news and new setups.</p>
-        <ul>
-          <li>${icon('target')}Price targets, custom rules, stop-loss and take-profit alerts</li>
-          <li>${icon('zap')}Sudden moves, gaps, unusual volume, 52-week highs and lows</li>
-          <li>${icon('activity')}A scanner for setups, with 5-year backtests of each signal</li>
-          <li>${icon('shield')}Watch-only. StockPulse never places trades.</li>
+        <p class="kicker">Stock alerts for India and the US</p>
+        <h2>Tell it what you're waiting for. It tells you when it happens.</h2>
+        <p>StockPulse watches the prices you care about all day and sends one clear alert the moment something matters. It never buys or sells anything for you.</p>
+        <ul class="examples">
+          <li><b>"Tell me if Reliance drops 5%</b> from today's price."</li>
+          <li><b>"Tell me when TCS is back to ₹3,900,</b> the price I sold at."</li>
+          <li><b>"Warn me the day before Apple reports results."</b></li>
         </ul>
+        <div class="snap" aria-label="Example of the StockPulse alert feed">
+          <div class="snap-h"><span>Your alerts</span><span>Live example</span></div>
+          <div class="snap-row"><i class="dotk down"></i><div><b>RELIANCE fell 5% from ₹1,382</b><span>Now ₹1,313 · down 2.1% today</span></div><time>09:42</time></div>
+          <div class="snap-row"><i class="dotk"></i><div><b>TCS reports results tomorrow</b><span>Prices often move sharply around results</span></div><time>08:30</time></div>
+          <div class="snap-row"><i class="dotk up"></i><div><b>AAPL hit your target of $355</b><span>Now $358.54 · a new 1-year high</span></div><time>Fri</time></div>
+        </div>
       </div>
-      <div>${ART}<p class="t3" style="font-size:12px;margin:12px 0 0">Market data from Yahoo Finance. Some exchanges are delayed. Not financial advice.</p></div>
+      <p class="t3" style="font-size:12px;margin:24px 0 0">Prices from Yahoo Finance; some exchanges are delayed about 15 minutes. Not financial advice.</p>
     </aside>`;
 
 function simpleAuth(title, lead, fields, btnText, onSubmit) {
@@ -1200,7 +1206,7 @@ function drawCompare(cv, g, W, H, hover) {
   const all = series.flatMap(sr => sr.pct.slice(i0, i1 + 1).filter(v => v != null));
   let lo = Math.min(0, ...all), hi = Math.max(0, ...all); const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad;
   const Y = v => T + (1 - (v - lo) / (hi - lo)) * (H - B - T);
-  g.font = '11px Inter, system-ui';
+  g.font = '11px IBM Plex Sans, system-ui';
   for (let k = 0; k <= 4; k++) { const v = lo + ((hi - lo) * k) / 4, y = Y(v); g.strokeStyle = css('--grid'); g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.fillStyle = css('--text-3'); g.fillText((v > 0 ? '+' : '') + v.toFixed(1) + '%', W - R + 8, y + 4); }
   g.setLineDash([2, 3]); g.strokeStyle = css('--text-3'); g.beginPath(); g.moveTo(L, Y(0)); g.lineTo(W - R, Y(0)); g.stroke(); g.setLineDash([]);
   series.forEach(sr => { g.beginPath(); g.strokeStyle = sr.color; g.lineWidth = 2; let st = false; for (let i = i0; i <= i1; i++) { const v = sr.pct[i]; if (v == null) continue; st ? g.lineTo(X(i), Y(v)) : (g.moveTo(X(i), Y(v)), st = true); } g.stroke(); g.lineWidth = 1; });
@@ -1246,15 +1252,15 @@ function drawChart(hover = hoverIdx) {
   lo = Math.floor((lo - raw * 0.15) / step) * step; hi = Math.ceil((hi + raw * 0.15) / step) * step;
   const Y = v => T + (1 - (v - lo) / (hi - lo)) * (priceBot - T);
   const fmtAxis = v => v >= 1000 ? Math.round(v).toLocaleString() : v.toFixed(step < 1 ? (step < 0.1 ? 3 : 2) : step < 10 ? 1 : 0);
-  g.font = '11px Inter, system-ui'; g.lineWidth = 1; g.textBaseline = 'middle';
+  g.font = '11px IBM Plex Sans, system-ui'; g.lineWidth = 1; g.textBaseline = 'middle';
   for (let v = lo; v <= hi + step / 2; v += step) { const y = Y(v); g.strokeStyle = C.grid; g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.fillStyle = C.t3; g.fillText(fmtAxis(v), W - R + 8, y); }
   // period change, top left (like Yahoo)
   const first = prevClose ?? D.c[i0], last = D.c[i1], chg = last - first, chgPct = first ? chg / first * 100 : 0, col = chg >= 0 ? C.up : C.down;
   const per = { '1d': 'today', '5d': 'past 5 days', '1mo': 'past month', '3mo': 'past 3 months', '6mo': 'past 6 months', '1y': 'past year', '5y': 'past 5 years' }[chartRange] || '';
-  g.font = '600 13px Inter, system-ui'; g.fillStyle = col; g.textBaseline = 'alphabetic';
+  g.font = '600 13px IBM Plex Sans, system-ui'; g.fillStyle = col; g.textBaseline = 'alphabetic';
   const ptxt = `${chg >= 0 ? '+' : '−'}${money(Math.abs(chg), 2, chartCur)} (${chgPct >= 0 ? '+' : '−'}${Math.abs(chgPct).toFixed(2)}%)`;
-  g.fillText(ptxt, L + 2, 18); const pw = g.measureText(ptxt).width; g.font = '12px Inter, system-ui'; g.fillStyle = C.t3; g.fillText(per + (N < n ? ' (zoomed)' : ''), L + 10 + pw, 18);
-  g.textBaseline = 'middle'; g.font = '11px Inter, system-ui';
+  g.fillText(ptxt, L + 2, 18); const pw = g.measureText(ptxt).width; g.font = '12px IBM Plex Sans, system-ui'; g.fillStyle = C.t3; g.fillText(per + (N < n ? ' (zoomed)' : ''), L + 10 + pw, 18);
+  g.textBaseline = 'middle'; g.font = '11px IBM Plex Sans, system-ui';
   // baseline: previous close (1 day) or start of the period
   { const by = Y(first); g.setLineDash([2, 4]); g.strokeStyle = C.t3; g.globalAlpha = 0.7; g.beginPath(); g.moveTo(L, by); g.lineTo(W - R, by); g.stroke(); g.globalAlpha = 1; g.setLineDash([]);
     if (prevClose) { g.fillStyle = C.t3; g.fillText('Prev close', L + 4, by - 8); } }
@@ -1283,12 +1289,12 @@ function drawChart(hover = hoverIdx) {
       if (l.price < lo || l.price > hi) return;
       const y = Y(l.price); g.setLineDash([5, 5]); g.strokeStyle = c; g.globalAlpha = 0.55; g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.globalAlpha = 1; g.setLineDash([]);
       if (used.some(u => Math.abs(u - y) < 16)) return; used.push(y);
-      const t = `${name} ${money(l.price, l.price > 100 ? 0 : 2, chartCur)}`; g.font = '600 10px Inter, system-ui'; const tw = g.measureText(t).width + 10;
-      g.fillStyle = C.bg; g.globalAlpha = 0.9; g.fillRect(L + 4, y - 8, tw, 16); g.globalAlpha = 1; g.strokeStyle = c; g.strokeRect(L + 4.5, y - 7.5, tw - 1, 15); g.fillStyle = c; g.fillText(t, L + 9, y + 0.5); g.font = '11px Inter, system-ui';
+      const t = `${name} ${money(l.price, l.price > 100 ? 0 : 2, chartCur)}`; g.font = '600 10px IBM Plex Sans, system-ui'; const tw = g.measureText(t).width + 10;
+      g.fillStyle = C.bg; g.globalAlpha = 0.9; g.fillRect(L + 4, y - 8, tw, 16); g.globalAlpha = 1; g.strokeStyle = c; g.strokeRect(L + 4.5, y - 7.5, tw - 1, 15); g.fillStyle = c; g.fillText(t, L + 9, y + 0.5); g.font = '11px IBM Plex Sans, system-ui';
     });
   }
   // current price pill on the price scale
-  const pill = (y, text, bg, fg = '#fff') => { g.font = '600 11px Inter, system-ui'; const tw = g.measureText(text).width + 10; g.fillStyle = bg; g.beginPath(); g.roundRect ? g.roundRect(W - R + 2, y - 9, Math.max(tw, R - 4), 18, 4) : g.rect(W - R + 2, y - 9, Math.max(tw, R - 4), 18); g.fill(); g.fillStyle = fg; g.fillText(text, W - R + 7, y + 0.5); g.font = '11px Inter, system-ui'; };
+  const pill = (y, text, bg, fg = '#fff') => { g.font = '600 11px IBM Plex Sans, system-ui'; const tw = g.measureText(text).width + 10; g.fillStyle = bg; g.beginPath(); g.roundRect ? g.roundRect(W - R + 2, y - 9, Math.max(tw, R - 4), 18, 4) : g.rect(W - R + 2, y - 9, Math.max(tw, R - 4), 18); g.fill(); g.fillStyle = fg; g.fillText(text, W - R + 7, y + 0.5); g.font = '11px IBM Plex Sans, system-ui'; };
   { const ly = Y(last); g.setLineDash([1, 3]); g.strokeStyle = col; g.beginPath(); g.moveTo(X(i1), ly); g.lineTo(W - R, ly); g.stroke(); g.setLineDash([]); pill(ly, fmtAxis(last), col); }
   // volume pane (its own space under the price)
   if (volH) {

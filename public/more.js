@@ -255,7 +255,7 @@ async function paintMarketsExtra(tab) {
       b.innerHTML = `<div class="chips-row"><button class="tog ${only ? '' : 'on'}" data-a="0">US and India</button><button class="tog ${only ? 'on' : ''}" data-a="1">All big economies</button></div>
         <section class="panel">${evs.length ? evs.map(e => { const d = new Date(e.ts * 1000), day = d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
           const hd = day !== lastDay ? `<div class="dayhd">${day}</div>` : ''; lastDay = day;
-          return hd + `<div class="econ ${e.ts < now ? 'past' : ''}"><span class="et num">${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span><span class="ef">${flag[e.country] || ''}</span>
+          return hd + `<div class="econ ${e.ts < now ? 'past' : ''}"><span class="et num">${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span><span class="ef"><span class="cc">${esc(e.country)}</span></span>
             <div class="em"><b>${esc(e.event)}</b>${e.period ? ` <span class="t3">(${esc(e.period)})</span>` : ''}<div class="t3 small">${e.actual ? `Actual <b class="t2">${esc(e.actual)}</b> · ` : ''}Expected ${esc(e.expected || '—')} · Last ${esc(e.prior || '—')}</div></div>
             ${e.ts > now ? `<button class="btn sm ${rem.has(e.id) ? 'primary' : ''}" data-rem="${esc(e.id)}">${icon('bell')}${rem.has(e.id) ? 'Reminder set' : 'Remind me'}</button>` : ''}</div>`; }).join('') : '<div class="empty">No big events in the next 3 weeks.</div>'}</section>
         <p class="note">Interest-rate decisions (the US Fed, India's RBI), inflation (CPI), jobs and growth (GDP) numbers can move the whole market. A reminder pings you an hour before. Times are in your local time.</p>`;

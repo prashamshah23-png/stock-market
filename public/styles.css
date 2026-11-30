@@ -7,8 +7,9 @@
   --up-fill:rgba(43,212,125,.14);--down-fill:rgba(240,87,106,.14);--signal-fill:rgba(245,165,36,.14);--primary-fill:rgba(90,162,255,.14);
   --shadow:0 12px 32px rgba(0,0,0,.45);
   --r-chip:4px;--r-ctl:8px;--r-panel:12px;--r-modal:16px;
-  --font:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --font:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
   color-scheme:dark;
 }
 :root[data-theme="light"]{
@@ -860,3 +861,36 @@ th.sortable{cursor:pointer;user-select:none}th.sortable:hover{color:var(--text)}
 
 .alert .readmore{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:12.5px;font-weight:600;color:var(--primary)}
 .alert .readmore svg.i{width:14px;height:14px}
+
+/* ---------- v11: non-vibe-coded design system (see docs/non-vibe-coded-design.md)
+   Headlines: Newsreader · reading/interface: IBM Plex Sans · data: IBM Plex Mono.
+   Flat surfaces; emphasis by a 3px accent rule, never a decorative gradient. */
+.top h1,.home-title h1,.card h1,.auth-art h2,.reader-title,.brief-h h2,.promo h2,.modal h2,.lessonbody h2,.empty h3,.picks-head b{font-family:var(--display);font-weight:600;letter-spacing:-.005em}
+.top h1,.home-title h1{font-size:30px;line-height:1.15}
+.card h1{font-size:28px}
+.auth-art h2{font-size:38px;line-height:1.1;max-width:480px}
+.reader-title{font-size:26px!important}
+.label{letter-spacing:.08em}
+.num,.mono{font-feature-settings:"tnum" 1}
+.brief{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--primary)}
+.brief-h h2{font-size:22px}
+.promo-art{background:var(--surface-2);border:1px solid var(--line);border-left:3px solid var(--primary)}
+.promo-hero{background:var(--surface-2);border:1px solid var(--line);border-left:3px solid #2ED3B0}
+.promo-hero span{font-family:var(--mono);font-size:20px}
+.ptrade{background:var(--surface);border:1px solid var(--line);border-left:3px solid #2ED3B0}
+/* sign-in page: a real product snapshot instead of an illustration */
+.auth-art .kicker{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--primary);margin:0 0 12px}
+.auth-art .examples{margin:20px 0 0;padding:0;list-style:none;display:grid;gap:6px;color:var(--text-2);font-size:14px}
+.auth-art .examples li{display:block;padding-left:14px;border-left:2px solid var(--line)}
+.auth-art .examples li b{color:var(--text);font-weight:500}
+.snap{margin-top:28px;border:1px solid var(--line);border-radius:var(--r-panel);background:var(--bg);overflow:hidden;font-size:13px}
+.snap-h{display:flex;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);color:var(--text-3);font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.snap-row{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.snap-row:last-child{border-bottom:none}
+.snap-row .dotk{width:8px;height:8px;border-radius:50%;background:var(--signal)}
+.snap-row .dotk.up{background:var(--up)}.snap-row .dotk.down{background:var(--down)}
+.snap-row b{display:block;font-weight:600;color:var(--text)}.snap-row span{color:var(--text-2)}
+.snap-row time{color:var(--text-3);font-family:var(--mono);font-size:11px}
+.cc{display:inline-grid;place-items:center;min-width:28px;height:20px;padding:0 5px;border:1px solid var(--line);border-radius:4px;font:600 10px var(--mono);color:var(--text-2)}
+@media (max-width:900px){.auth{grid-template-columns:1fr}.auth-art{display:flex!important;border-right:none;border-bottom:1px solid var(--line);padding:24px 16px!important;gap:12px}.auth-art h2{font-size:28px}.auth-art .snap{margin-top:16px}.auth-art>p.t3{display:none}}
+@media (max-width:900px){.auth .auth-form{order:-1}.auth-art{border-bottom:none;border-top:1px solid var(--line)}}

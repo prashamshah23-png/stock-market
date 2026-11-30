@@ -22,7 +22,13 @@ const I = {
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>', dl: '<path d="M12 4v12M6 10l6 6 6-6M4 20h16"/>',
 };
-Object.assign(I, { book: '<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>',
+Object.assign(I, { target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  coin: '<circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.1 0-2.1-.5-2.6-1.5M12 6.5v11"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z"/>',
+  medal: '<circle cx="12" cy="15" r="6"/><path d="M8.5 10L6 3h4l2 4 2-4h4l-2.5 7"/>', trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  book: '<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', flame: '<path d="M12 22c4 0 7-3 7-7 0-5-5-7-5-12-3 2-6 6-6 9-1-1-2-2-2-4-2 2-3 4-3 7 0 4 4 7 9 7z"/>' });
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n] || ''}</svg>`;
 
@@ -45,9 +51,11 @@ function renderAuth(step, ticket) {
   ME = null;
   root.innerHTML = `<div class="pp-auth"><div class="pp-hero">
       <div class="pp-brand big">${icon('logo')}StockPulse <span>Paper</span></div>
-      <h1>Practice trading with pretend money.</h1>
-      <p>Start with <b>$10,000</b> for US stocks, crypto and commodities, and <b>₹1,00,000</b> for Indian stocks. Real live prices. No real money, ever.</p>
-      <ul class="pp-ticks"><li>Buy and sell at real market prices</li><li>Limit orders and stop-losses, like a real broker</li><li>See your profit or loss, and compare with others</li><li>Reset any time and start over</li></ul>
+      <h1>Make your first trade before you risk your first rupee.</h1>
+      <p>You get <b>$10,000</b> for US stocks, crypto and commodities and <b>₹1,00,000</b> for Indian stocks, at today's real prices. If it goes wrong, press reset.</p>
+      <ul class="examples"><li>Buy 5 Infosys shares and watch what a 3% drop really feels like.</li><li>Set a stop-loss at −8% and see it sell for you.</li><li>Write down why you bought, then check a month later if you were right.</li></ul>
+      <div class="pp-snap" aria-label="Example practice account"><div><span class="label">Practice account</span><b>₹1,04,280</b></div><div><span class="label">Since you started</span><b class="up">+4.28%</b></div>
+        <div class="wide"><span>NIFTY 50 over the same time: +1.9%</span><span class="up">You're ahead</span></div></div>
     </div>
     <form class="card pp-card" id="aForm" novalidate>${step === 'code' ? `
       <h2>Enter your code</h2><p class="t2">The 6-digit code from your authenticator app (or a backup code).</p>
@@ -305,7 +313,7 @@ async function leaders(v) {
   $('#lb').innerHTML = `<div class="pp-challenge"><div>${icon('trophy')}<span><b>This week's challenge</b><span class="t2 small">Best % return from Monday to Sunday${ACCT === 'INR' ? ' (India account)' : ' (US account)'}. Ends in ${dLeft ? dLeft + ' day' + (dLeft > 1 ? 's ' : ' ') : ''}${hLeft} h. Make at least one trade this week to enter.</span></span></div>
       ${lw ? `<div class="pp-lastwin">Last week's winner: <b>${esc(lw.name)}</b> <span class="${dir(lw.ret)}">${pct(lw.ret)}</span></div>` : ''}</div>
     <div class="seg" style="margin:16px 0"><button data-lb="week" class="${week ? 'on' : ''}">This week</button><button data-lb="all" class="${week ? '' : 'on'}">All time</button></div>
-    <section class="panel">${rows.length ? `<table><tbody>${rows.map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td class="num pp-rank">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</td><td><b>${esc(r.name)}</b>${r.me ? ' <span class="chip">You</span>' : ''}</td><td class="t3 small">${week ? r.week_trades + ' trades this week' : r.trades + ' trades'}</td><td class="r num ${dir(week ? r.week_pct : r.pl_pct)}"><b>${pct(week ? r.week_pct : r.pl_pct)}</b></td></tr>`).join('')}</tbody></table>`
+    <section class="panel">${rows.length ? `<table><tbody>${rows.map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td class="pp-rank"><b class="r${i + 1}">${i + 1}</b></td><td><b>${esc(r.name)}</b>${r.me ? ' <span class="chip">You</span>' : ''}</td><td class="t3 small">${week ? r.week_trades + ' trades this week' : r.trades + ' trades'}</td><td class="r num ${dir(week ? r.week_pct : r.pl_pct)}"><b>${pct(week ? r.week_pct : r.pl_pct)}</b></td></tr>`).join('')}</tbody></table>`
       : `<div class="empty">${week ? 'Nobody has traded this week yet. Make a trade to take the lead!' : 'Nobody has traded yet. Be the first!'}</div>`}</section>
     <div class="set" style="margin-top:16px"><div><div class="t">Show me on the leaderboard</div><div class="h">Only your first name and your % return are shown.</div></div><label class="switch"><input type="checkbox" id="pub" ${P.public ? 'checked' : ''}><i></i></label></div>`;
   $$('[data-lb]').forEach(x => x.onclick = () => { lbMode = x.dataset.lb; leaders(v); });
@@ -337,17 +345,17 @@ boot();
 
 
 /* ---------------------------------------------------------------- badges and streaks */
-const BADGE_ICON = { first_trade: '🎯', first_profit: '💰', stop_loss: '🛡️', limit_fill: '⏳', spread: '🧺', two_markets: '🌏', ten_trades: '🔟', fifty_trades: '🏅', up10: '📈', journal5: '📝', streak5: '🔥', weekly_winner: '🏆' };
+const BADGE_SVG = { first_trade: 'target', first_profit: 'coin', stop_loss: 'shield', limit_fill: 'clock', spread: 'grid', two_markets: 'globe', ten_trades: 'list', fifty_trades: 'medal', up10: 'trend', journal5: 'book', streak5: 'flame', weekly_winner: 'trophy' };
 function badgesPanel() {
   const bs = P.badges || [], got = bs.filter(b => b.earned).length;
   return `<section class="panel pp-badges"><div class="panel-h"><h2>Achievements</h2><span class="t3 small">${got} of ${bs.length}</span><div class="spacer"></div>
       ${P.streak ? `<span class="pp-streak" title="Days in a row with at least one trade">${icon('flame')}${P.streak}-day streak</span>` : '<span class="t3 small">Trade today to start a streak</span>'}</div>
-    <div class="pp-badge-grid">${bs.map(b => `<div class="pp-b ${b.earned ? 'on' : ''}" title="${esc(b.desc)}"><span class="e">${BADGE_ICON[b.id] || '⭐'}</span><b>${esc(b.name)}${b.count > 1 ? ' ×' + b.count : ''}</b><span class="t3 small">${esc(b.desc)}</span></div>`).join('')}</div></section>`;
+    <div class="pp-badge-grid">${bs.map(b => `<div class="pp-b ${b.earned ? 'on' : ''}" title="${esc(b.desc)}"><span class="e">${icon(BADGE_SVG[b.id] || 'trophy')}</span><b>${esc(b.name)}${b.count > 1 ? ' ×' + b.count : ''}</b><span class="t3 small">${esc(b.desc)}</span></div>`).join('')}</div></section>`;
 }
 function checkNewBadges() {
   if (!P || !P.badges) return;
   const now = P.badges.filter(b => b.earned).map(b => b.id), seen = (store.get('pp_badges', '') || '').split(',').filter(Boolean);
-  if (store.get('pp_badges', null) !== null) now.filter(id => !seen.includes(id)).forEach(id => { const b = P.badges.find(x => x.id === id); toast(`${BADGE_ICON[id] || '⭐'} New badge: ${b.name}`, b.desc); });
+  if (store.get('pp_badges', null) !== null) now.filter(id => !seen.includes(id)).forEach(id => { const b = P.badges.find(x => x.id === id); toast(`New badge: ${b.name}`, b.desc); });
   store.set('pp_badges', now.join(','));
 }
 
@@ -386,8 +394,8 @@ async function report(v) {
       <div class="pp-stat"><div class="label">Average hold</div><div class="v num">${hold(r.avg_hold_days)}</div><div class="s t3">from first buy to sell</div></div></div>
     <div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
       <section class="panel"><div class="panel-h"><h2>Best and worst sale</h2></div><div class="panel-b">
-        ${r.best ? `<div class="pp-bw"><span>🏆 Best</span><b class="mono">${esc(label(r.best.symbol))}</b><b class="num up">${smoney(r.best.pl, c)}</b></div>` : '<p class="t3">Sell something to see this.</p>'}
-        ${r.worst && r.worst.pl < 0 ? `<div class="pp-bw"><span>💧 Worst</span><b class="mono">${esc(label(r.worst.symbol))}</b><b class="num down">${smoney(r.worst.pl, c)}</b></div>` : ''}</div></section>
+        ${r.best ? `<div class="pp-bw"><span class="up small" style="width:52px">Best</span><b class="mono">${esc(label(r.best.symbol))}</b><b class="num up">${smoney(r.best.pl, c)}</b></div>` : '<p class="t3">Sell something to see this.</p>'}
+        ${r.worst && r.worst.pl < 0 ? `<div class="pp-bw"><span class="down small" style="width:52px">Worst</span><b class="mono">${esc(label(r.worst.symbol))}</b><b class="num down">${smoney(r.worst.pl, c)}</b></div>` : ''}</div></section>
       <section class="panel"><div class="panel-h"><h2>Profit or loss by holding</h2></div><div class="panel-b">${r.by_symbol.length ? r.by_symbol.map(s => `<div class="pp-bw"><b class="mono">${esc(label(s.symbol))}</b><span class="bar"><i class="${s.pl >= 0 ? 'up' : 'down'}" style="width:${Math.min(100, Math.abs(s.pl) / Math.max(...r.by_symbol.map(x => Math.abs(x.pl)), 1) * 100)}%"></i></span><b class="num ${dir(s.pl)}">${smoney(s.pl, c)}</b></div>`).join('') : '<p class="t3">Nothing yet.</p>'}</div></section></div>
     <p class="note">Includes profits you've taken (sold) and ones still on paper (holdings you own now). Practice results don't predict real ones.</p>`;
 }
