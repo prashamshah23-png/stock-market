@@ -138,6 +138,7 @@ function home(v) {
       <div class="pp-stat"><div class="label">Cash to spend</div><div class="v num">${money(a.cash, c)}</div></div>
       <div class="pp-stat"><div class="label">Invested</div><div class="v num">${money(a.invested, c)}</div></div>
       <div class="pp-stat"><div class="label">Today</div><div class="v num ${dir(a.day_pl)}">${smoney(a.day_pl, c)}</div></div>
+      <div class="pp-stat"><div class="label">Highest ever</div><div class="v num">${money(a.peak, c)}</div><div class="s ${a.from_peak_pct > -0.01 ? 'up' : 't3'}">${a.from_peak_pct > -0.01 ? 'That\'s right now!' : `${new Date(a.peak_ts * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' })} · now ${Math.abs(a.from_peak_pct).toFixed(1)}% below`}</div></div>
       <div class="pp-stat"><div class="label">Closed trades</div><div class="v num">${a.wins + a.losses}</div><div class="s t3">${a.wins} won · ${a.losses} lost${a.wins + a.losses ? ` · ${smoney(a.realized, c)}` : ''}</div></div>
     </div>
     ${badgesPanel()}
@@ -146,7 +147,7 @@ function home(v) {
       ${a.positions.length ? `<div class="scroll-x"><table><thead><tr><th class="label">Holding</th><th class="label r">Quantity</th><th class="label r">Avg cost</th><th class="label r">Price</th><th class="label r">Today</th><th class="label r">Value</th><th class="label r">Profit / loss</th><th></th></tr></thead><tbody>
       ${a.positions.map(p => `<tr><td><b class="mono">${esc(label(p.symbol))}</b><div class="t3 small">${esc(p.name)}</div></td><td class="r num">${num(p.qty)}</td><td class="r num">${money(p.avg, c)}</td><td class="r num">${money(p.price, c)}</td>
         <td class="r num ${dir(p.change_pct)}">${pct(p.change_pct)}</td><td class="r num">${money(p.value, c)}</td><td class="r num ${dir(p.pl)}">${smoney(p.pl, c)}<div class="small">${pct(p.pl_pct)}</div></td>
-        <td class="r" style="white-space:nowrap"><a class="btn sm" href="#/trade/${encodeURIComponent(p.symbol)}">Buy / sell</a> <button class="btn sm danger" data-sellall="${esc(p.symbol)}">Sell all</button></td></tr>`).join('')}</tbody></table></div>`
+        <td class="r" style="white-space:nowrap"><a class="btn sm" href="#/trade/${encodeURIComponent(p.symbol)}">Buy / sell</a> <a class="btn sm" href="#/trade/${encodeURIComponent(p.symbol)}" data-stop="${esc(p.symbol)}" title="Sell automatically if the price falls to a level you choose">Stop-loss</a> <button class="btn sm danger" data-sellall="${esc(p.symbol)}">Sell all</button></td></tr>`).join('')}</tbody></table></div>`
       : `<div class="empty"><h3>You don't own anything yet</h3><p>Pick a stock, coin or commodity and make your first practice trade. Not sure what to pick? Look at <a href="/#/opportunities">today's ideas</a> or the <a href="/#/tools/screener">stock finder</a>.</p><a class="btn primary" href="#/trade">Make a trade</a></div>`}</section>
     ${a.orders.length ? `<section class="panel" style="margin-top:20px"><div class="panel-h"><h2>Waiting orders</h2></div><div class="scroll-x"><table><tbody>
       ${a.orders.map(o => `<tr><td><b class="mono">${esc(label(o.symbol))}</b></td><td>${o.type === 'stop' ? 'Stop-loss: sell' : o.side === 'buy' ? 'Buy' : 'Sell'} ${num(o.qty)}</td><td class="t2">when price ${o.side === 'buy' || o.type === 'stop' ? 'falls to' : 'rises to'} <b class="num">${money(o.price, c)}</b></td><td class="t3 small">${new Date(o.ts * 1000).toLocaleDateString()}</td><td class="r"><button class="btn quiet sm" data-cancel="${o.id}">Cancel</button></td></tr>`).join('')}</tbody></table></div></section>` : ''}
@@ -154,10 +155,11 @@ function home(v) {
     ${links()}`;
   bindAcct();
   $$('[data-sellall]').forEach(b => b.onclick = () => sellAll(b.dataset.sellall));
+  $$('[data-stop]').forEach(b => b.onclick = () => { STOP_PRESET = b.dataset.stop; });
   if ($('#sellEvery')) $('#sellEvery').onclick = () => sellAll(null);
   $$('[data-cancel]').forEach(b => b.onclick = async () => { P = await api('/api/paper/cancel', { body: { id: b.dataset.cancel } }); render(true); toast('Order cancelled'); });
   const eq = a.equity.length ? a.equity.map(e => e[1]) : [a.start];
-  lineChart($('#eq'), eq.length === 1 ? [a.start, a.value] : eq.concat(a.value !== eq[eq.length - 1] ? [a.value] : []), a.start, a.equity.map(e => e[0]));
+  lineChart($('#eq'), eq.length === 1 ? [a.start, a.value] : eq.concat(a.value !== eq[eq.length - 1] ? [a.value] : []), a.start, a.equity.map(e => e[0]), v => 'Highest ' + money(v, c));
 }
 
 async function sellAll(sym) {
@@ -170,7 +172,7 @@ async function sellAll(sym) {
 
 /* ---------------------------------------------------------------- charts */
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-function lineChart(cv, vals, base, labels) {
+function lineChart(cv, vals, base, labels, peakLabel) {
   if (!cv || !vals.length) return;
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   cv.width = W * dpr; cv.height = H * dpr;
@@ -182,10 +184,17 @@ function lineChart(cv, vals, base, labels) {
   const grad = g.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, col + '33'); grad.addColorStop(1, col + '00');
   g.beginPath(); vals.forEach((v, i) => i ? g.lineTo(x(i), y(v)) : g.moveTo(x(i), y(v))); g.lineTo(x(vals.length - 1), H); g.lineTo(x(0), H); g.closePath(); g.fillStyle = grad; g.fill();
   g.beginPath(); vals.forEach((v, i) => i ? g.lineTo(x(i), y(v)) : g.moveTo(x(i), y(v))); g.strokeStyle = col; g.lineWidth = 2; g.stroke();
+  if (peakLabel && vals.length > 1) {
+    const mi = vals.indexOf(Math.max(...vals)), px = x(mi), py = y(vals[mi]);
+    g.fillStyle = css('--surface'); g.beginPath(); g.arc(px, py, 5.5, 0, 7); g.fill();
+    g.strokeStyle = css('--text'); g.lineWidth = 2; g.beginPath(); g.arc(px, py, 4, 0, 7); g.stroke();
+    g.font = '600 12px "IBM Plex Mono", monospace'; const t = peakLabel(vals[mi]), tw = g.measureText(t).width;
+    g.fillStyle = css('--text'); g.fillText(t, Math.max(4, Math.min(px - tw / 2, W - tw - 4)), Math.max(14, py - 12));
+  }
 }
 
 /* ---------------------------------------------------------------- trade */
-let Q = null, side = 'buy', otype = 'market', qmode = 'qty';
+let Q = null, side = 'buy', otype = 'market', qmode = 'qty', STOP_PRESET = null;
 function trade(v) {
   v.innerHTML = `<div class="pp-head"><div><h1>Trade</h1><p class="t2">Search for anything: US or Indian stocks (add .NS for NSE, e.g. TCS.NS), crypto like Bitcoin, or commodities like gold.</p></div></div>
     <div class="pp-trade"><section class="panel"><div class="panel-b">
@@ -237,6 +246,13 @@ async function pick(sym) {
     const c = h.c.filter(v => v != null);
     Q = { symbol: tradeSym, price: c[c.length - 1], first: c[0], closes: c };
     if (qmode === 'amt' && whole(tradeSym)) qmode = 'qty';
+    if (STOP_PRESET === tradeSym) {   // came from a holding's Stop-loss button: fill in a sensible order
+      const pos = A().positions.find(p => p.symbol === tradeSym);
+      side = 'sell'; otype = 'stop'; qmode = 'qty';
+      setTimeout(() => { if (pos) $('#qty').value = pos.qty; $('#px').value = (Math.min(pos ? pos.avg : Q.price, Q.price) * 0.92).toFixed(2); paintForm();
+        toast('Stop-loss filled in', 'It will sell all your shares if the price falls 8% below what you paid. Change the price if you like, then press Place.'); }, 0);
+      STOP_PRESET = null;
+    }
   } catch (e) { Q = null; $('#quote').innerHTML = `<div class="formerr">${esc(e.message === 'Unknown symbol' ? `Couldn't find "${tradeSym}". Try the search box.` : e.message)}</div>`; paintForm(); return; }
   paintTradeQuote(); paintForm();
 }

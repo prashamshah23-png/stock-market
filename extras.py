@@ -488,12 +488,19 @@ def paper_state(uid):
                         "change_pct": qq.get("change_pct"), "day_pl": _day_pl(a, s, ps["qty"], px, qq.get("prev_close"))})
         val = a["cash"] + sum(x_["value"] for x_ in pos)
         sells = [t for t in a["trades"] if t["side"] == "sell" and t.get("pl") is not None]
+        peak, peak_ts = a.get("peak", a["start"]), a.get("peak_ts") or a["created"]
+        for d, v in a["equity"]:
+            if v > peak:
+                peak, peak_ts = v, datetime.strptime(d, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
+        if val >= peak:
+            peak, peak_ts = val, time.time()
         out["accounts"][cur] = {"currency": cur, "cash": a["cash"], "start": a["start"], "value": val, "invested": val - a["cash"],
                                 "pl": val - a["start"], "pl_pct": (val / a["start"] - 1) * 100, "day_pl": sum(x_["day_pl"] for x_ in pos),
                                 "positions": sorted(pos, key=lambda x_: -x_["value"]), "orders": a["orders"], "trades": a["trades"][:60],
                                 "equity": a["equity"][-365:], "created": a["created"],
                                 "wins": sum(1 for t in sells if t["pl"] > 0), "losses": sum(1 for t in sells if t["pl"] <= 0),
-                                "realized": sum(t["pl"] for t in sells)}
+                                "realized": sum(t["pl"] for t in sells),
+                                "peak": peak, "peak_ts": peak_ts, "from_peak_pct": (val / peak - 1) * 100 if peak else 0}
     return out
 
 
@@ -569,6 +576,8 @@ def paper_engine():
                     a["equity"].append([day, v])
                 del a["equity"][:-400]
                 a["last_value"] = v
+                if v >= a.get("peak", a["start"]):
+                    a["peak"], a["peak_ts"] = v, time.time()
             S["set_cfg"](uid, cfg)
         rolled.append(uid)
         for cur, o, px, err in fills:

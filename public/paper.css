@@ -18,7 +18,7 @@ body.paper{background:var(--bg)}
 .pp-main{max-width:1160px;margin:0 auto;padding:32px 24px 80px}
 .pp-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}
 .pp-head h1{margin:0 0 4px;font-size:28px;letter-spacing:-.02em}.pp-head p{margin:0}
-.pp-stats{display:grid;grid-template-columns:1.6fr repeat(4,1fr);gap:12px;margin-bottom:20px}
+.pp-stats{display:grid;grid-template-columns:1.5fr repeat(5,1fr);gap:12px;margin-bottom:20px}
 .pp-stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-panel);padding:16px}
 .pp-stat .v{font-size:20px;font-weight:600;margin-top:6px}
 .pp-stat .s{font-size:13px;margin-top:4px}
@@ -114,3 +114,5 @@ tr.me td{background:var(--primary-fill)}
 .pp-snap .wide{grid-column:1/-1;display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--text-2)}
 .pp-hero .examples{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:6px;color:var(--text-2)}
 .pp-hero .examples li{padding-left:14px;border-left:2px solid var(--line)}
+
+@media (max-width:1180px) and (min-width:901px){.pp-stats{grid-template-columns:repeat(3,1fr)}.pp-stat.main{grid-column:span 1}}
