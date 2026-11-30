@@ -88,7 +88,7 @@ function renderAuth(step, ticket) {
 
 /* ---------------------------------------------------------------- shell */
 let P = null, ACCT = store.get('pp_acct', 'USD'), page = 'home', tradeSym = null, timer = 0;
-const PAGES = [['home', 'Dashboard', 'home'], ['trade', 'Trade', 'trade'], ['journal', 'Journal', 'book'], ['report', 'Report', 'chart'], ['leaders', 'Challenges', 'trophy'], ['history', 'History', 'list'], ['how', 'How it works', 'help']];
+const PAGES = [['home', 'Dashboard', 'home'], ['trade', 'Trade', 'trade'], ['orders', 'Orders', 'clock'], ['journal', 'Journal', 'book'], ['report', 'Report', 'chart'], ['leaders', 'Challenges', 'trophy'], ['history', 'History', 'list'], ['how', 'Help', 'help']];
 function shell() {
   root.innerHTML = `<header class="pp-top"><a class="pp-brand" href="#/home">${icon('logo')}StockPulse <span>Paper</span></a>
       <span class="pp-badge">Practice money</span>
@@ -98,7 +98,7 @@ function shell() {
       <span class="pp-me" title="${esc(ME.email)}">${esc((ME.name || '?').slice(0, 1).toUpperCase())}</span></header>
     ${ME.guest ? `<div class="pp-guest">You're trying this as a guest. <a href="/#/account">Save your account</a> to keep your practice money.</div>` : ''}
     <main class="pp-main" id="view"></main>
-    <nav class="pp-tabbar">${PAGES.slice(0, 5).map(([k, l, i]) => `<a href="#/${k}" data-p="${k}">${icon(i)}<span>${l}</span></a>`).join('')}</nav>`;
+    <nav class="pp-tabbar">${PAGES.slice(0, 6).map(([k, l, i]) => `<a href="#/${k}" data-p="${k}">${icon(i)}<span>${l}</span></a>`).join('')}</nav>`;
 }
 function onRoute() {
   const m = location.hash.match(/^#\/(\w+)(?:\/(.+))?/) || [];
@@ -123,6 +123,7 @@ function render(full) {
   else if (page === 'how') how(v);
   else if (page === 'journal') { if (full) journal(v); }
   else if (page === 'report') { if (full) report(v); }
+  else if (page === 'orders') ordersPage(v);
   if (page === 'home' || full) checkNewBadges();
 }
 const A = () => P.accounts[ACCT];
@@ -414,4 +415,36 @@ async function report(v) {
         ${r.worst && r.worst.pl < 0 ? `<div class="pp-bw"><span class="down small" style="width:52px">Worst</span><b class="mono">${esc(label(r.worst.symbol))}</b><b class="num down">${smoney(r.worst.pl, c)}</b></div>` : ''}</div></section>
       <section class="panel"><div class="panel-h"><h2>Profit or loss by holding</h2></div><div class="panel-b">${r.by_symbol.length ? r.by_symbol.map(s => `<div class="pp-bw"><b class="mono">${esc(label(s.symbol))}</b><span class="bar"><i class="${s.pl >= 0 ? 'up' : 'down'}" style="width:${Math.min(100, Math.abs(s.pl) / Math.max(...r.by_symbol.map(x => Math.abs(x.pl)), 1) * 100)}%"></i></span><b class="num ${dir(s.pl)}">${smoney(s.pl, c)}</b></div>`).join('') : '<p class="t3">Nothing yet.</p>'}</div></section></div>
     <p class="note">Includes profits you've taken (sold) and ones still on paper (holdings you own now). Practice results don't predict real ones.</p>`;
+}
+
+
+/* ---------------------------------------------------------------- orders */
+function ordersPage(v) {
+  const all = ['USD', 'INR'].flatMap(c => P.accounts[c].orders.map(o => ({ ...o, acct: c })));
+  const done = ['USD', 'INR'].flatMap(c => P.accounts[c].trades.filter(t => t.how && t.how !== 'market').map(t => ({ ...t, acct: c }))).sort((a, b) => b.ts - a.ts).slice(0, 30);
+  const kind = o => o.type === 'stop' ? 'Stop-loss' : o.side === 'buy' ? 'Buy limit' : 'Sell limit';
+  const when = o => o.side === 'buy' || o.type === 'stop' ? 'falls to' : 'rises to';
+  const dist = o => { if (!o.now) return '<span class="t3">—</span>'; const d = (o.price / o.now - 1) * 100;
+    return `<span class="num">${Math.abs(d) < 0.05 ? 'at the price' : `${Math.abs(d).toFixed(1)}% ${d < 0 ? 'below' : 'above'}`}</span>`; };
+  v.innerHTML = `<div class="pp-head"><div><h1>Orders</h1><p class="t2">Orders waiting for a price, and the ones that have filled. Checked every minute.</p></div><a class="btn primary" href="#/trade">${icon('trade')}New order</a></div>
+    <section class="panel"><div class="panel-h"><h2>Waiting</h2><span class="t3 small">${all.length} open</span></div>
+    ${all.length ? `<div class="scroll-x"><table><thead><tr><th class="label">Order</th><th class="label">Stock</th><th class="label r">Quantity</th><th class="label r">Trigger price</th><th class="label r">Price now</th><th class="label r">Distance</th><th class="label">Placed</th><th></th></tr></thead><tbody>
+      ${all.map(o => `<tr data-oid="${o.id}"><td><span class="chip ${o.type === 'stop' || o.side === 'sell' ? 'down' : 'up'}">${kind(o)}</span><div class="t3 small" style="margin-top:4px">${o.side === 'buy' ? 'Buy' : 'Sell'} when the price ${when(o)}</div>${o.note ? `<div class="t3 small">"${esc(o.note)}"</div>` : ''}</td>
+        <td><b class="mono">${esc(label(o.symbol))}</b><div class="t3 small">${esc(o.name || '')}</div></td>
+        <td class="r"><input class="input num oe" data-k="qty" value="${o.qty}" aria-label="Quantity"></td>
+        <td class="r"><input class="input num oe" data-k="price" value="${(+o.price).toFixed(2)}" aria-label="Trigger price"></td>
+        <td class="r num">${money(o.now, o.acct)}</td><td class="r">${dist(o)}</td>
+        <td class="t3 small">${new Date(o.ts * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' })}</td>
+        <td class="r" style="white-space:nowrap"><button class="btn sm" data-save>Save</button> <button class="btn sm danger" data-cancel="${o.id}">Cancel</button></td></tr>`).join('')}</tbody></table></div>`
+      : `<div class="empty"><h3>No waiting orders</h3><p>Place a <b>limit</b> order to buy only when the price falls to your number, or a <b>stop-loss</b> to sell automatically if it drops. Tip: the <b>Stop-loss</b> button next to each holding on the Dashboard fills one in for you.</p><a class="btn primary" href="#/trade">Place an order</a></div>`}</section>
+    <section class="panel" style="margin-top:20px"><div class="panel-h"><h2>Filled</h2><span class="t3 small">limit, stop-loss and sell-all orders</span></div>
+    ${done.length ? `<div class="scroll-x"><table><tbody>${done.map(t => `<tr><td class="t2 small">${new Date(t.ts * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td>
+      <td><span class="chip ${t.side === 'buy' ? 'up' : 'down'}">${t.how === 'stop' ? 'Stop-loss' : t.how === 'limit' ? (t.side === 'buy' ? 'Buy limit' : 'Sell limit') : 'Sell all'}</span></td>
+      <td><b class="mono">${esc(label(t.symbol))}</b></td><td class="r num">${num(t.qty)} at ${money(t.price, t.acct)}</td><td class="r num ${dir(t.pl)}">${t.pl == null ? '' : smoney(t.pl, t.acct)}</td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="empty" style="padding:24px">Nothing has filled yet.</div>'}</section>
+    <p class="note">Orders are practice only. A waiting order fills at the first price check after the price reaches your trigger, so the fill can be a little different from your number, like on a real broker.</p>`;
+  $$('[data-cancel]', v).forEach(b => b.onclick = async () => { if (!confirm('Cancel this order?')) return; P = await api('/api/paper/cancel', { body: { id: b.dataset.cancel } }); render(true); toast('Order cancelled'); });
+  $$('[data-save]', v).forEach(b => b.onclick = async () => { const tr = b.closest('tr');
+    try { P = await api('/api/paper/order/edit', { body: { id: tr.dataset.oid, qty: $('[data-k="qty"]', tr).value, price: $('[data-k="price"]', tr).value } }); toast('Order updated'); render(true); }
+    catch (e) { toast('Not saved', e.message, 'high'); } });
 }

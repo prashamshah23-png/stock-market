@@ -413,6 +413,30 @@ def paper_post(uid, path, data):
     with cfg_lock:
         cfg = S["get_cfg"](uid)
         p = _paper(cfg)
+        if path == "/api/paper/order/edit":
+            o = next((o for a in (p["USD"], p["INR"]) for o in a["orders"] if o["id"] == data.get("id")), None)
+            if not o:
+                return {"error": "That order already filled or was cancelled"}, 404
+            try:
+                if data.get("price") is not None:
+                    pr = float(data["price"])
+                    if pr <= 0:
+                        raise ValueError
+                    o["price"] = pr
+                if data.get("qty") is not None:
+                    q_ = float(data["qty"])
+                    q_ = int(q_) if _whole_only(o["symbol"]) else round(q_, 6)
+                    if q_ <= 0:
+                        raise ValueError
+                    if o["side"] == "sell":
+                        have = p[paper_acct_of(o["symbol"])]["pos"].get(o["symbol"], {}).get("qty", 0)
+                        if q_ > have + 1e-9:
+                            return {"error": f"You only own {have:g}"}, 400
+                    o["qty"] = q_
+            except (TypeError, ValueError):
+                return {"error": "Enter a price and quantity above zero"}, 400
+            S["set_cfg"](uid, cfg)
+            return paper_state(uid), 200
         if path == "/api/paper/cancel":
             for a in (p["USD"], p["INR"]):
                 a["orders"] = [o for o in a["orders"] if o["id"] != data.get("id")]
@@ -474,7 +498,7 @@ def _value(a, qs):
 def paper_state(uid):
     cfg = S["get_cfg"](uid)
     p = _paper(cfg)
-    syms = list({s for cur in PAPER_START for s in p[cur]["pos"]})
+    syms = list({s for cur in PAPER_START for s in p[cur]["pos"]} | {o["symbol"] for cur in PAPER_START for o in p[cur]["orders"]})
     qs = live_quotes(syms)
     out = {"public": p["public"], "accounts": {}, "badges": _badges(p), "streak": _streak(p)}
     for cur in PAPER_START:
@@ -496,7 +520,9 @@ def paper_state(uid):
             peak, peak_ts = val, time.time()
         out["accounts"][cur] = {"currency": cur, "cash": a["cash"], "start": a["start"], "value": val, "invested": val - a["cash"],
                                 "pl": val - a["start"], "pl_pct": (val / a["start"] - 1) * 100, "day_pl": sum(x_["day_pl"] for x_ in pos),
-                                "positions": sorted(pos, key=lambda x_: -x_["value"]), "orders": a["orders"], "trades": a["trades"][:60],
+                                "positions": sorted(pos, key=lambda x_: -x_["value"]),
+                                "orders": [{**o, "now": (qs.get(o["symbol"]) or {}).get("price"), "name": o.get("name") or (qs.get(o["symbol"]) or {}).get("name")} for o in a["orders"]],
+                                "trades": a["trades"][:60],
                                 "equity": a["equity"][-365:], "created": a["created"],
                                 "wins": sum(1 for t in sells if t["pl"] > 0), "losses": sum(1 for t in sells if t["pl"] <= 0),
                                 "realized": sum(t["pl"] for t in sells),
