@@ -88,7 +88,7 @@ function renderAuth(step, ticket) {
 
 /* ---------------------------------------------------------------- shell */
 let P = null, ACCT = store.get('pp_acct', 'USD'), page = 'home', tradeSym = null, timer = 0;
-const PAGES = [['home', 'Dashboard', 'home'], ['trade', 'Trade', 'trade'], ['orders', 'Orders', 'clock'], ['journal', 'Journal', 'book'], ['report', 'Report', 'chart'], ['leaders', 'Challenges', 'trophy'], ['history', 'History', 'list'], ['how', 'Help', 'help']];
+const PAGES = [['home', 'Dashboard', 'home'], ['trade', 'Trade', 'trade'], ['orders', 'Orders', 'clock'], ['leaders', 'Challenges', 'trophy'], ['replay', 'Replay', 'rewind'], ['journal', 'Journal', 'book'], ['report', 'Report', 'chart'], ['history', 'History', 'list'], ['how', 'Help', 'help']];
 function shell() {
   root.innerHTML = `<header class="pp-top"><a class="pp-brand" href="#/home">${icon('logo')}StockPulse <span>Paper</span></a>
       <span class="pp-badge">Practice money</span>
@@ -98,13 +98,18 @@ function shell() {
       <span class="pp-me" title="${esc(ME.email)}">${esc((ME.name || '?').slice(0, 1).toUpperCase())}</span></header>
     ${ME.guest ? `<div class="pp-guest">You're trying this as a guest. <a href="/#/account">Save your account</a> to keep your practice money.</div>` : ''}
     <main class="pp-main" id="view"></main>
-    <nav class="pp-tabbar">${PAGES.slice(0, 6).map(([k, l, i]) => `<a href="#/${k}" data-p="${k}">${icon(i)}<span>${l}</span></a>`).join('')}</nav>`;
+    <nav class="pp-tabbar">${PAGES.slice(0, 5).map(([k, l, i]) => `<a href="#/${k}" data-p="${k}">${icon(i)}<span>${l}</span></a>`).join('')}<button type="button" class="pp-moreb" id="ppMore" aria-expanded="false">${icon('dots')}<span>More</span></button></nav>
+    <div class="pp-moremenu hidden" id="ppMoreMenu">${PAGES.slice(5).map(([k, l, i]) => `<a href="#/${k}" data-p="${k}">${icon(i)}<span>${l}</span></a>`).join('')}</div>`;
+  $('#ppMore').onclick = e => { e.stopPropagation(); const m = $('#ppMoreMenu'); m.classList.toggle('hidden'); $('#ppMore').setAttribute('aria-expanded', !m.classList.contains('hidden')); };
+  document.addEventListener('click', () => $('#ppMoreMenu')?.classList.add('hidden'));
 }
 function onRoute() {
   const m = location.hash.match(/^#\/(\w+)(?:\/(.+))?/) || [];
   page = PAGES.some(p => p[0] === m[1]) ? m[1] : 'home';
   if (page === 'trade' && m[2]) tradeSym = decodeURIComponent(m[2]).toUpperCase();
+  if (page === 'leaders' && m[2] && m[2].startsWith('join/')) pendingJoin = m[2].slice(5).toUpperCase().replace(/[^A-Z0-9]/g, '');
   $$('[data-p]').forEach(a => a.classList.toggle('on', a.dataset.p === page));
+  $('#ppMore')?.classList.toggle('on', PAGES.slice(5).some(p => p[0] === page)); $('#ppMoreMenu')?.classList.add('hidden');
   render(true);
   scrollTo(0, 0);
 }
@@ -124,6 +129,7 @@ function render(full) {
   else if (page === 'journal') { if (full) journal(v); }
   else if (page === 'report') { if (full) report(v); }
   else if (page === 'orders') ordersPage(v);
+  else if (page === 'replay') { if (full || !$('#rpView')) replay(v); }
   if (page === 'home' || full) checkNewBadges();
 }
 const A = () => P.accounts[ACCT];
@@ -204,12 +210,16 @@ function trade(v) {
       <div id="quote"></div></div></section>
     <section class="panel"><form class="panel-b" id="tForm">
       <div class="seg pp-side"><button type="button" data-side="buy">Buy</button><button type="button" data-side="sell">Sell</button></div>
-      <label class="field"><span>Order type</span><select class="input" id="otype"><option value="market">Market: buy or sell now at the current price</option><option value="limit">Limit: only at a price I choose</option><option value="stop">Stop-loss: sell if the price falls to…</option></select></label>
+      <label class="field"><span>Order type</span><select class="input" id="otype"><option value="market">Market: buy or sell now at the current price</option><option value="limit">Limit: only at a price I choose</option><option value="stop">Stop-loss: sell if the price falls to…</option><option value="bracket">Bracket: buy now, with a target and a stop-loss</option></select></label>
       <label class="field hidden" id="pxRow"><span id="pxLbl">Price</span><input class="input num" id="px" type="number" step="any" min="0"></label>
+      <div class="pp-br hidden" id="brRow"><div class="pp-br2"><label class="field"><span>Take profit at <span class="t3">(target)</span></span><input class="input num" id="brT" type="number" step="any" min="0"></label>
+        <label class="field"><span>Cut the loss at <span class="t3">(stop-loss)</span></span><input class="input num" id="brS" type="number" step="any" min="0"></label></div>
+        <p class="t3 small" id="brHelp">Buys now. Then whichever price is reached first sells all of these shares, and the other order is cancelled.</p></div>
       <div class="seg" id="qmode" style="margin-bottom:10px"><button type="button" data-q="qty">Quantity</button><button type="button" data-q="amt">Amount of money</button></div>
       <label class="field"><span id="qLbl">How many</span><input class="input num" id="qty" type="number" step="any" min="0" placeholder="e.g. 5"></label>
       <button type="button" class="pp-max hidden" id="maxBtn"></button>
       <label class="field"><span>Why are you making this trade? <span class="t3">(optional, goes in your journal)</span></span><textarea class="input" id="note" rows="2" maxlength="300" placeholder="e.g. Results were strong and the price dipped"></textarea></label>
+      <label class="pp-costs"><input type="checkbox" id="costsOn"><span><b>Charge real-life costs</b><span class="t3 small">Brokerage, taxes and exchange fees, like a real broker. Makes your profit true to life.</span></span></label>
       <div class="pp-est" id="est"></div>
       <button class="btn primary wide" id="go" disabled>Choose something to trade</button>
       <p class="t3 small" style="margin:12px 0 0">Want alerts when it hits your price? <a href="/">Add it to your StockPulse watchlist</a>. Practice money only. Real prices from Yahoo Finance (some delayed ~15 min). Market orders fill straight away, even when the market is closed, at the last price.</p>
@@ -222,14 +232,19 @@ function trade(v) {
   inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); pick(inp.value.trim().toUpperCase()); } };
   inp.onblur = () => setTimeout(() => sug.classList.add('hidden'), 150);
   $$('[data-pick]').forEach(b => b.onclick = () => pick(b.dataset.pick));
-  $$('[data-side]').forEach(b => b.onclick = () => { side = b.dataset.side; if (side === 'buy' && otype === 'stop') otype = 'market'; paintForm(); });
+  $$('[data-side]').forEach(b => b.onclick = () => { side = b.dataset.side; if ((side === 'buy' && otype === 'stop') || (side === 'sell' && otype === 'bracket')) otype = 'market'; paintForm(); });
   $$('[data-q]').forEach(b => b.onclick = () => { qmode = b.dataset.q; paintForm(); });
-  $('#otype').onchange = e => { otype = e.target.value; if (otype === 'stop') side = 'sell'; paintForm(); };
-  $('#qty').oninput = paintForm; $('#px').oninput = paintForm;
+  $('#otype').onchange = e => { otype = e.target.value; if (otype === 'stop') side = 'sell'; if (otype === 'bracket') { side = 'buy'; presetBracket(true); } paintForm(); };
+  $('#qty').oninput = paintForm; $('#px').oninput = paintForm; $('#brT').oninput = paintForm; $('#brS').oninput = paintForm;
+  $('#costsOn').checked = !!P.costs;
+  $('#costsOn').onchange = async e => { try { P = await api('/api/paper/costs', { body: { on: e.target.checked } }); toast(e.target.checked ? 'Real-life costs are on' : 'Real-life costs are off', e.target.checked ? 'Each trade now pays brokerage, taxes and fees, shown before you place it.' : 'Trades are free again.'); } catch (x) { e.target.checked = !e.target.checked; toast('Not changed', x.message, 'high'); } paintForm(); };
   $('#maxBtn').onclick = () => { const a = A(), pos = Q && a.positions.find(p => p.symbol === Q.symbol);
     qmode = 'qty';
     if (side === 'sell' && pos) $('#qty').value = pos.qty;
-    else if (side === 'buy' && Q) { const px = otype === 'market' ? Q.live || Q.price : +$('#px').value || Q.live; $('#qty').value = whole(Q.symbol) ? Math.floor(a.cash / px) : Math.floor(a.cash / px * 1e6) / 1e6; }
+    else if (side === 'buy' && Q) { const px = otype === 'market' || otype === 'bracket' ? Q.live || Q.price : +$('#px').value || Q.live;
+      let q = whole(Q.symbol) ? Math.floor(a.cash / px) : Math.floor(a.cash / px * 1e6) / 1e6;
+      if (P.costs) { if (whole(Q.symbol)) { while (q > 0 && q * px + charges(ACCT, Q.symbol, 'buy', q, px).total > a.cash) q--; } else q = Math.floor(a.cash / (px * 1.0025) * 1e6) / 1e6; }
+      $('#qty').value = q; }
     paintForm(); };
   $('#tForm').onsubmit = submit;
   paintForm();
@@ -267,7 +282,7 @@ function paintTradeQuote() {
   lineChart($('#qc'), Q.closes.concat([live]), Q.first);
 }
 function orderQty() {
-  const n = +$('#qty').value || 0, px = otype === 'market' ? Q?.live || Q?.price : +$('#px').value || Q?.live || 0;
+  const n = +$('#qty').value || 0, px = otype === 'market' || otype === 'bracket' ? Q?.live || Q?.price : +$('#px').value || Q?.live || 0;
   if (!Q || !px) return 0;
   const q = qmode === 'amt' ? n / px : n;
   return whole(Q.symbol) ? Math.floor(q) : Math.round(q * 1e6) / 1e6;
@@ -278,30 +293,40 @@ function paintForm() {
   $('#otype').value = otype;
   $$('[data-q]').forEach(b => { b.classList.toggle('on', b.dataset.q === qmode); });
   $('#qLbl').textContent = qmode === 'amt' ? `How much money (${SYM[ACCT]})` : (Q && whole(Q.symbol) ? 'How many shares (whole numbers)' : 'How many');
-  $('#pxRow').classList.toggle('hidden', otype === 'market');
+  $('#pxRow').classList.toggle('hidden', otype === 'market' || otype === 'bracket');
+  $('#brRow').classList.toggle('hidden', otype !== 'bracket');
+  if (otype === 'bracket') presetBracket(false);
   $('#pxLbl').textContent = otype === 'stop' ? 'Sell if the price falls to' : side === 'buy' ? 'Buy when the price falls to' : 'Sell when the price rises to';
   const go = $('#go'), est = $('#est'), mb = $('#maxBtn');
   const posNow = Q && A().positions.find(p => p.symbol === Q.symbol);
   mb.classList.toggle('hidden', !Q || (side === 'sell' && !posNow));
   mb.textContent = side === 'sell' ? `Sell all ${posNow ? num(posNow.qty) : ''}` : 'Use all my cash';
   if (!Q) { go.disabled = true; go.textContent = 'Choose something to trade'; est.innerHTML = ''; return; }
-  const q = orderQty(), px = otype === 'market' ? Q.live || Q.price : +$('#px').value, a = A(), pos = a.positions.find(p => p.symbol === Q.symbol);
-  const total = q * (px || 0);
+  const q = orderQty(), px = otype === 'market' || otype === 'bracket' ? Q.live || Q.price : +$('#px').value, a = A(), pos = a.positions.find(p => p.symbol === Q.symbol);
+  const ch = P.costs && q && px ? charges(ACCT, Q.symbol, side, q, px) : null;
+  const total = q * (px || 0) + (ch ? (side === 'buy' ? ch.total : -ch.total) : 0);
   let warn = '';
-  if (side === 'buy' && total > a.cash) warn = `That's more than your ${money(a.cash, ACCT)} cash.`;
+  if (side === 'buy' && total > a.cash) warn = `That's more than your ${money(a.cash, ACCT)} cash${ch ? ' (including costs)' : ''}.`;
+  if (otype === 'bracket' && q && px) { const t = +$('#brT').value, s = +$('#brS').value;
+    if (!(t > px)) warn = `The target must be above today's price (${money(px, ACCT)}).`;
+    else if (!(s > 0 && s < px)) warn = `The stop-loss must be below today's price (${money(px, ACCT)}).`;
+    else $('#brHelp').innerHTML = `Buys now at about ${money(px, ACCT)}. Sells all of them at <b class="up">${money(t, ACCT)}</b> (${pct((t / px - 1) * 100)}, about ${smoney((t - px) * q, ACCT)}) or at <b class="down">${money(s, ACCT)}</b> (${pct((s / px - 1) * 100)}, about ${smoney((s - px) * q, ACCT)}), whichever comes first. The other order is then cancelled.`; }
   if (side === 'sell' && q > (pos?.qty || 0)) warn = `You only own ${num(pos?.qty || 0)}.`;
   if (qmode === 'amt' && whole(Q.symbol) && q === 0 && +$('#qty').value) warn = "That's not enough for one whole share.";
-  est.innerHTML = q && px ? `<div><span class="t2">${side === 'buy' ? 'You pay' : 'You get'} about</span><b class="num">${money(total, ACCT)}</b></div><div><span class="t2">Quantity</span><b class="num">${num(q)}</b></div>${warn ? `<div class="formerr">${esc(warn)}</div>` : ''}` : '';
+  est.innerHTML = q && px ? `<div><span class="t2">${side === 'buy' ? 'You pay' : 'You get'} about</span><b class="num">${money(total, ACCT)}</b></div><div><span class="t2">Quantity</span><b class="num">${num(q)}</b></div>
+    ${ch ? `<div title="${esc(ch.parts.map(p => p[0] + ': ' + money(p[1], ACCT)).join('\n'))}"><span class="t2">Costs ${side === 'buy' ? 'included' : 'taken off'}</span><b class="num">${money(ch.total, ACCT)}</b></div><div class="pp-chg t3 small">${ch.parts.map(p => `${esc(p[0])} ${money(p[1], ACCT)}`).join(' · ')}</div>` : ''}
+    ${warn ? `<div class="formerr">${esc(warn)}</div>` : ''}` : '';
   go.disabled = !q || !px || !!warn;
-  go.textContent = !q ? 'Enter an amount' : otype === 'market' ? `${side === 'buy' ? 'Buy' : 'Sell'} ${num(q)} ${label(Q.symbol)}` : `Place ${otype === 'stop' ? 'stop-loss' : 'limit'} order`;
+  go.textContent = !q ? 'Enter an amount' : otype === 'bracket' ? `Buy ${num(q)} ${label(Q.symbol)} with target and stop-loss` : otype === 'market' ? `${side === 'buy' ? 'Buy' : 'Sell'} ${num(q)} ${label(Q.symbol)}` : `Place ${otype === 'stop' ? 'stop-loss' : 'limit'} order`;
 }
 async function submit(e) {
   e.preventDefault();
   const go = $('#go'); go.disabled = true;
   try {
-    const r = await api('/api/paper/order', { body: { symbol: Q.symbol, side, type: otype, qty: orderQty(), price: otype === 'market' ? undefined : +$('#px').value, note: $('#note').value.trim() } });
+    const r = await api('/api/paper/order', { body: { symbol: Q.symbol, side, type: otype, qty: orderQty(), price: otype === 'market' || otype === 'bracket' ? undefined : +$('#px').value, note: $('#note').value.trim(),
+      target: otype === 'bracket' ? +$('#brT').value : undefined, stop: otype === 'bracket' ? +$('#brS').value : undefined } });
     P = r; toast(r.message, 'Practice trade, not real money.');
-    $('#qty').value = ''; $('#note').value = ''; paintTradeQuote(); paintForm(); checkNewBadges();
+    $('#qty').value = ''; $('#note').value = ''; if (otype === 'bracket') { $('#brT').value = ''; $('#brS').value = ''; } paintTradeQuote(); paintForm(); checkNewBadges();
   } catch (x) { toast('Order not placed', x.message, 'high'); go.disabled = false; }
 }
 
@@ -310,18 +335,18 @@ const links = () => `<footer class="pp-links"><span>Also in StockPulse:</span><a
 function history_(v) {
   const a = A(), c = ACCT;
   v.innerHTML = `<div class="pp-head"><div><h1>Trade history</h1><p class="t2">Every practice trade in this account.</p></div>${acctSwitch()}</div>
-    <section class="panel"><div class="panel-h"><h2>${a.trades.length} trades</h2><div class="spacer"></div><a class="btn sm" href="/api/export/paper.csv">${icon('dl')}Excel</a></div>
-    ${a.trades.length ? `<div class="scroll-x"><table><thead><tr><th class="label">When</th><th class="label">What</th><th class="label r">Quantity</th><th class="label r">Price</th><th class="label r">Total</th><th class="label r">Profit / loss</th></tr></thead><tbody>
+    <section class="panel"><div class="panel-h"><h2>${a.trades.length} trades</h2>${a.fees ? `<span class="t3 small">Costs paid: ${money(a.fees, c)}</span>` : ''}<div class="spacer"></div><a class="btn sm" href="/api/export/paper.csv">${icon('dl')}Excel</a></div>
+    ${a.trades.length ? `<div class="scroll-x"><table><thead><tr><th class="label">When</th><th class="label">What</th><th class="label r">Quantity</th><th class="label r">Price</th><th class="label r">Total</th><th class="label r">Costs</th><th class="label r">Profit / loss</th></tr></thead><tbody>
     ${a.trades.map(t => `<tr><td class="small t2">${new Date(t.ts * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td>
-      <td><span class="chip ${t.side === 'buy' ? 'up' : 'down'}">${t.side === 'buy' ? 'Bought' : 'Sold'}</span> <b class="mono">${esc(label(t.symbol))}</b>${t.how !== 'market' ? ` <span class="t3 small">(${t.how === 'stop' ? 'stop-loss' : 'limit'})</span>` : ''}</td>
-      <td class="r num">${num(t.qty)}</td><td class="r num">${money(t.price, c)}</td><td class="r num">${money(t.total, c)}</td><td class="r num ${dir(t.pl)}">${t.pl == null ? '' : smoney(t.pl, c)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No trades yet.</div>'}</section>
+      <td><span class="chip ${t.side === 'buy' ? 'up' : 'down'}">${t.side === 'buy' ? 'Bought' : 'Sold'}</span> <b class="mono">${esc(label(t.symbol))}</b>${t.how !== 'market' ? ` <span class="t3 small">(${{ stop: 'stop-loss', limit: 'limit', bracket: 'bracket' }[t.how] || esc(t.how)})</span>` : ''}</td>
+      <td class="r num">${num(t.qty)}</td><td class="r num">${money(t.price, c)}</td><td class="r num">${money(t.total, c)}</td><td class="r num t3">${t.fees ? money(t.fees, c) : '—'}</td><td class="r num ${dir(t.pl)}">${t.pl == null ? '' : smoney(t.pl, c)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No trades yet.</div>'}</section>
     <section class="panel" style="margin-top:20px"><div class="panel-b"><h3 style="margin-top:0">Start over</h3><p class="t2">Wipe this account and get a fresh ${money(a.start, c, 0)}. This can't be undone.</p><button class="btn danger" id="reset">Reset the ${c === 'INR' ? 'India' : 'US'} account</button></div></section>`;
   bindAcct();
   $('#reset').onclick = async () => { if (!confirm('Reset this practice account? All its trades and holdings will be cleared.')) return; P = await api('/api/paper/reset', { body: { account: ACCT } }); render(true); toast('Account reset', 'Fresh practice money is ready.'); };
 }
 let lbMode = 'week';
 async function leaders(v) {
-  v.innerHTML = `<div class="pp-head"><div><h1>Challenges</h1><p class="t2">Each week, whoever grows their practice money the most wins a badge. First names only.</p></div>${acctSwitch()}</div><div id="lb"><div class="empty">Loading…</div></div>`;
+  v.innerHTML = `<div class="pp-head"><div><h1>Challenges</h1><p class="t2">Each week, whoever grows their practice money the most wins a badge. First names only. Want to compete with just your friends? <a href="#leagues" id="toLeagues">Start a friends league</a>.</p></div>${acctSwitch()}</div><div id="lb"><div class="empty">Loading…</div></div>`;
   bindAcct();
   let b; try { b = await api('/api/paper/leaderboard'); } catch { return; }
   const week = lbMode === 'week', rows = (week ? b[ACCT + '_week'] : b[ACCT]) || [], lw = b[ACCT + '_last_winner'];
@@ -332,7 +357,9 @@ async function leaders(v) {
     <div class="seg" style="margin:16px 0"><button data-lb="week" class="${week ? 'on' : ''}">This week</button><button data-lb="all" class="${week ? '' : 'on'}">All time</button></div>
     <section class="panel">${rows.length ? `<table><tbody>${rows.map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td class="pp-rank"><b class="r${i + 1}">${i + 1}</b></td><td><b>${esc(r.name)}</b>${r.me ? ' <span class="chip">You</span>' : ''}</td><td class="t3 small">${week ? r.week_trades + ' trades this week' : r.trades + ' trades'}</td><td class="r num ${dir(week ? r.week_pct : r.pl_pct)}"><b>${pct(week ? r.week_pct : r.pl_pct)}</b></td></tr>`).join('')}</tbody></table>`
       : `<div class="empty">${week ? 'Nobody has traded this week yet. Make a trade to take the lead!' : 'Nobody has traded yet. Be the first!'}</div>`}</section>
-    <div class="set" style="margin-top:16px"><div><div class="t">Show me on the leaderboard</div><div class="h">Only your first name and your % return are shown.</div></div><label class="switch"><input type="checkbox" id="pub" ${P.public ? 'checked' : ''}><i></i></label></div>`;
+    <div class="set" style="margin-top:16px"><div><div class="t">Show me on the leaderboard</div><div class="h">Only your first name and your % return are shown.</div></div><label class="switch"><input type="checkbox" id="pub" ${P.public ? 'checked' : ''}><i></i></label></div>
+    <div id="leagues"></div>`;
+  loadLeagues();
   $$('[data-lb]').forEach(x => x.onclick = () => { lbMode = x.dataset.lb; leaders(v); });
   $('#pub').onchange = async e => { P = await api('/api/paper/public', { body: { public: e.target.checked } }); toast(e.target.checked ? "You're on the leaderboard" : "You're hidden from the leaderboard"); };
 }
@@ -422,7 +449,7 @@ async function report(v) {
 function ordersPage(v) {
   const all = ['USD', 'INR'].flatMap(c => P.accounts[c].orders.map(o => ({ ...o, acct: c })));
   const done = ['USD', 'INR'].flatMap(c => P.accounts[c].trades.filter(t => t.how && t.how !== 'market').map(t => ({ ...t, acct: c }))).sort((a, b) => b.ts - a.ts).slice(0, 30);
-  const kind = o => o.type === 'stop' ? 'Stop-loss' : o.side === 'buy' ? 'Buy limit' : 'Sell limit';
+  const kind = o => o.oco ? (o.bracket === 'target' ? 'Bracket target' : 'Bracket stop') : o.type === 'stop' ? 'Stop-loss' : o.side === 'buy' ? 'Buy limit' : 'Sell limit';
   const when = o => o.side === 'buy' || o.type === 'stop' ? 'falls to' : 'rises to';
   const dist = o => { if (!o.now) return '<span class="t3">—</span>'; const d = (o.price / o.now - 1) * 100;
     return `<span class="num">${Math.abs(d) < 0.05 ? 'at the price' : `${Math.abs(d).toFixed(1)}% ${d < 0 ? 'below' : 'above'}`}</span>`; };
@@ -439,7 +466,7 @@ function ordersPage(v) {
       : `<div class="empty"><h3>No waiting orders</h3><p>Place a <b>limit</b> order to buy only when the price falls to your number, or a <b>stop-loss</b> to sell automatically if it drops. Tip: the <b>Stop-loss</b> button next to each holding on the Dashboard fills one in for you.</p><a class="btn primary" href="#/trade">Place an order</a></div>`}</section>
     <section class="panel" style="margin-top:20px"><div class="panel-h"><h2>Filled</h2><span class="t3 small">limit, stop-loss and sell-all orders</span></div>
     ${done.length ? `<div class="scroll-x"><table><tbody>${done.map(t => `<tr><td class="t2 small">${new Date(t.ts * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td>
-      <td><span class="chip ${t.side === 'buy' ? 'up' : 'down'}">${t.how === 'stop' ? 'Stop-loss' : t.how === 'limit' ? (t.side === 'buy' ? 'Buy limit' : 'Sell limit') : 'Sell all'}</span></td>
+      <td><span class="chip ${t.side === 'buy' ? 'up' : 'down'}">${t.how === 'stop' ? 'Stop-loss' : t.how === 'limit' ? (t.side === 'buy' ? 'Buy limit' : 'Sell limit') : t.how === 'bracket' ? 'Bracket buy' : 'Sell all'}</span></td>
       <td><b class="mono">${esc(label(t.symbol))}</b></td><td class="r num">${num(t.qty)} at ${money(t.price, t.acct)}</td><td class="r num ${dir(t.pl)}">${t.pl == null ? '' : smoney(t.pl, t.acct)}</td></tr>`).join('')}</tbody></table></div>`
       : '<div class="empty" style="padding:24px">Nothing has filled yet.</div>'}</section>
     <p class="note">Orders are practice only. A waiting order fills at the first price check after the price reaches your trigger, so the fill can be a little different from your number, like on a real broker.</p>`;
@@ -448,3 +475,219 @@ function ordersPage(v) {
     try { P = await api('/api/paper/order/edit', { body: { id: tr.dataset.oid, qty: $('[data-k="qty"]', tr).value, price: $('[data-k="price"]', tr).value } }); toast('Order updated'); render(true); }
     catch (e) { toast('Not saved', e.message, 'high'); } });
 }
+
+
+/* ---------------------------------------------------------------- icons used by the new pages */
+Object.assign(I, { dots: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+  rewind: '<path d="M11 18 3 12l8-6zM21 18l-8-6 8-6z"/>', users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6 6 0 0 1 3.5 6"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>' });
+
+/* ---------------------------------------------------------------- real-life costs (same formula as the server) */
+function charges(cur, sym, side, qty, px) {
+  const v = qty * px; let parts;
+  if (cur === 'INR') { const brok = Math.min(20, v * 0.001), exch = v * 0.0000297, sebi = v * 0.000001;
+    parts = [['Brokerage', brok], ['STT', v * 0.001], ['Exchange charges', exch], ['SEBI fee', sebi], ['Stamp duty', side === 'buy' ? v * 0.00015 : 0], ['GST', 0.18 * (brok + exch + sebi)], ['Depository charge', side === 'sell' ? 15.93 : 0]]; }
+  else if (/-USD$/.test(sym)) parts = [['Exchange fee (0.1%)', v * 0.001]];
+  else if (/=F$/.test(sym)) parts = [['Broker fee (0.05%)', v * 0.0005]];
+  else parts = [['Commission', 0]].concat(side === 'sell' ? [['SEC fee', v * 0.0000278], ['FINRA fee', Math.min(qty * 0.000166, 8.3)]] : []);
+  parts = parts.map(([n, x]) => [n, Math.round(x * 100) / 100]).filter(p => p[1] > 0 || p[0] === 'Commission');
+  return { total: parts.reduce((t, p) => t + p[1], 0), parts };
+}
+function presetBracket(force) {
+  if (!Q) return; const px = Q.live || Q.price, t = $('#brT'), s = $('#brS'); if (!t) return;
+  const dp = px >= 100 ? 2 : px >= 1 ? 2 : 6;
+  if (force || !t.value) t.value = (px * 1.10).toFixed(dp);
+  if (force || !s.value) s.value = (px * 0.95).toFixed(dp);
+}
+
+/* ---------------------------------------------------------------- friends leagues */
+let LG = null, pendingJoin = null;
+async function loadLeagues() {
+  const tl = $('#toLeagues'); if (tl) tl.onclick = e => { e.preventDefault(); $('#leagues')?.scrollIntoView({ behavior: 'smooth' }); setTimeout(() => $('#lgNew input')?.focus(), 400); };
+  try { LG = await api('/api/paper/leagues'); } catch { return; }
+  if (pendingJoin) {
+    const code = pendingJoin; pendingJoin = null; history.replaceState(null, '', '#/leaders');
+    if (!LG.some(l => l.code === code) && confirm(`Join the friends league with code ${code}?`)) {
+      try { const r = await api('/api/paper/league/join', { body: { code } }); LG = r.leagues; toast('You joined the league', 'Your practice returns now show on its leaderboard.'); }
+      catch (e) { toast('Could not join', e.message, 'high'); }
+    }
+  }
+  paintLeagues();
+}
+function paintLeagues() {
+  const box = $('#leagues'); if (!box || !LG) return;
+  const week = lbMode === 'week';
+  box.innerHTML = `<div class="pp-lhead"><h2>${icon('users')}Friends leagues</h2><p class="t2">A private leaderboard for you and the people you invite: classmates, family, the office. Share the code or the link; anyone with a StockPulse account can join. Scores use the ${ACCT === 'INR' ? 'India' : 'US'} account and the ${week ? 'This week' : 'All time'} view chosen above.</p></div>
+    ${LG.map(l => { const rows = l.board[ACCT] ? [...l.board[ACCT]].sort((a, b) => week ? b.week_pct - a.week_pct : b.pl_pct - a.pl_pct) : [];
+      return `<section class="panel pp-league"><div class="panel-h"><h2>${esc(l.name)}</h2><span class="t3 small">${l.members} ${l.members === 1 ? 'member' : 'members'}</span><div class="spacer"></div>
+        <span class="pp-code mono" title="Invite code">${esc(l.code)}</span><button class="btn sm" data-lcopy="${esc(l.code)}">${icon('copy')}Invite</button><button class="btn sm quiet" data-lleave="${esc(l.code)}">Leave</button></div>
+        <table><tbody>${rows.map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td class="pp-rank"><b class="r${i + 1}">${i + 1}</b></td><td><b>${esc(r.name)}</b>${r.me ? ' <span class="chip">You</span>' : ''}${r.owner ? ' <span class="t3 small">started it</span>' : ''}</td>
+          <td class="t3 small">${(week ? r.week_trades : r.trades) ? (week ? r.week_trades : r.trades) + ((week ? r.week_trades : r.trades) === 1 ? ' trade' : ' trades') + (week ? ' this week' : '') : 'no trades yet'}</td><td class="r num ${dir(week ? r.week_pct : r.pl_pct)}"><b>${pct(week ? r.week_pct : r.pl_pct)}</b></td></tr>`).join('')}</tbody></table>
+        ${l.members < 2 ? `<div class="t3 small" style="padding:12px 16px">Just you so far. Press <b>Invite</b> and send the link to your friends.</div>` : ''}</section>`; }).join('')}
+    <section class="panel"><div class="panel-b pp-lforms">
+      <form id="lgNew"><label class="field"><span>Start a league</span><input class="input" name="name" maxlength="40" placeholder="e.g. Class 10B, Office, Family" required></label><button class="btn primary">Create</button></form>
+      <form id="lgJoin"><label class="field"><span>Join with a code</span><input class="input mono" name="code" maxlength="8" placeholder="e.g. K7M2QX" autocapitalize="characters" required></label><button class="btn">Join</button></form></div></section>`;
+  $('#lgNew').onsubmit = async e => { e.preventDefault(); try { const r = await api('/api/paper/league/create', { body: { name: e.target.name.value } }); LG = r.leagues; paintLeagues(); toast('League created', `Invite code ${r.joined}. Press Invite to share the link.`); } catch (x) { toast('Not created', x.message, 'high'); } };
+  $('#lgJoin').onsubmit = async e => { e.preventDefault(); try { const r = await api('/api/paper/league/join', { body: { code: e.target.code.value } }); LG = r.leagues; paintLeagues(); toast('You joined the league'); } catch (x) { toast('Could not join', x.message, 'high'); } };
+  $$('[data-lleave]', box).forEach(b => b.onclick = async () => { if (!confirm('Leave this league? You can rejoin later with the code.')) return; const r = await api('/api/paper/league/leave', { body: { code: b.dataset.lleave } }); LG = r.leagues; paintLeagues(); });
+  $$('[data-lcopy]', box).forEach(b => b.onclick = async () => {
+    const l = LG.find(x => x.code === b.dataset.lcopy), url = `${location.origin}/paper#/leaders/join/${l.code}`, text = `Join my practice-trading league "${l.name}" on StockPulse (pretend money, real prices). Code: ${l.code}`;
+    if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title: 'StockPulse league', text, url }); return; } catch {} }
+    try { await navigator.clipboard.writeText(text + '\n' + url); toast('Invite link copied', 'Paste it into WhatsApp or anywhere.'); } catch { prompt('Copy this invite link:', url); }
+  });
+}
+
+/* ---------------------------------------------------------------- replay: practise on the past */
+const yearAgo = () => { const d = new Date(Date.now() - 365 * 864e5); return d.toISOString().slice(0, 10); };
+const RP_SCEN = [
+  { id: 'covid', name: 'The 2020 crash', date: '2020-02-14', blurb: 'February 2020. Markets are at record highs and there is news of a new virus spreading. What would you do?', USD: ['SPY', 'AAPL', 'ZM', 'DAL'], INR: ['NIFTYBEES.NS', 'RELIANCE.NS', 'INDIGO.NS', 'DMART.NS'] },
+  { id: 'gfc', name: 'The 2008 crisis', date: '2008-08-01', blurb: 'August 2008. House prices are falling and some banks are in trouble. Can you protect your money?', USD: ['SPY', 'JPM', 'AAPL', 'GE'], INR: ['RELIANCE.NS', 'SBIN.NS', 'ICICIBANK.NS', 'TCS.NS'] },
+  { id: 'bull', name: 'The 2020–21 rally', date: '2020-11-02', blurb: 'November 2020. Vaccines are close and markets are starting to climb. How much can you make?', USD: ['SPY', 'TSLA', 'NVDA', 'AMZN'], INR: ['NIFTYBEES.NS', 'TATASTEEL.NS', 'INFY.NS', 'ADANIENT.NS'] },
+  { id: 'year', name: 'One year ago', date: null, blurb: 'Start exactly a year ago and step through the past twelve months, day by day.', USD: ['SPY', 'AAPL', 'NVDA', 'MSFT'], INR: ['NIFTYBEES.NS', 'RELIANCE.NS', 'TCS.NS', 'HDFCBANK.NS'] },
+];
+const RP_START = { USD: 10000, INR: 100000 };
+let RP = null, RPD = {}, rpSaveT = 0;
+const fmtD = d => new Date(d + 'T00:00:00').toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+const rpAxis = () => RPD[RP.syms[0]].d;
+const rpDate = () => rpAxis()[RP.i];
+function rpIdx(sym, date) { const d = RPD[sym].d; let lo = 0, hi = d.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (d[m] <= date) { r = m; lo = m + 1; } else hi = m - 1; } return r; }
+const rpPx = (sym, date = rpDate()) => { const i = rpIdx(sym, date); return i < 0 ? null : RPD[sym].c[i]; };
+const rpValue = (date = rpDate()) => RP.cash + Object.entries(RP.pos).reduce((t, [s, p]) => t + p.qty * (rpPx(s, date) || p.avg), 0);
+function rpSave() { clearTimeout(rpSaveT); rpSaveT = setTimeout(() => api('/api/paper/replay', { body: { state: RP } }).catch(() => {}), 500); P.replay = RP; }
+async function rpLoad(syms, start) {
+  const res = await Promise.allSettled(syms.map(s => api(`/api/replay/history?s=${encodeURIComponent(s)}&start=${start}`)));
+  const bad = [];
+  res.forEach((r, i) => r.status === 'fulfilled' ? RPD[syms[i]] = r.value : bad.push(`${label(syms[i])}: ${r.reason.message}`));
+  return bad;
+}
+async function replay(v) {
+  v.innerHTML = '<div id="rpView"><div class="empty">Loading replay…</div></div>';
+  const saved = P.replay;
+  if (saved && !saved.done && saved.syms && saved.syms.length) {
+    RP = saved; const bad = await rpLoad(RP.syms.filter(s => !RPD[s]), RP.start);
+    if (bad.length && !RPD[RP.syms[0]]) { $('#rpView').innerHTML = `<div class="empty"><h3>Couldn't load your replay</h3><p>${esc(bad.join(' · '))}</p><button class="btn" id="rpRetry">Try again</button> <button class="btn quiet" id="rpDrop">Start a new one</button></div>`;
+      $('#rpRetry').onclick = () => replay(v); $('#rpDrop').onclick = () => { P.replay = null; RP = null; rpSave(); replay(v); }; return; }
+    RP.syms = RP.syms.filter(s => RPD[s]); rpGame(); return;
+  }
+  rpSetup(saved && saved.done ? saved : null);
+}
+function rpSetup(last) {
+  const box = $('#rpView'); if (!box) return;
+  const today = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+  box.innerHTML = `<div class="pp-head"><div><h1>Replay</h1><p class="t2">Go back in time with ${money(RP_START[ACCT], ACCT, 0)} of pretend money. Prices move forward one day at a time, exactly as they really did, and you can't see what's coming, just like back then.</p></div>${acctSwitch()}</div>
+    ${last ? rpSummary(last) : ''}
+    <div class="rp-scen">${RP_SCEN.map(s => `<button class="rp-card" data-scen="${s.id}"><span class="t3 small">${fmtD(s.date || yearAgo())}</span><b>${s.name}</b><span class="t2">${s.blurb}</span><span class="rp-syms mono small">${s[ACCT].map(x => esc(label(x))).join(' · ')}</span><span class="rp-go">Start ${icon('rewind')}</span></button>`).join('')}</div>
+    <section class="panel" style="margin-top:20px"><form class="panel-b rp-custom" id="rpCustom"><h3 style="margin:0 0 12px">Or pick your own date and stocks</h3>
+      <div class="rp-cf"><label class="field"><span>Start date</span><input type="date" class="input" name="date" min="2000-01-03" max="${today}" required></label>
+      <label class="field"><span>Up to 4 ${ACCT === 'INR' ? 'Indian stocks' : 'stocks or coins'}, separated by commas</span><input class="input" name="syms" placeholder="${ACCT === 'INR' ? 'e.g. TCS.NS, INFY.NS, SBIN.NS' : 'e.g. AAPL, MSFT, BTC-USD'}" required></label>
+      <button class="btn primary">Start</button></div><div class="formerr hidden" id="rpErr"></div></form></section>
+    <p class="note">Trades happen at that day's closing price. Replays last up to 3 years from the start date (or until today). Your normal practice accounts aren't touched.</p>`;
+  bindAcct();
+  $$('[data-scen]', box).forEach(b => b.onclick = () => { const s = RP_SCEN.find(x => x.id === b.dataset.scen); rpStart(s[ACCT], s.date || yearAgo(), s.name); });
+  $('#rpCustom').onsubmit = e => { e.preventDefault(); const f = e.target, err = $('#rpErr');
+    let syms = [...new Set(f.syms.value.toUpperCase().split(/[,\s]+/).filter(Boolean))].slice(0, 4);
+    if (ACCT === 'INR') syms = syms.map(s => /\.(NS|BO)$/.test(s) ? s : s + '.NS');
+    const wrong = syms.filter(s => acctOf(s) !== ACCT);
+    if (wrong.length) { err.textContent = `${wrong.join(', ')} ${wrong.length > 1 ? "aren't" : "isn't"} in the ${ACCT === 'INR' ? 'India' : 'US'} game. Switch the account at the top to play with ${ACCT === 'INR' ? 'US stocks' : 'Indian stocks'}.`; err.classList.remove('hidden'); return; }
+    rpStart(syms, f.date.value, 'My replay'); };
+  $$('[data-again]', box).forEach(b => b.onclick = () => rpStart(last.syms, last.start, last.name));
+}
+async function rpStart(syms, start, name) {
+  const box = $('#rpView'); const err = $('#rpErr');
+  $$('.rp-card, #rpCustom button').forEach(b => b.disabled = true);
+  toast('Setting up your replay…', 'Getting the old prices.');
+  const bad = await rpLoad(syms.filter(s => !RPD[s] || RPD[s]._start !== start), start);
+  syms.forEach(s => { if (RPD[s]) RPD[s]._start = start; });
+  const ok = syms.filter(s => RPD[s] && RPD[s]._start === start && !bad.some(b => b.startsWith(label(s) + ':')));
+  if (!ok.length) { $$('.rp-card, #rpCustom button').forEach(b => b.disabled = false); if (err) { err.textContent = bad.join(' · '); err.classList.remove('hidden'); } else toast("Couldn't start", bad.join(' · '), 'high'); return; }
+  if (bad.length) toast('Some stocks were left out', bad.join(' · '), 'high');
+  const i = RPD[ok[0]].d.findIndex(d => d >= start);
+  RP = { v: 1, cur: ACCT, name, syms: ok, start: RPD[ok[0]].d[i], i, cash: RP_START[ACCT], startCash: RP_START[ACCT], pos: {}, trades: [], hist: [], done: false };
+  RP.hist.push([rpDate(), RP.cash]);
+  rpSave(); if (box) rpGame();
+}
+function rpStep(n) {
+  const ax = rpAxis(), end = ax.length - 1;
+  const to = Math.min(end, RP.i + n);
+  for (let k = RP.i + 1; k <= to; k++) RP.hist.push([ax[k], Math.round(rpValue(ax[k]) * 100) / 100]);
+  if (RP.hist.length > 800) RP.hist = RP.hist.filter((_, j) => j % 2 === 0 || j > RP.hist.length - 200);
+  RP.i = to;
+  if (RP.i >= end) { RP.done = true; toast('That\'s the end of the replay', ax[end] >= new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10) ? 'You\'ve caught up with today.' : 'Replays last up to 3 years.'); }
+  rpSave(); rpGame();
+}
+function rpTrade(sym, side, qty) {
+  const px = rpPx(sym); if (!px) return toast('No price that day', '', 'high');
+  qty = whole(sym) ? Math.floor(qty) : Math.round(qty * 1e6) / 1e6;
+  if (!(qty > 0)) return toast('Enter how many', whole(sym) ? 'Stocks are bought in whole shares.' : '', 'high');
+  const p = RP.pos[sym];
+  if (side === 'buy') {
+    if (qty * px > RP.cash + 1e-6) return toast('Not enough cash', `That needs ${money(qty * px, RP.cur)} and you have ${money(RP.cash, RP.cur)}.`, 'high');
+    RP.cash -= qty * px;
+    if (p) { p.avg = (p.avg * p.qty + qty * px) / (p.qty + qty); p.qty += qty; } else RP.pos[sym] = { qty, avg: px };
+  } else {
+    if (!p || p.qty + 1e-9 < qty) return toast('You don\'t own that many', `You own ${num(p ? p.qty : 0)}.`, 'high');
+    RP.cash += qty * px; p.qty -= qty;
+    RP.trades.unshift({ d: rpDate(), s: sym, side, q: qty, p: px, pl: (px - p.avg) * qty });
+    if (p.qty <= 1e-9) delete RP.pos[sym];
+    RP.trades.length = Math.min(RP.trades.length, 200); rpSave(); return rpGame();
+  }
+  RP.trades.unshift({ d: rpDate(), s: sym, side, q: qty, p: px }); RP.trades.length = Math.min(RP.trades.length, 200);
+  if (RP.hist.length && RP.hist[RP.hist.length - 1][0] === rpDate()) RP.hist[RP.hist.length - 1][1] = rpValue();
+  rpSave(); rpGame();
+}
+function rpHold() { const s = RP.syms[0], p0 = rpPx(s, RP.start), p1 = rpPx(s); return p0 && p1 ? RP.startCash / p0 * p1 : null; }
+function rpSummary(r) {
+  const saved = RP; RP = r;
+  let html = '';
+  try {
+    if (!r.syms.every(s => RPD[s])) {
+      const last = r.hist[r.hist.length - 1] || [r.start, r.startCash], ret = (last[1] / r.startCash - 1) * 100;
+      html = `<section class="panel rp-sum"><div class="panel-b"><div class="t3 small">Your last replay · ${esc(r.name || '')}</div><h2>${money(r.startCash, r.cur, 0)} became <span class="${dir(ret)}">${money(last[1], r.cur)}</span> (${pct(ret)})</h2>
+        <p class="t2">${fmtD(r.start)} to ${fmtD(last[0])}, ${r.trades.length} trades.</p><button class="btn" data-again>Play it again</button></div></section>`;
+    } else {
+      const val = rpValue(), ret = (val / r.startCash - 1) * 100, hold = rpHold(), hret = hold ? (hold / r.startCash - 1) * 100 : null;
+      const sells = r.trades.filter(t => t.pl != null), best = [...sells].sort((a, b) => b.pl - a.pl)[0], worst = [...sells].sort((a, b) => a.pl - b.pl)[0];
+      html = `<section class="panel rp-sum"><div class="panel-b"><div class="t3 small">Replay finished · ${esc(r.name || '')}</div>
+        <h2>${money(r.startCash, r.cur, 0)} became <span class="${dir(ret)}">${money(val, r.cur)}</span> (${pct(ret)})</h2>
+        <p class="t2">From ${fmtD(r.start)} to ${fmtD(rpDate())}, ${r.trades.length} trade${r.trades.length === 1 ? '' : 's'}.</p>
+        ${hold ? `<p>If you had put everything into <b>${esc(label(r.syms[0]))}</b> on day one and done nothing: <b class="num ${dir(hret)}">${money(hold, r.cur)}</b> (${pct(hret)}). ${ret > hret + 0.05 ? '<b class="up">You beat it.</b>' : ret < hret - 0.05 ? '<b class="down">Doing nothing would have done better</b>, which happens to most traders.' : 'You matched it.'}</p>` : ''}
+        ${best && best.pl > 0 ? `<p class="t2">Best sale: ${esc(label(best.s))} on ${fmtD(best.d)}, <span class="up">${smoney(best.pl, r.cur)}</span>.</p>` : ''}
+        ${worst && worst.pl < 0 ? `<p class="t2">Worst sale: ${esc(label(worst.s))} on ${fmtD(worst.d)}, <span class="down">${smoney(worst.pl, r.cur)}</span>.</p>` : ''}
+        <button class="btn" data-again>Play it again</button></div></section>`;
+    }
+  } finally { RP = saved; }
+  return html;
+}
+function rpGame() {
+  const box = $('#rpView'); if (!box || !RP) return;
+  if (RP.done) { const last = RP; rpSetup(last); return; }
+  const c = RP.cur, D = rpDate(), val = rpValue(), ret = (val / RP.startCash - 1) * 100, hold = rpHold(), hret = hold ? (hold / RP.startCash - 1) * 100 : null;
+  const days = RP.i - rpAxis().indexOf(RP.start);
+  box.innerHTML = `<div class="pp-head rp-head"><div><div class="t3 small">Replay · ${esc(RP.name || '')} · day ${days + 1}</div><h1 class="rp-date">${fmtD(D)}</h1><p class="t2">Started ${fmtD(RP.start)} with ${money(RP.startCash, c, 0)}. Use the buttons to move time forward.</p></div>
+      <div class="rp-steps"><button class="btn" data-step="1">Next day</button><button class="btn" data-step="5">Next week</button><button class="btn primary" data-step="21">Next month ${icon('rewind')}</button><button class="btn quiet" id="rpEnd">End</button></div></div>
+    <div class="pp-stats rp-stats"><div class="pp-stat main"><div class="label">Your money</div><div class="v num">${money(val, c)}</div><div class="s ${dir(ret)}">${pct(ret)} since you started</div></div>
+      <div class="pp-stat"><div class="label">Cash</div><div class="v num">${money(RP.cash, c)}</div></div>
+      <div class="pp-stat"><div class="label">If you'd just held ${esc(label(RP.syms[0]))}</div><div class="v num">${hold ? money(hold, c) : '—'}</div><div class="s ${dir(hret)}">${pct(hret)}</div></div></div>
+    <div class="rp-grid">${RP.syms.map((s, k) => { const px = rpPx(s), i = rpIdx(s, D), prev = i > 0 ? RPD[s].c[i - 1] : px, p0 = rpPx(s, RP.start), p = RP.pos[s];
+      return `<section class="panel rp-sym"><div class="panel-h"><div style="min-width:0"><b class="mono">${esc(label(s))}</b><div class="t3 small rp-nm">${esc(RPD[s].name || s)}</div></div><div class="spacer"></div>
+        <div class="r"><b class="num">${money(px, c)}</b><div class="small num ${dir(px - prev)}">${pct((px / prev - 1) * 100)} that day</div></div></div>
+        <canvas class="pp-chart sm" id="rpc${k}"></canvas>
+        <div class="panel-b"><div class="small t2">Since you started: <b class="num ${dir(px - p0)}">${pct((px / p0 - 1) * 100)}</b>${p ? ` · You own <b class="num">${num(p.qty)}</b> worth ${money(p.qty * px, c)} (<span class="${dir(px - p.avg)}">${smoney((px - p.avg) * p.qty, c)}</span>)` : ''}</div>
+        <div class="rp-tr"><input class="input num" data-rq="${esc(s)}" type="number" min="0" step="any" placeholder="How many" aria-label="How many ${esc(label(s))}">
+          <button class="btn sm" data-rmax="${esc(s)}">Max</button><button class="btn sm primary" data-rb="${esc(s)}">Buy</button><button class="btn sm danger" data-rs="${esc(s)}"${p ? '' : ' disabled'}>Sell</button></div></div></section>`; }).join('')}</div>
+    <section class="panel" style="margin-top:20px"><div class="panel-h"><h2>Your money over time</h2></div><div class="panel-b"><canvas class="pp-chart" id="rpEq"></canvas></div></section>
+    <section class="panel" style="margin-top:20px"><div class="panel-h"><h2>Your trades</h2><span class="t3 small">at each day's closing price</span></div>
+      ${RP.trades.length ? `<div class="scroll-x"><table><tbody>${RP.trades.slice(0, 40).map(t => `<tr><td class="t2 small">${fmtD(t.d)}</td><td><span class="chip ${t.side === 'buy' ? 'up' : 'down'}">${t.side === 'buy' ? 'Bought' : 'Sold'}</span> <b class="mono">${esc(label(t.s))}</b></td>
+        <td class="r num">${num(t.q)} at ${money(t.p, c)}</td><td class="r num ${dir(t.pl)}">${t.pl == null ? '' : smoney(t.pl, c)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty" style="padding:24px">No trades yet. Buy something, then move time forward and see what happens.</div>'}</section>
+    <p class="note">Tip: the right-arrow key moves forward one day. Your replay is saved, so you can come back to it later.</p>`;
+  RP.syms.forEach((s, k) => { const i = rpIdx(s, D), a = Math.max(0, i - 120), vals = RPD[s].c.slice(a, i + 1); lineChart($('#rpc' + k), vals, rpPx(s, RP.start) >= Math.min(...vals) && rpPx(s, RP.start) <= Math.max(...vals) ? rpPx(s, RP.start) : vals[0]); });
+  lineChart($('#rpEq'), RP.hist.map(h => h[1]).concat(RP.hist.length < 2 ? [val] : []), RP.startCash, null, v => 'Highest ' + money(v, c));
+  $$('[data-step]', box).forEach(b => b.onclick = () => rpStep(+b.dataset.step));
+  $('#rpEnd').onclick = () => { if (!confirm('End this replay and see how you did?')) return; RP.done = true; rpSave(); rpGame(); };
+  const qv = s => +($(`[data-rq="${CSS.escape(s)}"]`, box).value);
+  $$('[data-rb]', box).forEach(b => b.onclick = () => rpTrade(b.dataset.rb, 'buy', qv(b.dataset.rb)));
+  $$('[data-rs]', box).forEach(b => b.onclick = () => rpTrade(b.dataset.rs, 'sell', qv(b.dataset.rs)));
+  $$('[data-rmax]', box).forEach(b => b.onclick = () => { const s = b.dataset.rmax, px = rpPx(s), inp = $(`[data-rq="${CSS.escape(s)}"]`, box);
+    inp.value = RP.pos[s] && !(RP.cash >= px) ? RP.pos[s].qty : whole(s) ? Math.floor(RP.cash / px) : Math.floor(RP.cash / px * 1e6) / 1e6; inp.focus(); });
+}
+addEventListener('keydown', e => { if (page === 'replay' && RP && !RP.done && $('#rpView .rp-steps') && e.key === 'ArrowRight' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); rpStep(1); } });

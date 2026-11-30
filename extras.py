@@ -3,7 +3,7 @@ StockPulse extra features: portfolio, paper trading, screener, fundamentals, cur
 Telegram alerts, weekly report, insider / bulk deals, two-step login, CSV export and most-watched.
 Loaded by server.py with `extras.setup(globals())` so it can use the server's helpers directly.
 """
-import json, time, threading, secrets, hmac, hashlib, base64, struct, urllib.request, urllib.parse, http.cookiejar, csv, io
+import json, re, time, threading, secrets, hmac, hashlib, base64, struct, urllib.request, urllib.parse, http.cookiejar, csv, io
 from datetime import datetime, timezone, timedelta
 from concurrent.futures import ThreadPoolExecutor
 
@@ -303,33 +303,55 @@ def _paper(cfg):
     return p
 
 
+def _charges(cur, sym, side, qty, price):
+    """Roughly what a real broker would charge for this trade. Returns (total, [(name, amount), ...])."""
+    v = qty * price
+    mk = S["market_of"](sym)
+    if cur == "INR":
+        brok = min(20.0, v * 0.001)                 # most discount brokers: Rs 20 or 0.1%, whichever is lower
+        exch = v * 0.0000297                        # NSE transaction charge
+        sebi = v * 0.000001                         # SEBI fee
+        parts = [("Brokerage", brok), ("STT (securities transaction tax)", v * 0.001), ("Exchange charges", exch), ("SEBI fee", sebi),
+                 ("Stamp duty", v * 0.00015 if side == "buy" else 0.0), ("GST (18% on brokerage and charges)", 0.18 * (brok + exch + sebi)),
+                 ("Depository charge", 15.93 if side == "sell" else 0.0)]
+    elif mk == "CRYPTO":
+        parts = [("Exchange fee (0.1%)", v * 0.001)]
+    elif mk == "US":
+        parts = [("Commission", 0.0)] + ([("SEC fee", v * 0.0000278), ("FINRA trading fee", min(qty * 0.000166, 8.30))] if side == "sell" else [])
+    else:
+        parts = [("Broker fee (0.05%)", v * 0.0005)]
+    parts = [(n, round(x_, 2)) for n, x_ in parts if x_ or n == "Commission"]
+    return round(sum(x_ for _, x_ in parts), 2), parts
+
+
 def _fill(a, cur, sym, side, qty, price, why="market", note=""):
     """Apply a trade to an account. Returns an error string or None."""
     cost = qty * price
+    fee = _charges(cur, sym, side, qty, price)[0] if a.get("costs") else 0.0
     pos = a["pos"].get(sym)
     if side == "buy":
-        if cost > a["cash"] + 1e-6:
-            return f"Not enough cash: this needs {S['fmt'](cost, cur)} and you have {S['fmt'](a['cash'], cur)}"
-        a["cash"] -= cost
+        if cost + fee > a["cash"] + 1e-6:
+            return f"Not enough cash: this needs {S['fmt'](cost + fee, cur)} and you have {S['fmt'](a['cash'], cur)}"
+        a["cash"] -= cost + fee
         if pos:
             tot = pos["qty"] + qty
-            pos["avg"] = (pos["avg"] * pos["qty"] + cost) / tot
+            pos["avg"] = (pos["avg"] * pos["qty"] + cost + fee) / tot
             pos["qty"] = round(tot, 6)
         else:
-            a["pos"][sym] = {"qty": round(qty, 6), "avg": price, "since": time.time()}
+            a["pos"][sym] = {"qty": round(qty, 6), "avg": (cost + fee) / qty, "since": time.time()}
         pl = None
         held = None
     else:
         if not pos or pos["qty"] + 1e-9 < qty:
             return f"You only have {pos['qty'] if pos else 0:g} of {sym}"
-        a["cash"] += cost
-        pl = (price - pos["avg"]) * qty
+        a["cash"] += cost - fee
+        pl = (price - pos["avg"]) * qty - fee
         held = time.time() - pos.get("since", time.time())
         pos["qty"] = round(pos["qty"] - qty, 6)
         if pos["qty"] <= 1e-9:
             a["pos"].pop(sym)
     a["trades"].insert(0, {"id": secrets.token_hex(4), "ts": time.time(), "symbol": sym, "side": side, "qty": qty, "price": price,
-                           "total": cost, "pl": pl, "how": why, "held": held, "note": str(note or "")[:300]})
+                           "total": cost, "pl": pl, "how": why, "held": held, "note": str(note or "")[:300], "fees": round(fee, 2)})
     del a["trades"][300:]
     return None
 
@@ -361,7 +383,7 @@ def paper_order(uid, data):
     sym = str(data.get("symbol", "")).strip().upper()
     side = data.get("side")
     typ = data.get("type", "market")
-    if not S["SYMBOL_RE"].match(sym) or side not in ("buy", "sell") or typ not in ("market", "limit", "stop"):
+    if not S["SYMBOL_RE"].match(sym) or side not in ("buy", "sell") or typ not in ("market", "limit", "stop", "bracket"):
         return {"error": "Check the order details"}, 400
     if S["market_of"](sym) == "FX":
         return {"error": "Currencies can't be paper-traded yet. Try stocks, crypto or commodities."}, 400
@@ -382,7 +404,29 @@ def paper_order(uid, data):
     with cfg_lock:
         cfg = S["get_cfg"](uid)
         a = _paper(cfg)[cur]
-        if typ == "market":
+        if typ == "bracket":
+            try:
+                tgt, stp = float(data.get("target")), float(data.get("stop"))
+            except (TypeError, ValueError):
+                return {"error": "Enter a target price and a stop-loss price"}, 400
+            if side != "buy":
+                return {"error": "A bracket order starts with a buy"}, 400
+            if not tgt > price:
+                return {"error": f"The target must be above today's price ({S['fmt'](price, cur)})"}, 400
+            if not 0 < stp < price:
+                return {"error": f"The stop-loss must be below today's price ({S['fmt'](price, cur)})"}, 400
+            if len(a["orders"]) >= 49:
+                return {"error": "Too many open orders"}, 400
+            err = _fill(a, cur, sym, "buy", qty, price, "bracket", data.get("note", ""))
+            if err:
+                return {"error": err}, 400
+            gid = secrets.token_hex(4)
+            for kind, otyp, px in (("target", "limit", tgt), ("stop", "stop", stp)):
+                a["orders"].append({"id": secrets.token_hex(4), "ts": time.time(), "symbol": sym, "side": "sell", "qty": qty, "type": otyp,
+                                    "note": "", "price": px, "name": q_.get("name"), "oco": gid, "bracket": kind})
+            msg = (f"Bought {qty:g} {sym} at {S['fmt'](price, cur)}. It sells automatically at {S['fmt'](tgt, cur)} (target) "
+                   f"or {S['fmt'](stp, cur)} (stop-loss), whichever comes first")
+        elif typ == "market":
             err = _fill(a, cur, sym, side, qty, price, note=data.get("note", ""))
             if err:
                 return {"error": err}, 400
@@ -410,6 +454,25 @@ def paper_order(uid, data):
 def paper_post(uid, path, data):
     if path == "/api/paper/order":
         return paper_order(uid, data)
+    if path.startswith("/api/paper/league/"):
+        return league_post(uid, path, data)
+    if path == "/api/paper/replay":
+        st = data.get("state")
+        if st is not None and (not isinstance(st, dict) or len(json.dumps(st)) > 60000):
+            return {"error": "Replay is too big to save"}, 400
+        with cfg_lock:
+            cfg = S["get_cfg"](uid)
+            _paper(cfg)["replay"] = st
+            S["set_cfg"](uid, cfg)
+        return {"ok": True}, 200
+    if path == "/api/paper/costs":
+        with cfg_lock:
+            cfg = S["get_cfg"](uid)
+            p = _paper(cfg)
+            for cur in PAPER_START:
+                p[cur]["costs"] = bool(data.get("on"))
+            S["set_cfg"](uid, cfg)
+        return paper_state(uid), 200
     with cfg_lock:
         cfg = S["get_cfg"](uid)
         p = _paper(cfg)
@@ -500,7 +563,7 @@ def paper_state(uid):
     p = _paper(cfg)
     syms = list({s for cur in PAPER_START for s in p[cur]["pos"]} | {o["symbol"] for cur in PAPER_START for o in p[cur]["orders"]})
     qs = live_quotes(syms)
-    out = {"public": p["public"], "accounts": {}, "badges": _badges(p), "streak": _streak(p)}
+    out = {"public": p["public"], "accounts": {}, "badges": _badges(p), "streak": _streak(p), "costs": bool(p["USD"].get("costs")), "replay": p.get("replay")}
     for cur in PAPER_START:
         a = p[cur]
         pos = []
@@ -526,7 +589,8 @@ def paper_state(uid):
                                 "equity": a["equity"][-365:], "created": a["created"],
                                 "wins": sum(1 for t in sells if t["pl"] > 0), "losses": sum(1 for t in sells if t["pl"] <= 0),
                                 "realized": sum(t["pl"] for t in sells),
-                                "peak": peak, "peak_ts": peak_ts, "from_peak_pct": (val / peak - 1) * 100 if peak else 0}
+                                "peak": peak, "peak_ts": peak_ts, "from_peak_pct": (val / peak - 1) * 100 if peak else 0,
+                                "fees": round(sum(t.get("fees") or 0 for t in a["trades"]), 2)}
     return out
 
 
@@ -587,7 +651,8 @@ def paper_engine():
                         keep.append(o); continue
                     err = _fill(a, cur, o["symbol"], o["side"], o["qty"], px, o["type"], o.get("note", ""))
                     fills.append((cur, o, px, err))
-                a["orders"] = keep
+                done = {o["oco"] for c_, o, _, e_ in fills if c_ == cur and o.get("oco") and not e_}
+                a["orders"] = [o for o in keep if o.get("oco") not in done]   # the other half of a filled bracket
                 v = round(_value(a, qs), 2)
                 wk = _week_id()
                 w = a.get("week") or {}
@@ -610,7 +675,8 @@ def paper_engine():
             title = (f"Paper order cancelled: {o['side']} {o['qty']:g} {o['symbol']}" if err else
                      f"Paper trade filled: {'bought' if o['side'] == 'buy' else 'sold'} {o['qty']:g} {o['symbol']}")
             S["fire"](uid, f"paper|{o['id']}", o["symbol"], "paper", title,
-                      err or f"{'Stop-loss' if o['type'] == 'stop' else 'Limit'} order filled at {S['fmt'](px, cur)}. Practice money only.",
+                      err or (f"Bracket {'target' if o.get('bracket') == 'target' else 'stop-loss'} hit at {S['fmt'](px, cur)}, so the other half was cancelled. Practice money only."
+                              if o.get("oco") else f"{'Stop-loss' if o['type'] == 'stop' else 'Limit'} order filled at {S['fmt'](px, cur)}. Practice money only."),
                       "info", settings=cfg["settings"])
 
 
@@ -1578,3 +1644,251 @@ def extras_engine():
         S["_safe"](send_weekly)
         S["_safe"](S["flush_digests"])
         time.sleep(30)
+
+
+
+# ------------------------------------------------------------------ similar stocks
+def similar(sym):
+    def make():
+        j = S["http_json"](f"https://query2.finance.yahoo.com/v6/finance/recommendationsbysymbol/{urllib.parse.quote(sym)}")
+        res = ((j.get("finance") or {}).get("result") or [{}])[0]
+        recs = [r["symbol"] for r in res.get("recommendedSymbols") or [] if S["SYMBOL_RE"].match(str(r.get("symbol", "")))][:6]
+        qs = live_quotes(recs)
+        base = (S["_quiet"](ex_fundamentals, sym) or {}) if not re.search(r"(=[FX]|-USD)$|^\^", sym) else {}
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            funds = dict(zip(recs, ex.map(lambda s: (S["_quiet"](ex_fundamentals, s) or {}) if base.get("industry") else {}, recs)))
+        out = []
+        for s in recs:
+            qq = qs.get(s)
+            if not qq:
+                continue
+            fd = funds.get(s) or {}
+            out.append({"symbol": s, "name": fd.get("name") or qq.get("name") or s, "price": qq["price"], "currency": qq.get("currency"),
+                        "change_pct": qq.get("change_pct"), "industry": fd.get("industry"), "pe": fd.get("pe"), "market_cap": fd.get("market_cap"),
+                        "same": bool(base.get("industry")) and fd.get("industry") == base.get("industry"),
+                        "same_sector": bool(base.get("sector")) and fd.get("sector") == base.get("sector")})
+        out.sort(key=lambda r: (not r["same"], not r["same_sector"]))
+        return {"symbol": sym, "industry": base.get("industry"), "sector": base.get("sector"), "items": out}
+    return cached(("similar", sym), 3 * 3600, make)
+
+
+# ------------------------------------------------------------------ compare stocks side by side
+def compare(syms):
+    def one(sym):
+        d = S["get_daily"](sym, 1800)
+        b = [x_ for x_ in d.get("bars") or [] if x_.get("c")]
+        if len(b) < 5:
+            return {"symbol": sym, "error": "No price history"}
+        c = [x_["c"] for x_ in b]
+        md = S["state"]["market_data"].get(sym) or {}
+        lq = S["_quiet"](live_quote, sym) or {}
+        price = md.get("price") or lq.get("price") or c[-1]
+        ret = lambda n: (price / c[-1 - n] - 1) * 100 if len(c) > n else None
+        yr = c[-253:]
+        rets = [yr[i] / yr[i - 1] - 1 for i in range(1, len(yr))]
+        mu = sum(rets) / len(rets)
+        vol = (sum((r - mu) ** 2 for r in rets) / max(1, len(rets) - 1)) ** 0.5 * (252 ** 0.5) * 100
+        peak, dd = yr[0], 0.0
+        for v in yr:
+            peak = max(peak, v)
+            dd = min(dd, v / peak - 1)
+        f = (S["_quiet"](ex_fundamentals, sym) or {}) if not re.search(r"(=[FX]|-USD)$|^\^", sym) else {}
+        m = d.get("meta") or {}
+        step = max(1, len(yr) // 120)
+        return {"symbol": sym, "name": f.get("name") or md.get("name") or lq.get("name") or m.get("shortName") or sym,
+                "currency": f.get("currency") or m.get("currency") or lq.get("currency"), "price": price,
+                "change_pct": md.get("change_pct") if md.get("change_pct") is not None else lq.get("change_pct"),
+                "r1m": ret(21), "r6m": ret(126), "r1y": ret(252), "r2y": (price / c[0] - 1) * 100,
+                "vol": vol, "drawdown": dd * 100, "high52": max(yr), "low52": min(yr),
+                "pe": f.get("pe"), "fwd_pe": f.get("fwd_pe"), "market_cap": f.get("market_cap"), "div_yield": f.get("div_yield"),
+                "revenue_growth": f.get("revenue_growth"), "profit_margin": f.get("profit_margin"), "roe": f.get("roe"),
+                "debt_to_equity": f.get("debt_to_equity"), "beta": f.get("beta"), "rating": f.get("rating"), "analysts": f.get("analysts"),
+                "target_mean": f.get("target_mean"), "sector": f.get("sector"), "industry": f.get("industry"),
+                "series": [round(v / yr[0] * 100, 2) for v in yr[::step]] + [round(price / yr[0] * 100, 2)],
+                "dates": [datetime.fromtimestamp(x_["t"], timezone.utc).strftime("%Y-%m-%d") for x_ in b[-len(yr):][::step]]}
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        return [r or {"symbol": s, "error": "Couldn't load"} for s, r in zip(syms, ex.map(lambda s: S["_quiet"](one, s), syms))]
+
+
+# ------------------------------------------------------------------ import holdings from a broker file
+def _resolve_name(name, mk):
+    """Groww and some brokers export the company name, not the ticker: look it up."""
+    def make():
+        j = S["http_json"]("https://query1.finance.yahoo.com/v1/finance/search?" + urllib.parse.urlencode({"q": name, "quotesCount": 8, "newsCount": 0}))
+        qs_ = [r for r in j.get("quotes", []) if r.get("symbol") and r.get("quoteType") in ("EQUITY", "ETF", "MUTUALFUND")]
+        if mk == "IN":
+            qs_ = [r for r in qs_ if r["symbol"].endswith((".NS", ".BO"))]
+        word = re.sub(r"[^a-z0-9 ]", "", name.lower()).split()[:1]
+        nm = lambda r: (r.get("shortname") or "") .lower() + " " + (r.get("longname") or "").lower()
+        qs_.sort(key=lambda r: (bool(word) and not nm(r).startswith(word[0]) and word[0] not in nm(r).split(), not r["symbol"].endswith(".NS")))
+        return qs_[0]["symbol"] if qs_ else None
+    name = re.sub(r"\b(ltd|limited|inc|corp|plc)\.?$", "", name.strip(), flags=re.I).strip() or name
+    return cached(("resolve", name.lower(), mk), 86400, make)
+
+
+def portfolio_import(uid, data):
+    rows, mk = data.get("rows"), data.get("market")
+    if not isinstance(rows, list) or not rows:
+        return {"error": "No holdings found in the file"}, 400
+    if len(rows) > 100:
+        return {"error": "Up to 100 holdings at a time"}, 400
+    clean, skipped = [], []
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        raw = re.sub(r"\s+", " ", str(r.get("symbol") or "")).strip()[:80]
+        try:
+            qty, cost = float(r.get("qty")), float(r.get("cost") or 0)
+        except (TypeError, ValueError):
+            skipped.append({"symbol": raw, "why": "Quantity isn't a number"}); continue
+        if not raw or not 0 < qty < 1e9 or not 0 <= cost < 1e9:
+            skipped.append({"symbol": raw, "why": "Missing quantity or price"}); continue
+        sym = raw.upper().replace(" ", "")
+        sym = re.sub(r"-(EQ|BE|BZ|SM|ST)$", "", sym)            # NSE series suffixes in some exports
+        if mk == "IN" and S["SYMBOL_RE"].match(sym) and not re.search(r"\.(NS|BO)$", sym):
+            sym += ".NS"
+        isin = str(r.get("isin") or "").strip().upper()
+        clean.append([raw, sym, qty, cost, isin if re.fullmatch(r"[A-Z]{2}[A-Z0-9]{9}[0-9]", isin) else ""])
+    syms = list({c[1] for c in clean if S["SYMBOL_RE"].match(c[1])})
+    qs = live_quotes(syms)
+    for c in clean:   # not a ticker we know: look it up by ISIN, then by company name
+        if c[1] not in qs:
+            alt = (c[4] and S["_quiet"](_resolve_name, c[4], mk)) or S["_quiet"](_resolve_name, c[0], mk)
+            if alt and alt.endswith(".BO"):   # prefer the NSE listing when there is one
+                nq = S["_quiet"](live_quote, alt[:-3] + ".NS")
+                if nq and nq.get("price"):
+                    qs[alt[:-3] + ".NS"] = nq; alt = alt[:-3] + ".NS"
+            if alt and S["SYMBOL_RE"].match(alt):
+                aq = qs.get(alt) or S["_quiet"](live_quote, alt)
+                if aq and aq.get("price"):
+                    qs[alt] = aq; c[1] = alt
+    added, merged = 0, 0
+    with cfg_lock:
+        cfg = S["get_cfg"](uid)
+        hold = cfg.setdefault("portfolio", [])
+        if data.get("replace"):
+            hold.clear()
+        for raw, sym, qty, cost, _isin in clean:
+            qq = qs.get(sym)
+            if not qq:
+                skipped.append({"symbol": raw, "why": "Couldn't find this stock"}); continue
+            cost = cost or qq["price"]
+            same = next((h for h in hold if h["symbol"] == sym), None)
+            if same:
+                tot = same["qty"] + qty
+                same["cost"] = round((same["cost"] * same["qty"] + cost * qty) / tot, 6); same["qty"] = round(tot, 6); merged += 1
+            elif len(hold) >= 100:
+                skipped.append({"symbol": raw, "why": "You can track up to 100 holdings"}); continue
+            else:
+                hold.append({"id": secrets.token_hex(4), "symbol": sym, "qty": round(qty, 6), "cost": round(cost, 6), "added": time.time(), "note": "Imported"})
+                added += 1
+        S["set_cfg"](uid, cfg)
+    return {**ex_portfolio(uid), "imported": {"added": added, "merged": merged, "skipped": skipped}}, 200
+
+
+# ------------------------------------------------------------------ friends leagues (practice trading)
+LEAGUE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+
+def _league(code):
+    v = S["kv_get"]("league|" + code)
+    try:
+        return json.loads(v) if v else None
+    except Exception:
+        return None
+
+
+def league_post(uid, path, data):
+    with cfg_lock:
+        cfg = S["get_cfg"](uid)
+        p = _paper(cfg)
+        mine = p.setdefault("leagues", [])
+        code = re.sub(r"[^A-Z0-9]", "", str(data.get("code") or "").upper())[:8]
+        if path == "/api/paper/league/create":
+            name = re.sub(r"\s+", " ", str(data.get("name") or "")).strip()[:40]
+            if len(name) < 2:
+                return {"error": "Give your league a name"}, 400
+            if len(mine) >= 10:
+                return {"error": "You can be in up to 10 leagues"}, 400
+            for _ in range(20):
+                code = "".join(secrets.choice(LEAGUE_CHARS) for _ in range(6))
+                if not _league(code):
+                    break
+            S["kv_set"]("league|" + code, json.dumps({"code": code, "name": name, "owner": uid, "members": [uid], "created": time.time()}))
+            mine.append(code)
+        elif path == "/api/paper/league/join":
+            lg = _league(code)
+            if not lg:
+                return {"error": "No league has that code. Check it and try again."}, 404
+            if uid not in lg["members"]:
+                if len(lg["members"]) >= 50:
+                    return {"error": "That league is full (50 people)"}, 400
+                if len(mine) >= 10:
+                    return {"error": "You can be in up to 10 leagues"}, 400
+                lg["members"].append(uid)
+                S["kv_set"]("league|" + code, json.dumps(lg))
+            if code not in mine:
+                mine.append(code)
+        elif path == "/api/paper/league/leave":
+            lg = _league(code)
+            if lg and uid in lg["members"]:
+                lg["members"].remove(uid)
+                S["kv_set"]("league|" + code, json.dumps(lg))
+            p["leagues"] = [c for c in mine if c != code]
+        else:
+            return {"error": "Not found"}, 404
+        S["set_cfg"](uid, cfg)
+    return {"leagues": leagues_for(uid), "joined": code}, 200
+
+
+def leagues_for(uid):
+    p = _paper(S["get_cfg"](uid))
+    out = []
+    for code in p.get("leagues") or []:
+        lg = _league(code)
+        if not lg:
+            continue
+        board = {cur: [] for cur in PAPER_START}
+        for mid in lg["members"][:50]:
+            r = (S["q"]("SELECT name, email, config FROM users WHERE id=?", (mid,)) or [None])[0]
+            if not r:
+                continue
+            try:
+                mp = json.loads(r["config"]).get("paper") or {}
+            except Exception:
+                mp = {}
+            nm = "Guest" if r["email"].endswith(S["GUEST_DOMAIN"]) else (r["name"] or "?").split(" ")[0][:16]
+            for cur in PAPER_START:
+                a = mp.get(cur) or {}
+                start = a.get("start") or PAPER_START[cur]
+                v = a.get("last_value") or (a.get("cash", start) + sum(x_["qty"] * x_["avg"] for x_ in (a.get("pos") or {}).values()))
+                wk = a.get("week") or {}
+                tr = a.get("trades") or []
+                board[cur].append({"name": nm, "me": mid == uid, "owner": mid == lg["owner"], "pl_pct": round((v / start - 1) * 100, 2), "trades": len(tr),
+                                   "week_pct": round((v / wk["start"] - 1) * 100, 2) if wk.get("start") and wk.get("id") == _week_id() else 0.0,
+                                   "week_trades": sum(1 for t in tr[:300] if _week_id(t["ts"]) == _week_id())})
+        for cur in board:
+            board[cur].sort(key=lambda b: -b["pl_pct"])
+        out.append({"code": code, "name": lg["name"], "mine": lg["owner"] == uid, "members": len(lg["members"]), "board": board})
+    return out
+
+
+# ------------------------------------------------------------------ replay mode: price history from a past date
+def replay_history(sym, start):
+    def make():
+        t0 = datetime.strptime(start, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
+        p1, p2 = int(t0 - 200 * 86400), int(min(time.time(), t0 + 3 * 366 * 86400))
+        j = S["http_json"](f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?period1={p1}&period2={p2}&interval=1d&includePrePost=false")
+        res = ((j.get("chart") or {}).get("result") or [None])[0]
+        if not res:
+            raise ValueError("No price history for " + sym)
+        b = S["bars"](res)
+        m = res.get("meta") or {}
+        if not b or b[-1]["t"] < t0:
+            raise ValueError(f"{sym} has no prices after that date")
+        if b[0]["t"] > t0 + 5 * 86400:
+            raise ValueError(f"{sym} didn't trade yet on that date. Try a later date.")
+        return {"symbol": sym, "name": m.get("shortName") or m.get("longName") or sym, "currency": m.get("currency"),
+                "d": [datetime.fromtimestamp(x_["t"] + (m.get("gmtoffset") or 0), timezone.utc).strftime("%Y-%m-%d") for x_ in b],
+                "c": [round(x_["c"], 4) for x_ in b]}
+    return cached(("replay", sym, start), 6 * 3600, make)

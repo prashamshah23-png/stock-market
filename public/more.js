@@ -410,7 +410,7 @@ function applySubRoute() {
   const sub = (location.hash.match(/^#\/\w+\/(\w+)/) || [])[1];
   if (!sub) return;
   if (route === 'markets' && ['sectors', 'ipos', 'econ', 'deals', 'popular', 'news'].includes(sub)) { mktTab = sub; store.set('sp_mtab', sub); }
-  if (route === 'tools' && ['screener', 'calc', 'learn', 'weekly', 'funds'].includes(sub)) { toolTab = sub; store.set('sp_tool', sub); }
+  if (route === 'tools' && ['screener', 'compare', 'calc', 'learn', 'weekly', 'funds'].includes(sub)) { toolTab = sub; store.set('sp_tool', sub); }
 }
 const jumpLinks = () => `<nav class="jump" aria-label="Quick links"><span class="t3 small">Jump to:</span>
   <a href="#/portfolio">${icon('briefcase')}My portfolio</a><a href="#/markets/ipos">${icon('rocket')}IPOs</a><a href="#/markets/econ">${icon('calendar')}Economic calendar</a>

@@ -399,3 +399,254 @@ document.addEventListener('click', e => {
 }, true);
 
 setInterval(() => { if (route === 'opportunities' && ideasTab === 'picks' && document.visibilityState === 'visible') { const d = PICKS[S.market_code]; if (d && Date.now() / 1000 > d.next) loadPicks(true); } }, 120000);
+
+
+/* ================================================================ watchlist heat map */
+IC.upload = '<path d="M12 20V8M6 13l6-6 6 6M4 4h16"/>';
+let wlView = store.get('sp_wlview', 'list'), wlHeatP = store.get('sp_heatp', 'day');
+{ const _pw = window.paintWatchlist;
+  window.paintWatchlist = function () { _pw(); paintHeat(); }; }
+function paintHeat() {
+  const panel = $('#wlPanel'); if (!panel) return;
+  if (!$('#wlMode', panel)) {
+    $('.panel-h .spacer', panel).insertAdjacentHTML('afterend', `<div class="seg wlmode" id="wlMode" aria-label="Watchlist view"><button data-wv="list">${icon('list')}List</button><button data-wv="heat">${icon('grid')}Heat map</button></div>`);
+    $$('#wlMode button').forEach(b => b.onclick = () => { wlView = b.dataset.wv; store.set('sp_wlview', wlView); paintHeat(); });
+  }
+  $$('#wlMode button').forEach(b => b.classList.toggle('on', b.dataset.wv === wlView));
+  const on = wlView === 'heat' && S.quotes.length > 0;
+  panel.classList.toggle('heatmode', on);
+  let box = $('#wlHeat');
+  if (!box) { $('#wl').insertAdjacentHTML('afterend', '<div id="wlHeat" class="wlheat"></div>'); box = $('#wlHeat'); }
+  if (!on) { box.innerHTML = ''; return; }
+  const key = wlHeatP === 'day' ? 'change_pct' : 'chg_1m', cap = wlHeatP === 'day' ? 3 : 12;
+  const qs = S.quotes.filter(q => q.price != null && (typeof inFolder !== 'function' || inFolder(q))).sort((a, b) => (b[key] ?? -1e9) - (a[key] ?? -1e9));
+  const up = qs.filter(q => q[key] > 0).length, down = qs.filter(q => q[key] < 0).length;
+  const avg = qs.length ? qs.reduce((t, q) => t + (q[key] || 0), 0) / qs.length : 0;
+  box.innerHTML = `<div class="heat-bar"><div class="seg" id="heatP"><button data-hp="day">Today</button><button data-hp="1m">1 month</button></div>
+      <span class="t2 small"><b class="up">${up} up</b> · <b class="down">${down} down</b> · average <b class="num ${dir(avg)}">${pct(avg)}</b></span><div class="spacer"></div>
+      <span class="heat-key t3 small" aria-hidden="true">−${cap}%<i></i>+${cap}%</span></div>
+    ${qs.length ? `<div class="heat-grid">${qs.map(q => {
+      const v = q[key], k = v == null ? 0 : Math.min(1, Math.abs(v) / cap);
+      return `<button class="heat-t${k > 0.5 ? ' strong' : ''}" data-hopen="${esc(q.symbol)}" style="--hc:${v >= 0 ? 'var(--up)' : 'var(--down)'};--hk:${Math.round(8 + k * 82)}%" title="${esc(q.name || q.symbol)}">
+        <b class="mono">${esc(COMMOD_NAMES[q.symbol] || label(q.symbol))}</b><span class="num">${pct(v)}</span><small class="num">${money(q.price)}</small></button>`; }).join('')}</div>`
+      : '<div class="empty" style="padding:24px">Nothing in this folder yet.</div>'}
+    <p class="t3 small" style="margin:10px 0 0">The stronger the colour, the bigger the move. Tap a tile for the chart and details.</p>`;
+  $$('#heatP button').forEach(b => { b.classList.toggle('on', b.dataset.hp === wlHeatP); b.onclick = () => { wlHeatP = b.dataset.hp; store.set('sp_heatp', wlHeatP); paintHeat(); }; });
+  $$('[data-hopen]', box).forEach(b => b.onclick = () => openDrawer(b.dataset.hopen));
+}
+
+/* ================================================================ compare stocks side by side */
+let CMP_SYMS = (store.get('sp_cmp', '') || '').split(',').filter(Boolean), CMP_ROWS = null;
+const CMP_SETS = [['US big tech', 'AAPL,MSFT,GOOGL,AMZN'], ['Indian IT', 'TCS.NS,INFY.NS,WIPRO.NS,HCLTECH.NS'], ['Indian banks', 'HDFCBANK.NS,ICICIBANK.NS,SBIN.NS,KOTAKBANK.NS'],
+  ['Chip makers', 'NVDA,AMD,INTC,AVGO'], ['Crypto', 'BTC-USD,ETH-USD,SOL-USD'], ['Gold vs stocks vs Bitcoin', 'GC=F,SPY,BTC-USD']];
+{ const _pt3 = window.paintTools;
+  window.paintTools = function () {
+    const tabs = $('#tTabs');
+    if (tabs && !tabs.querySelector('[data-t="compare"]')) {
+      tabs.querySelector('[data-t="screener"]').insertAdjacentHTML('afterend', `<button data-t="compare">${icon('updown')}Compare</button>`);
+      tabs.querySelector('[data-t="compare"]').onclick = () => { toolTab = 'compare'; store.set('sp_tool', 'compare'); window.paintTools(); };
+    }
+    if (toolTab === 'compare') {
+      $$('#tTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === 'compare'));
+      const body = $('#tBody'); if (!body) return;
+      body.innerHTML = compareShell(); bindCompare(); return;
+    }
+    return _pt3();
+  }; }
+function compareShell() {
+  if (!CMP_SYMS.length) CMP_SYMS = S.watchlist.slice(0, 2).map(w => w.symbol);
+  return `<section class="panel"><div class="panel-b">
+    <p class="t2" style="margin-top:0">Pick 2 to 4 stocks, coins or funds and see their returns, how bumpy the ride was, and the company numbers next to each other.</p>
+    <form id="cmpForm" class="cmpform" autocomplete="off">${[0, 1, 2, 3].map(i => `<label class="field"><span>${i < 2 ? 'Stock ' + (i + 1) : 'Stock ' + (i + 1) + ' <span class="t3">(optional)</span>'}</span>
+      <input class="input" name="s${i}" value="${esc(CMP_SYMS[i] || '')}" placeholder="${['e.g. AAPL', 'e.g. MSFT', 'e.g. TCS.NS', 'e.g. Bitcoin'][i]}"></label>`).join('')}
+      <button class="btn primary">${icon('updown')}Compare</button></form>
+    <div class="chips-row" style="margin-top:12px"><span class="t3 small">Try:</span>${CMP_SETS.map(([l, s]) => `<button class="tog" data-cset="${s}">${l}</button>`).join('')}</div></div></section>
+    <div id="cmpOut"></div>`;
+}
+function bindCompare() {
+  const f = $('#cmpForm');
+  [0, 1, 2, 3].forEach(i => symPicker(f['s' + i]));
+  f.onsubmit = e => { e.preventDefault(); runCompare([0, 1, 2, 3].map(i => f['s' + i].value.trim().toUpperCase()).filter(Boolean)); };
+  $$('[data-cset]').forEach(b => b.onclick = () => { const s = b.dataset.cset.split(','); [0, 1, 2, 3].forEach(i => f['s' + i].value = s[i] || ''); runCompare(s); });
+  if (CMP_SYMS.length >= 2) runCompare(CMP_SYMS);
+}
+const CMPT_COLORS = () => [css('--primary'), css('--signal'), css('--violet') || '#B48CFF', '#14B8A6'];
+async function runCompare(syms) {
+  syms = [...new Set(syms)].slice(0, 4);
+  const out = $('#cmpOut'); if (!out) return;
+  if (syms.length < 2) { out.innerHTML = '<div class="empty">Pick at least 2 to compare.</div>'; return; }
+  CMP_SYMS = syms; store.set('sp_cmp', syms.join(','));
+  out.innerHTML = '<div class="empty">Comparing… (first time can take a few seconds)</div>';
+  let rows; try { rows = await api('/api/compare?s=' + encodeURIComponent(syms.join(','))); } catch (e) { out.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  if (!$('#cmpOut')) return;
+  CMP_ROWS = rows; paintCompare();
+}
+function paintCompare() {
+  const out = $('#cmpOut'), rows = CMP_ROWS || [], ok = rows.filter(r => !r.error), col = CMPT_COLORS();
+  if (!out) return;
+  if (ok.length < 2) { out.innerHTML = `<div class="empty"><h3>Couldn't compare</h3><p>${rows.filter(r => r.error).map(r => `${esc(r.symbol)}: ${esc(r.error)}`).join('<br>') || 'Try other symbols.'}</p></div>`; return; }
+  const M = (v, c) => v == null ? '—' : csym(c) + big(v), P1 = v => v == null ? '—' : v.toFixed(1) + '%';
+  const rate = { strong_buy: 'Strong buy', buy: 'Buy', hold: 'Hold', underperform: 'Underperform', sell: 'Sell', none: '—' };
+  const METRICS = [
+    ['Returns', null],
+    ['Today', r => r.change_pct, pct, 'hi'], ['1 month', r => r.r1m, pct, 'hi'], ['6 months', r => r.r6m, pct, 'hi'], ['1 year', r => r.r1y, pct, 'hi'], ['2 years', r => r.r2y, pct, 'hi'],
+    ['Risk', null],
+    ['How much it swings (per year)', r => r.vol, P1, 'lo', 'Volatility: how much the price jumps around. Lower means a calmer ride.'],
+    ['Worst fall in the past year', r => r.drawdown, pct, 'hi', 'The biggest drop from a high point to a later low.'],
+    ['Beta', r => r.beta, v => v == null ? '—' : v.toFixed(2), null, 'Over 1 means it usually moves more than the whole market.'],
+    ['Company numbers', null],
+    ['Company size', r => r.market_cap, (v, r) => M(v, r.currency), null],
+    ['P/E', r => r.pe > 0 ? r.pe : null, v => v == null ? '—' : v.toFixed(1), 'lo', 'Price ÷ yearly profit per share. Lower can mean cheaper, but check why.'],
+    ['Revenue growth', r => r.revenue_growth, P1, 'hi', 'Sales compared with a year ago.'],
+    ['Profit margin', r => r.profit_margin, P1, 'hi', 'How much of each sale is profit.'],
+    ['Return on equity', r => r.roe, P1, 'hi', 'Profit made from shareholders\' money.'],
+    ['Debt to equity', r => r.debt_to_equity, v => v == null ? '—' : v.toFixed(0) + '%', 'lo', 'How much it borrows compared with what it owns. Lower is safer.'],
+    ['Dividend yield', r => r.div_yield, v => v == null ? '—' : v.toFixed(2) + '%', 'hi'],
+    ['Analysts say', r => r.rating, v => v ? (rate[v] || v) : '—', null],
+    ['Analysts\' average target', r => r.target_mean && r.price ? (r.target_mean / r.price - 1) * 100 : null, v => v == null ? '—' : pct(v) + ' from now', 'hi', 'Analysts are often wrong. Treat as one opinion.'],
+    ['Sector', r => r.sector, v => esc(v || '—'), null],
+  ];
+  const vis = METRICS.filter(m => !m[1] || ok.some(r => m[1](r) != null));
+  const best = m => { if (!m[3]) return null; const vs = ok.map(r => m[1](r)).filter(v => v != null && typeof v === 'number'); if (vs.length < 2) return null; return m[3] === 'hi' ? Math.max(...vs) : Math.min(...vs); };
+  const top = [...ok].filter(r => r.r1y != null).sort((a, b) => b.r1y - a.r1y)[0], calm = [...ok].sort((a, b) => a.vol - b.vol)[0], wild = [...ok].sort((a, b) => b.vol - a.vol)[0];
+  const cheap = [...ok].filter(r => r.pe > 0).sort((a, b) => a.pe - b.pe)[0];
+  const L = r => `<b>${esc(label(r.symbol))}</b>`;
+  out.innerHTML = `<section class="panel" style="margin-top:20px"><div class="panel-h"><h2>Past year, everyone starting at 100</h2></div><div class="panel-b">
+      <div class="cmp-legend">${ok.map((r, i) => `<span><i style="background:${col[i]}"></i><b class="mono">${esc(label(r.symbol))}</b> <span class="num ${dir(r.r1y)}">${pct(r.r1y)}</span></span>`).join('')}</div>
+      <canvas id="cmpChart" class="cmp-chart"></canvas>
+      <ul class="cmp-sum">${top ? `<li>${top.r1y < 0 ? "Fell the least over the past year" : "Best over the past year"}: ${L(top)} (${pct(top.r1y)}).</li>` : ''}
+        <li>Calmest ride: ${L(calm)} (swings about ${calm.vol.toFixed(0)}% a year)${wild !== calm ? `; bumpiest: ${L(wild)} (about ${wild.vol.toFixed(0)}%)` : ''}.</li>
+        ${cheap && ok.filter(r => r.pe > 0).length > 1 ? `<li>Lowest P/E: ${L(cheap)} (${cheap.pe.toFixed(1)}). Cheaper isn't always better: check why.</li>` : ''}</ul></div></section>
+    <section class="panel" style="margin-top:20px"><div class="scroll-x"><table class="cmp-t"><thead><tr><th></th>${ok.map((r, i) => `<th class="r"><button class="linkbtn" data-open="${esc(r.symbol)}"><i class="cmp-dot" style="background:${col[i]}"></i><b class="mono">${esc(label(r.symbol))}</b></button><div class="t3 small cmp-nm">${esc(r.name)}</div></th>`).join('')}</tr></thead><tbody>
+      <tr><td class="t2">Price now</td>${ok.map(r => `<td class="r num"><b>${money(r.price, 2, r.currency)}</b></td>`).join('')}</tr>
+      ${vis.map(m => !m[1] ? `<tr class="cmp-sec"><td colspan="${ok.length + 1}">${m[0]}</td></tr>` : (() => { const b = best(m);
+        return `<tr><td class="t2"${m[4] ? ` title="${esc(m[4])}"` : ''}>${m[0]}${m[4] ? ' <span class="t3">ⓘ</span>' : ''}</td>${ok.map(r => { const v = m[1](r);
+          const cls = (m[2] === pct || m[0].startsWith('Worst') || m[0].startsWith('Analysts\' average')) && typeof v === 'number' ? dir(v) : '';
+          return `<td class="r num ${cls}${b != null && v === b ? ' best' : ''}">${m[2](v, r)}</td>`; }).join('')}</tr>`; })()).join('')}
+    </tbody></table></div></section>
+    ${rows.some(r => r.error) ? `<p class="note">${rows.filter(r => r.error).map(r => `${esc(r.symbol)}: ${esc(r.error)}`).join(' · ')}</p>` : ''}
+    <p class="note">Highlighted = best in that row. Past returns don't tell you what happens next, and the numbers come from Yahoo Finance, so a few can be missing or out of date. This is information, not advice.</p>`;
+  $$('#cmpOut [data-open]').forEach(b => b.onclick = () => openDrawer(b.dataset.open));
+  drawCmpTable();
+}
+function drawCmpTable() {
+  const cv = $('#cmpChart'); if (!cv || !CMP_ROWS) return;
+  const ok = CMP_ROWS.filter(r => !r.error), col = CMPT_COLORS();
+  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
+  const all = ok.flatMap(r => r.series), lo = Math.min(...all, 100), hi = Math.max(...all, 100);
+  const pad = { l: 8, r: 56, t: 10, b: 24 }, x = f => pad.l + f * (W - pad.l - pad.r), y = v => pad.t + (1 - (v - lo) / (hi - lo || 1)) * (H - pad.t - pad.b);
+  g.font = '12px "IBM Plex Mono", monospace'; g.fillStyle = css('--text-3'); g.strokeStyle = css('--line'); g.lineWidth = 1;
+  const step = Math.pow(10, Math.floor(Math.log10((hi - lo) / 3 || 1))) * ([1, 2, 5].find(m => (hi - lo) / (Math.pow(10, Math.floor(Math.log10((hi - lo) / 3 || 1))) * m) <= 6) || 10);
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) { g.beginPath(); g.moveTo(pad.l, y(v)); g.lineTo(W - pad.r, y(v)); g.stroke(); g.fillText(Math.round(v), W - pad.r + 8, y(v) + 4); }
+  g.setLineDash([4, 4]); g.strokeStyle = css('--text-3'); g.beginPath(); g.moveTo(pad.l, y(100)); g.lineTo(W - pad.r, y(100)); g.stroke(); g.setLineDash([]);
+  const d = ok[0].dates || [], fmt = s => s ? new Date(s + 'T00:00:00').toLocaleDateString([], { month: 'short', year: '2-digit' }) : '';
+  g.fillText(fmt(d[0]), pad.l, H - 6); const lt = fmt(d[d.length - 1]); g.fillText(lt, W - pad.r - g.measureText(lt).width, H - 6);
+  ok.forEach((r, i) => { const s = r.series; g.beginPath(); s.forEach((v, j) => { const px = x(j / (s.length - 1)), py = y(v); j ? g.lineTo(px, py) : g.moveTo(px, py); });
+    g.strokeStyle = col[i]; g.lineWidth = 2; g.stroke(); });
+}
+addEventListener('resize', () => { if (route === 'tools' && toolTab === 'compare') drawCmpTable(); });
+
+/* ================================================================ similar stocks in the stock panel */
+{ const _od2 = window.openDrawer;
+  window.openDrawer = function (sym) { _od2(sym); addSimilar(sym); }; }
+async function addSimilar(sym) {
+  const fw = $('#drawer .fundwrap'); if (!fw || !sym || /=X$|^\^/.test(sym)) return;
+  fw.insertAdjacentHTML('afterend', `<div class="simwrap"><div class="sec">${icon('activity')}<h2 style="margin:0;font-size:16px">Similar stocks</h2><div class="spacer"></div><button class="btn sm hidden" id="simCmp">${icon('updown')}Compare them</button></div><div id="simList"><div class="help">Loading…</div></div></div>`);
+  let r; try { r = await api('/api/similar?s=' + encodeURIComponent(sym)); } catch { if (openSym === sym && $('#simList')) $('#simList').innerHTML = '<div class="help">Not available right now.</div>'; return; }
+  const box = $('#simList'); if (openSym !== sym || !box) return;
+  if (!r.items.length) { box.closest('.simwrap').remove(); return; }
+  const same = r.items.filter(x => x.same || x.same_sector).length;
+  box.innerHTML = `<p class="t3 small" style="margin:0 0 8px">${same && r.industry ? `Companies in the same line of business (${esc(r.industry)}) first, then other stocks people often look at alongside ${esc(label(sym))}.` : `Stocks people often look at alongside ${esc(label(sym))}.`}</p>
+    ${r.items.map(x => `<button class="simrow" data-sim="${esc(x.symbol)}"><span class="simn"><b class="mono">${esc(COMMOD_NAMES[x.symbol] || label(x.symbol))}</b><small class="t3">${esc(x.name)}${x.industry ? ' · ' + esc(x.industry) : ''}</small></span>
+      ${x.same ? '<span class="chip">Same industry</span>' : x.same_sector ? '<span class="chip">Same sector</span>' : '<span></span>'}
+      <span class="r"><b class="num">${money(x.price, 2, x.currency)}</b><span class="small num ${dir(x.change_pct)}" style="display:block">${pct(x.change_pct)}</span></span></button>`).join('')}`;
+  $$('[data-sim]', box).forEach(b => b.onclick = () => openDrawer(b.dataset.sim));
+  const cb = $('#simCmp'); cb.classList.remove('hidden');
+  cb.onclick = () => { CMP_SYMS = [sym, ...r.items.slice(0, 3).map(x => x.symbol)]; store.set('sp_cmp', CMP_SYMS.join(',')); toolTab = 'compare'; store.set('sp_tool', 'compare'); closeDrawer();
+    if (location.hash === '#/tools/compare') renderView(true); else location.hash = '#/tools/compare'; };
+}
+
+/* ================================================================ import holdings from a broker file */
+{ const _ps = window.portfolioShell;
+  window.portfolioShell = function () { return _ps().replace('<a class="btn" href="/api/export/portfolio.csv">', `<button class="btn" id="pfImport">${icon('upload')}Import from broker</button><a class="btn" href="/api/export/portfolio.csv">`); }; }
+{ const _bp = window.bindPortfolio;
+  window.bindPortfolio = function () { _bp(); const b = $('#pfImport'); if (b) b.onclick = openImport; }; }
+function parseCSV(text) {
+  const rows = []; let row = [], f = '', q = false;
+  const sep = (text.split('\n')[0].match(/\t/g) || []).length > (text.split('\n')[0].match(/,/g) || []).length ? '\t' : (text.split('\n')[0].match(/;/g) || []).length > (text.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows.map(r => r.map(x => x.replace(/^\uFEFF/, '').trim())).filter(r => r.some(Boolean));
+}
+function readHoldings(text) {
+  const rows = parseCSV(text);
+  const isSym = h => /symbol|instrument|scrip|ticker|stock|company|security|^name$|share name/.test(h) && !/isin|code$|type|exchange|series|sector/.test(h);
+  const isQty = h => /^(qty|quantity|shares|units|net qty|total qty|holding|holdings qty|available qty|quantity available|qty\.?)\b|qty|quantity|shares|units/.test(h) && !/pledg|t1|t\+1|collateral|discrep|short|used|blocked|value|price|lock/.test(h);
+  const isAvg = h => /avg|average|cost price|buy price|purchase price|price paid|cost basis per|cost\/share|cost per share|unit cost|buy rate/.test(h) && !/value|total|ltp|current|close|market|amount|invested/.test(h);
+  for (let i = 0; i < Math.min(rows.length, 20); i++) {
+    const h = rows[i].map(x => x.toLowerCase().replace(/[^a-z0-9 .\/+]/g, ' ').replace(/\s+/g, ' ').trim());
+    const s = h.findIndex(isSym), qn = h.findIndex(isQty), a = h.findIndex(isAvg), ii = h.findIndex(x => /isin/.test(x));
+    if (s < 0 || qn < 0) continue;
+    const n = v => { const x = parseFloat(String(v || '').replace(/[^0-9.\-]/g, '')); return isNaN(x) ? null : x; };
+    const out = rows.slice(i + 1).map(r => ({ symbol: (r[s] || '').trim(), qty: n(r[qn]), cost: a >= 0 ? n(r[a]) : null, isin: ii >= 0 ? (r[ii] || '').trim() : '' }))
+      .filter(r => r.symbol && !/^(total|grand total|net total)$/i.test(r.symbol) && r.qty > 0);
+    return { cols: [rows[i][s], rows[i][qn], a >= 0 ? rows[i][a] : null], rows: out };
+  }
+  return null;
+}
+function openImport() {
+  modal(`<h2>Import from your broker</h2>
+    <p class="t2" style="margin-top:0">Download your holdings from your broker as a CSV file and choose it below. The file is read on this device; only each stock, how many you own and the average price you paid are saved. Nothing is connected to your broker account.</p>
+    <details class="imp-help"><summary>Where do I find the file?</summary><ul>
+      <li><b>Zerodha:</b> in Console, open Portfolio → Holdings and use the download option (CSV).</li>
+      <li><b>Groww:</b> open your stock holdings and download the holdings report. If it's an Excel file, open it and choose Save As → CSV.</li>
+      <li><b>Upstox, Angel One, ICICI Direct, Kotak and others:</b> look for Holdings → Download or Export.</li>
+      <li><b>US brokers (Robinhood, Schwab, Fidelity, Vanguard…):</b> export your positions as CSV.</li>
+      <li>Your own spreadsheet works too: columns called <b>Symbol</b>, <b>Quantity</b> and <b>Average price</b>.</li></ul></details>
+    <label class="field"><span>Where are these shares listed?</span><select class="input" id="impMk"><option value="IN">India (NSE / BSE)</option><option value="US">US, crypto and everything else</option></select></label>
+    <label class="field"><span>Holdings file (.csv)</span><input class="input" type="file" id="impFile" accept=".csv,.txt,text/csv"></label>
+    <div id="impPrev"></div>
+    <label class="check"><input type="checkbox" id="impReplace"> Replace the holdings I already have here</label>
+    <div class="acts"><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="impGo" disabled>Import</button></div>`, w => {
+    let parsed = null;
+    $('#impMk', w).value = S.market_code === 'IN' ? 'IN' : 'US';
+    $('#impFile', w).onchange = async e => {
+      const file = e.target.files[0]; parsed = null; $('#impGo', w).disabled = true;
+      const pv = $('#impPrev', w); if (!file) { pv.innerHTML = ''; return; }
+      if (/\.xlsx?$/i.test(file.name)) { pv.innerHTML = '<div class="formerr">That\'s an Excel file. Open it in Excel or Google Sheets, choose Save As / Download → CSV, then pick the CSV here.</div>'; return; }
+      if (file.size > 2e6) { pv.innerHTML = '<div class="formerr">That file is too big. Holdings files are usually small; check you picked the right one.</div>'; return; }
+      const text = await file.text(); const r = readHoldings(text);
+      if (!r || !r.rows.length) { pv.innerHTML = `<div class="formerr">Couldn't find the holdings in this file. It needs a header row with the stock name or symbol and the quantity, like <b>Symbol, Quantity, Average price</b>.</div>`; return; }
+      if (/\bINE[0-9A-Z]{9}\b/.test(text) || /NSE|BSE/.test(text)) $('#impMk', w).value = 'IN';
+      parsed = r.rows.slice(0, 100);
+      pv.innerHTML = `<div class="imp-prev"><div class="t2 small">Found <b>${r.rows.length}</b> holding${r.rows.length > 1 ? 's' : ''} using the columns <b>${esc(r.cols[0])}</b>, <b>${esc(r.cols[1])}</b>${r.cols[2] ? ` and <b>${esc(r.cols[2])}</b>` : ' (no average price column: today\'s price will be used)'}.${r.rows.length > 100 ? ' Only the first 100 will be imported.' : ''}</div>
+        <div class="scroll-x"><table><thead><tr><th class="label">Stock</th><th class="label r">Quantity</th><th class="label r">Average price</th></tr></thead><tbody>
+        ${parsed.slice(0, 8).map(x => `<tr><td class="mono">${esc(x.symbol)}</td><td class="r num">${num(x.qty, 6)}</td><td class="r num">${x.cost != null ? num(x.cost, 4) : '—'}</td></tr>`).join('')}
+        ${parsed.length > 8 ? `<tr><td colspan="3" class="t3 small">…and ${parsed.length - 8} more</td></tr>` : ''}</tbody></table></div></div>`;
+      $('#impGo', w).disabled = false; $('#impGo', w).textContent = `Import ${parsed.length} holding${parsed.length > 1 ? 's' : ''}`;
+    };
+    $('#impGo', w).onclick = async () => {
+      if (!parsed) return;
+      const replace = $('#impReplace', w).checked;
+      if (replace && PF && PF.holdings.length && !confirm(`Replace your ${PF.holdings.length} current holdings with the ones in this file?`)) return;
+      const b = $('#impGo', w); b.disabled = true; b.textContent = 'Importing… (checking each stock)';
+      try {
+        const r = await api('/api/portfolio/import', { body: { rows: parsed, market: $('#impMk', w).value, replace } });
+        PF = r; closeModal(); paintPortfolio();
+        const im = r.imported;
+        toast({ title: `Imported ${im.added + im.merged} holding${im.added + im.merged === 1 ? '' : 's'}`, body: `${im.added} new${im.merged ? `, ${im.merged} added to ones you had` : ''}${im.skipped.length ? `, ${im.skipped.length} skipped` : ''}.`, level: 'info' });
+        if (im.skipped.length) modal(`<h2>${im.skipped.length} couldn't be imported</h2><div class="scroll-x"><table><tbody>${im.skipped.map(s => `<tr><td class="mono">${esc(s.symbol || '(blank)')}</td><td class="t2">${esc(s.why)}</td></tr>`).join('')}</tbody></table></div>
+          <p class="t2 small">Add these by hand with the "Add a holding" form. For Indian stocks, the NSE symbol (like TCS or HDFCBANK) works best.</p><div class="acts"><button class="btn primary" data-act="close">OK</button></div>`);
+      } catch (e) { b.disabled = false; b.textContent = 'Try again'; toast({ title: 'Import failed', body: e.message, level: 'high' }); }
+    };
+  });
+}

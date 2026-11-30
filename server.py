@@ -1997,6 +1997,28 @@ class Handler(BaseHTTPRequestHandler):
                 if not code.isdigit():
                     return self.send_json({"error": "Unknown fund"}, 400)
                 return self.send_json(mf_detail(code))
+            if path == "/api/similar":
+                s_ = (qs.get("s") or [""])[0].upper()
+                if not SYMBOL_RE.match(s_):
+                    return self.send_json({"error": "Invalid symbol"}, 400)
+                return self.send_json(extras.similar(s_))
+            if path == "/api/compare":
+                syms = [s_ for s_ in dict.fromkeys(x_.strip().upper() for x_ in (qs.get("s") or [""])[0].split(",")) if s_][:4]
+                if not syms or not all(SYMBOL_RE.match(s_) for s_ in syms):
+                    return self.send_json({"error": "Pick 2 to 4 stocks"}, 400)
+                return self.send_json(extras.compare(syms))
+            if path == "/api/replay/history":
+                s_, d_ = (qs.get("s") or [""])[0].upper(), (qs.get("start") or [""])[0]
+                if not SYMBOL_RE.match(s_) or not re.fullmatch(r"(19[89]\d|20\d\d)-\d\d-\d\d", d_):
+                    return self.send_json({"error": "Pick a stock and a date"}, 400)
+                try:
+                    return self.send_json(extras.replay_history(s_, d_))
+                except ValueError as e:
+                    return self.send_json({"error": str(e)}, 400)
+                except Exception:
+                    return self.send_json({"error": f"Couldn't load prices for {s_} from that date. It may not have been trading yet, or the symbol may be wrong."}, 400)
+            if path == "/api/paper/leagues":
+                return self.send_json(extras.leagues_for(uid))
             if path == "/api/paper/leaderboard":
                 b = paper_leaderboard()
                 return self.send_json({cur: ([{**{k: v for k, v in e.items() if k != "uid"}, "me": e["uid"] == uid} for e in rows] if isinstance(rows, list) else rows)
@@ -2392,6 +2414,9 @@ class Handler(BaseHTTPRequestHandler):
             mk = cfg["settings"]["market"]
             set_cfg(uid, cfg); wake.set()
             return self.send_json(public_state(uid))
+        if path == "/api/portfolio/import":
+            body, code = extras.portfolio_import(uid, data)
+            return self.send_json(body, code)
         if path in ("/api/portfolio", "/api/portfolio/edit", "/api/portfolio/delete"):
             body, code = ex_portfolio_post(uid, path, data)
             return self.send_json(body, code)

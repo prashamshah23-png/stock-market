@@ -120,3 +120,39 @@ tr.me td{background:var(--primary-fill)}
 .oe{width:96px;height:32px;text-align:right;padding:0 8px;font-size:14px}
 @media (max-width:900px){.pp-tabbar a{font-size:10px}.pp-tabbar a span{font-size:10px}}
 .pp-nav{gap:2px;margin-left:4px}.pp-nav a{padding:0 10px;gap:6px;white-space:nowrap}@media (max-width:1200px){.pp-nav a svg.i{display:none}}
+
+/* v12: bracket orders, real costs, leagues, replay, mobile More menu */
+.pp-br2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pp-br p{margin:0 0 12px}
+.pp-costs{display:flex;gap:10px;align-items:flex-start;padding:12px;margin:0 0 12px;border:1px solid var(--line);border-radius:var(--r-ctl);cursor:pointer}
+.pp-costs input{margin-top:3px;width:18px;height:18px;accent-color:var(--primary)}.pp-costs>span{display:flex;flex-direction:column;gap:2px}
+.pp-chg{grid-column:1/-1;line-height:1.5}
+.pp-lhead{margin:36px 0 12px}.pp-lhead h2{display:flex;align-items:center;gap:8px;margin:0 0 4px}.pp-lhead p{margin:0;max-width:760px}
+.pp-league{margin-bottom:16px}.pp-league .panel-h{flex-wrap:wrap;gap:8px}
+.pp-code{font-size:15px;font-weight:600;letter-spacing:.12em;padding:4px 10px;border:1px dashed var(--line);border-radius:6px}
+.pp-lforms{display:grid;grid-template-columns:1fr 1fr;gap:24px}.pp-lforms form{display:flex;gap:10px;align-items:flex-end}.pp-lforms .field{flex:1;margin:0}
+.rp-scen{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.rp-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:18px;border:1px solid var(--line);border-top:3px solid var(--primary);border-radius:var(--r-card,10px);background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.rp-card b{font-size:18px;font-family:Newsreader,Georgia,serif;font-weight:600}.rp-card .t2{font-size:14px;line-height:1.5;flex:1}
+.rp-card:hover{border-color:var(--primary)}.rp-card:disabled{opacity:.6;cursor:wait}
+.rp-go{display:inline-flex;align-items:center;gap:6px;color:var(--primary);font-weight:600;font-size:14px}.rp-go svg.i{width:14px;height:14px}
+.rp-cf{display:grid;grid-template-columns:200px 1fr auto;gap:12px;align-items:end}.rp-cf .field{margin:0}
+.rp-head{align-items:flex-end}.rp-date{font-family:Newsreader,Georgia,serif;font-size:36px;margin:2px 0}
+.rp-steps{display:flex;gap:8px;flex-wrap:wrap}.rp-steps svg.i{transform:scaleX(-1)}
+.rp-stats{grid-template-columns:1.5fr 1fr 1fr!important}
+.rp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.rp-sym .panel-h{align-items:flex-start}.rp-nm{max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-tr{display:flex;gap:6px;margin-top:12px}.rp-tr .input{flex:1;min-width:0;height:36px}
+.rp-sum{margin-bottom:20px;border-left:3px solid var(--primary)}.rp-sum h2{font-family:Newsreader,Georgia,serif;margin:4px 0 8px}
+.pp-moreb{display:none}.pp-moremenu{display:none}
+@media (max-width:1400px) and (min-width:901px){.pp-back span{display:none}}
+@media (max-width:1100px) and (min-width:901px){.pp-badge{display:none}.pp-nav a{padding:0 8px;font-size:13px}}
+@media (max-width:1100px){.rp-scen{grid-template-columns:1fr 1fr}}
+@media (max-width:900px){
+  .pp-moreb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;font:inherit;font-size:10px;color:var(--text-3);background:none;border:0}
+  .pp-moreb.on{color:var(--primary)}.pp-moreb svg.i{width:22px;height:22px}
+  .pp-moremenu{display:flex;flex-direction:column;position:fixed;right:8px;bottom:calc(68px + env(safe-area-inset-bottom));z-index:21;min-width:200px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+  .pp-moremenu.hidden{display:none}.pp-moremenu a{display:flex;align-items:center;gap:10px;padding:12px;border-radius:8px;color:var(--text);text-decoration:none}.pp-moremenu a.on{color:var(--primary);background:var(--primary-fill)}
+  .pp-br2,.pp-lforms{grid-template-columns:1fr}.rp-scen{grid-template-columns:1fr}.rp-cf{grid-template-columns:1fr}.rp-stats{grid-template-columns:1fr 1fr!important}
+  .rp-head{flex-direction:column;align-items:stretch}.rp-steps .btn{flex:1}.rp-date{font-size:28px}
+}
+#lb table{width:100%}
