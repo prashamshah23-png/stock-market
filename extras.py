@@ -1372,12 +1372,12 @@ def ex_csv(uid, what):
 
 # ------------------------------------------------------------------ Top 10 picks (rebuilt every other day)
 PICK_MARKETS = ("US", "IN", "CRYPTO", "COMMOD")
-PICK_EVERY = 2 * 86400
+PICK_EVERY = 3600   # rebuilt every hour from the latest prices, scans and headlines
 picks_lock = threading.Lock()
 
 
 def _pick_metrics(sym):
-    d = S["get_daily"](sym, 3600)
+    d = S["get_daily"](sym, 900)
     b = d.get("bars") or []
     if len(b) < 220:
         return None
@@ -1483,7 +1483,9 @@ def build_picks(mk):
     for i, p in enumerate(top):
         p["rank"] = i + 1
         p["prev_rank"] = prev_rank[p["symbol"]] + 1 if p["symbol"] in prev_rank else None
-    data = {"market": mk, "built": time.time(), "next": time.time() + PICK_EVERY, "checked": len(ms), "picks": top,
+    st = S["state"]["markets"].get(mk) or {}
+    nxt = time.time() + PICK_EVERY if st.get("open") or not st.get("next_change") else st["next_change"] + 600
+    data = {"market": mk, "built": time.time(), "next": nxt, "open": bool(st.get("open")), "checked": len(ms), "picks": top,
             "dropped": [p["symbol"] for p in (old or {}).get("picks", []) if p["symbol"] not in {t["symbol"] for t in top}]}
     S["kv_set"]("picks|" + mk, json.dumps(data))
     return data
@@ -1499,7 +1501,7 @@ def _picks_load(mk):
 
 def picks_get(mk):
     d = _picks_load(mk)
-    if not d or time.time() - d["built"] > PICK_EVERY + 6 * 3600:
+    if not d or time.time() - d["built"] > PICK_EVERY * 3:
         if picks_lock.acquire(blocking=False):
             def go():
                 try:
@@ -1512,10 +1514,20 @@ def picks_get(mk):
     return d
 
 
+def _picks_due(mk, d):
+    """Hourly while the market trades; once after it closes; otherwise the list can't change, so leave it."""
+    if not d:
+        return True
+    if time.time() - d["built"] < PICK_EVERY - 120:
+        return False
+    st = S["state"]["markets"].get(mk) or {}
+    return bool(st.get("open")) or (st.get("last_end") or 0) > d["built"] or time.time() - d["built"] > 12 * 3600
+
+
 def refresh_picks():
     for mk in PICK_MARKETS:
         d = _picks_load(mk)
-        if not d or time.time() - d["built"] > PICK_EVERY:
+        if _picks_due(mk, d):
             with picks_lock:
                 S["_safe"](lambda: build_picks(mk))
 
@@ -1526,7 +1538,7 @@ def extras_engine():
     time.sleep(20)
     while True:
         now = time.time()
-        if now - last["picks"] > 3600:   # checks hourly; each market's list is rebuilt once it is 2 days old
+        if now - last["picks"] > 300:   # checks every 5 minutes; each market's list is rebuilt hourly while it trades
             last["picks"] = now; threading.Thread(target=lambda: S["_safe"](refresh_picks), daemon=True).start()
         if now - last["econ"] > 6 * 3600:
             last["econ"] = now; S["_safe"](refresh_econ)

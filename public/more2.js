@@ -304,7 +304,7 @@ function picksHtml() {
   if (!d.building && !d.picks.length) return `<div class="empty"><h3>Nothing scores well in ${esc(S.market_name)} right now</h3><p>None of the ${d.checked} checked reach 5 out of 10, so there's no list until things improve. Checked ${ago(d.built)}.</p></div>`;
   if (d.building) return `<div class="empty"><h3>Analysing ${esc(S.market_name)}…</h3><p>Checking a year of prices, trends, risk and recent news for every stock. This takes a minute or two the first time.</p></div>`;
   const inWl = new Set(S.watchlist.map(w => w.symbol));
-  return `<div class="picks-head"><div><b>Top 10 for ${esc(S.market_name)}</b><span class="t3 small">Updated ${ago(d.built)} · next update ${new Date(d.next * 1000).toLocaleDateString([], { weekday: 'long' })} · ${d.checked} checked</span></div>
+  return `<div class="picks-head"><div><b>Top 10 for ${esc(S.market_name)}</b><span class="t3 small">Updated ${ago(d.built)} · ${d.open === false ? 'market closed · next update after it opens' : 'next update ' + new Date(d.next * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${d.checked} checked</span></div>
       <button class="linkbtn small" id="howScore">How the score works</button></div>
     ${d.picks.length < 10 ? `<p class="t2 small" style="margin-top:0">Only ${d.picks.length} of ${d.checked} score 5 or more out of 10 right now, so the list is shorter than 10.</p>` : ''}<div class="picks">${d.picks.map(p => { const [rl, rc] = riskLabel(p.risk);
       const mv = p.prev_rank == null ? '<span class="chip up">New</span>' : p.prev_rank > p.rank ? `<span class="up small">▲ ${p.prev_rank - p.rank}</span>` : p.prev_rank < p.rank ? `<span class="down small">▼ ${p.rank - p.prev_rank}</span>` : '';
@@ -329,7 +329,7 @@ async function loadPicks(force) {
   if (PICKS[mk] && PICKS[mk].building) setTimeout(() => route === 'opportunities' && loadPicks(true), 20000);
 }
 function scoreHelp() {
-  modal(`<h2>How the Top 10 is chosen</h2><p class="t2">Every other day, StockPulse checks every big stock in the market against the same rules:</p>
+  modal(`<h2>How the Top 10 is chosen</h2><p class="t2">Every hour while the market is open, StockPulse re-checks every big stock in the market against the same rules, using the latest prices and headlines:</p>
     <ul class="t2" style="line-height:1.7;padding-left:18px"><li><b>Trend (up to 3 points):</b> is the price above its 50- and 200-day averages?</li><li><b>Growth (up to 2.5):</b> how much it rose over 6 months and a year.</li>
     <li><b>Steadiness (up to 1.5):</b> growth compared with how much the price swings.</li><li><b>Entry point (±1):</b> a calm dip in an uptrend scores higher; a very fast rise scores lower.</li>
     <li><b>News (±1):</b> positive vs negative recent headlines.</li><li><b>Extras:</b> analysts' average view (+0.5), very high P/E or losses (−0.5), very jumpy or big recent falls (down to −1.5).</li></ul>
@@ -397,3 +397,5 @@ document.addEventListener('click', e => {
   const body = el.querySelector('.bb')?.textContent || '', m = body.match(/^(.*)\s\(([^()]*)\)$/);
   openArticle({ link: el.dataset.link, title: m ? m[1] : body, publisher: m ? m[2] : '', symbol: el.dataset.sym });
 }, true);
+
+setInterval(() => { if (route === 'opportunities' && ideasTab === 'picks' && document.visibilityState === 'visible') { const d = PICKS[S.market_code]; if (d && Date.now() / 1000 > d.next) loadPicks(true); } }, 120000);
