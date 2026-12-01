@@ -702,7 +702,7 @@ function fitStatNums() {
   });
 }
 (function () {
-  let q = 0; const go = () => { if (!q) q = requestAnimationFrame(() => { q = 0; fitStatNums(); }); };
+  let q = 0; const go = () => { if (!q) q = setTimeout(() => { q = 0; fitStatNums(); }, 30); };
   new MutationObserver(go).observe(document.body, { childList: true, subtree: true, characterData: true });
   addEventListener('resize', go); go();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(go);
