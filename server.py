@@ -635,6 +635,9 @@ def analyze_daily(daily, price=None, session_start=None):
     }
 
 
+quote_cache = {}   # prices for stocks opened outside any watchlist
+
+
 def fetch_market(sym):
     """One fetch per symbol, shared by every user watching it."""
     intr = yf_chart(sym, "1d", "5m")
@@ -1502,7 +1505,8 @@ def scan_symbol(sym):
     b = d["bars"]
     if not price or not ind.get("sma200"):
         return None
-    prev = (md or {}).get("prev_close") or (b[-2]["c"] if len(b) > 1 else None)
+    has_today = bool(b) and bool(tp.get("start")) and b[-1]["t"] >= tp["start"] - 3600   # is today's bar in yet?
+    prev = (md or {}).get("prev_close") or ((b[-2]["c"] if len(b) > 1 else None) if has_today else (b[-1]["c"] if b else None))
     day_chg = (price / prev - 1) * 100 if prev else 0
     r, s50, s200 = ind["rsi"], ind["sma50"], ind["sma200"]
     setups, score, up = [], 0, price > s200
@@ -1672,7 +1676,8 @@ def engine():
             traceback.print_exc(); is_open = False
         users = all_users()
         now = time.time()
-        if users and now - last_scan > (900 if is_open else 3600):
+        main_open = any((state["markets"].get(m_) or {}).get("open") for m_ in ("US", "IN"))   # the stock markets Ideas cover
+        if users and now - last_scan > (900 if is_open or main_open else 3600):
             last_scan = now
             threading.Thread(target=lambda: _safe(run_scanner), daemon=True).start()
         if users and now - last_earn > 6 * 3600:
@@ -1997,6 +2002,21 @@ class Handler(BaseHTTPRequestHandler):
                 if not code.isdigit():
                     return self.send_json({"error": "Unknown fund"}, 400)
                 return self.send_json(mf_detail(code))
+            if path == "/api/quote":
+                s_ = (qs.get("s") or [""])[0].upper()
+                if not SYMBOL_RE.match(s_):
+                    return self.send_json({"error": "Invalid symbol"}, 400)
+                m_ = state["market_data"].get(s_)
+                if not m_ or time.time() - (m_.get("updated") or 0) > 300:
+                    c_ = quote_cache.get(s_)
+                    if c_ and time.time() - c_[0] < 120:
+                        m_ = c_[1]
+                    else:
+                        try:
+                            m_ = fetch_market(s_); quote_cache[s_] = (time.time(), m_)
+                        except Exception:
+                            return self.send_json({"error": "No price right now"}, 400)
+                return self.send_json({k: v for k, v in m_.items() if not k.startswith("_") and k != "spark"})
             if path == "/api/similar":
                 s_ = (qs.get("s") or [""])[0].upper()
                 if not SYMBOL_RE.match(s_):

@@ -1118,7 +1118,7 @@ async function loadBacktest(sym) {
 }
 function paintDrawerHead() {
   const h = $('#dhead'); if (!h) return;
-  const q = S.quotes.find(x => x.symbol === openSym) || (S.indexes || []).find(x => x.symbol === openSym) || S.opportunities.find(x => x.symbol === openSym) || { symbol: openSym };
+  const q = S.quotes.find(x => x.symbol === openSym) || (S.indexes || []).find(x => x.symbol === openSym) || S.opportunities.find(x => x.symbol === openSym) || (window.EXTRA_Q || {})[openSym] || { symbol: openSym };
   const chg = q.change_pct ?? q.day_chg;
   const cur = chartCur = q.currency || (/\.(NS|BO)$/.test(openSym) || /^\^(NSE|BSE|CNX)/.test(openSym) ? 'INR' : S.currency);
   const m = (v, d) => money(v, d, cur);

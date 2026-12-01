@@ -1607,13 +1607,14 @@ def picks_get(mk):
 
 
 def _picks_due(mk, d):
-    """Hourly while the market trades; once after it closes; otherwise the list can't change, so leave it."""
+    """Straight away when the market opens, hourly while it trades, once after it closes; otherwise the list can't change."""
     if not d:
         return True
-    if time.time() - d["built"] < PICK_EVERY - 120:
-        return False
     st = S["state"]["markets"].get(mk) or {}
-    return bool(st.get("open")) or (st.get("last_end") or 0) > d["built"] or time.time() - d["built"] > 12 * 3600
+    age = time.time() - d["built"]
+    if st.get("open"):
+        return not d.get("open") or age >= PICK_EVERY - 120
+    return (st.get("last_end") or 0) > d["built"] or age > 12 * 3600
 
 
 def refresh_picks():

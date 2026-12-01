@@ -920,3 +920,21 @@ th.sortable{cursor:pointer;user-select:none}th.sortable:hover{color:var(--text)}
 .imp-prev{margin:4px 0 14px;display:flex;flex-direction:column;gap:8px}.imp-prev table td,.imp-prev table th{padding:6px 10px}
 @media (max-width:900px){.cmpform{grid-template-columns:1fr 1fr}.cmpform .btn{grid-column:1/-1}.heat-grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.simrow{grid-template-columns:minmax(0,1fr) 84px}.simrow .chip{display:none}
   .wlmode button{padding:0 8px;font-size:12px}}
+/* v13: spacing / overlap / cut-off fixes */
+.indexes{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.idx{min-width:0}.idx .delta{flex-shrink:0}
+#wlPanel .panel-h .search{flex:1 1 200px;min-width:200px;max-width:320px}
+.sugg{min-width:300px;left:auto;right:0}
+.sugg div{min-width:0}.sugg div span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+@media (max-width:900px){.sugg{min-width:0;left:0}#wlPanel .panel-h .search{max-width:none;min-width:0}}
+@media (max-width:900px){
+  .home-head{position:relative}
+  .home-title{padding-right:96px}
+  .home-actions{flex-wrap:wrap}
+  .home-actions #refreshBtn,.home-actions #shareBtn{position:absolute;top:2px}
+  .home-actions #refreshBtn{right:48px}.home-actions #shareBtn{right:0}
+  .home-actions .seg.mkt{flex:1 1 100%;max-width:100%}
+  .home-actions .seg.mkt button{padding:0 10px;font-size:13px;flex:1 0 auto}
+  .brief-row{flex-wrap:wrap;overflow:visible}
+}
+.stats,.pfstats{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}.stat{min-width:0}.stat .v{overflow-wrap:anywhere}

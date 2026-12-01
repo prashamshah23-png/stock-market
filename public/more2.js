@@ -650,3 +650,10 @@ function openImport() {
     };
   });
 }
+
+/* price for stocks opened from Compare, Similar stocks, the stock finder etc. that aren't on the watchlist */
+window.EXTRA_Q = {};
+{ const _od3 = window.openDrawer;
+  window.openDrawer = function (sym) { _od3(sym);
+    if (!sym || S.quotes.some(x => x.symbol === sym) || (S.indexes || []).some(x => x.symbol === sym)) return;
+    api('/api/quote?s=' + encodeURIComponent(sym)).then(q => { EXTRA_Q[sym] = q; if (openSym === sym) paintDrawerHead(); }).catch(() => {}); }; }
