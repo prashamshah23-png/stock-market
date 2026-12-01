@@ -269,6 +269,21 @@ async function loadAdminPaper() {
   const box = $('#admPaper'); if (!box) return;
   let rows; try { rows = await api('/api/admin/paper'); } catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
   const sum = $('#admPaperSum');
+  if (!$('#admMoney')) box.insertAdjacentHTML('beforebegin', `<form class="panel-b adm-money" id="admMoney" autocomplete="off">
+      <div class="t2 small" style="grid-column:1/-1"><b>Change someone's practice money.</b> Pretend money only. Leave "keep it fair" on so it counts as starting money and doesn't inflate their % return on the leaderboards.</div>
+      <label class="field"><span>Their email</span><input class="input" name="email" type="email" required placeholder="name@example.com"></label>
+      <label class="field"><span>Account</span><select class="input" name="account"><option value="USD">US ($)</option><option value="INR">India (₹)</option></select></label>
+      <label class="field"><span>What to do</span><select class="input" name="mode"><option value="add">Add</option><option value="set">Set cash to</option></select></label>
+      <label class="field"><span>Amount</span><input class="input num" name="amount" type="number" min="0" step="any" required placeholder="e.g. 1000000000"></label>
+      <label class="check" style="margin:0"><input type="checkbox" name="fair" checked> Keep it fair</label>
+      <button class="btn primary">Save</button></form>`) || $('#admMoney').addEventListener('submit', async e => { e.preventDefault(); const f = e.target, b = $('button', f);
+      const amt = +f.amount.value, cur = f.account.value;
+      if (!confirm(`${f.mode.value === 'add' ? 'Add' : 'Set cash to'} ${money(amt, 2, cur)} in the ${cur === 'INR' ? 'India' : 'US'} practice account of ${f.email.value}?`)) return;
+      b.disabled = true;
+      try { const r = await api('/api/admin/paper/money', { body: { email: f.email.value, account: cur, mode: f.mode.value, amount: amt, fair: f.fair.checked } });
+        toast({ title: `Done: ${r.name} now has ${money(r.cash, 2, cur)} cash`, body: `Starting money is ${money(r.start, 0, cur)}.`, level: 'info' }); f.reset(); loadAdminPaper(); }
+      catch (x) { toast({ title: 'Not changed', body: x.message, level: 'high' }); }
+      b.disabled = false; });
   const traders = rows.length, trades = rows.reduce((t, r) => t + r.trades, 0), week = rows.filter(r => Date.now() / 1000 - r.last_trade < 7 * 86400).length;
   if (sum) sum.textContent = `${traders} people · ${trades} trades · ${week} traded this week`;
   const acc = (r, c) => { const a = r.accounts[c]; return a && a.trades ? `<b class="num">${money(a.value, 0, c)}</b> <span class="${dir(a.pl_pct)} small">${pct(a.pl_pct)}</span><div class="t3 small">${a.holdings} holdings · ${a.trades} trades${a.closed ? ` · ${a.wins}/${a.closed} sales won` : ''}</div>` : '<span class="t3">—</span>'; };

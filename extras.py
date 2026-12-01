@@ -1893,3 +1893,40 @@ def replay_history(sym, start):
                 "d": [datetime.fromtimestamp(x_["t"] + (m.get("gmtoffset") or 0), timezone.utc).strftime("%Y-%m-%d") for x_ in b],
                 "c": [round(x_["c"], 4) for x_ in b]}
     return cached(("replay", sym, start), 6 * 3600, make)
+
+
+
+# ------------------------------------------------------------------ owner: change someone's practice money
+def admin_paper_money(data):
+    email = str(data.get("email") or "").strip().lower()[:200]
+    cur, mode = data.get("account"), data.get("mode", "add")
+    if cur not in PAPER_START or mode not in ("add", "set"):
+        return {"error": "Pick the account and whether to add or set"}, 400
+    try:
+        amt = float(data.get("amount"))
+    except (TypeError, ValueError):
+        return {"error": "Enter an amount"}, 400
+    if not (0 <= amt <= 1e13) or (mode == "add" and amt == 0):
+        return {"error": "Enter an amount between 0 and 10 trillion"}, 400
+    r = (S["q"]("SELECT id, name FROM users WHERE lower(email)=?", (email,)) or [None])[0]
+    if not r:
+        return {"error": "No account uses that email"}, 404
+    with cfg_lock:
+        cfg = S["get_cfg"](r["id"])
+        a = _paper(cfg)[cur]
+        delta = amt if mode == "add" else amt - a["cash"]
+        if a["cash"] + delta < 0:
+            return {"error": "That would make their cash negative"}, 400
+        a["cash"] += delta
+        if data.get("fair", True):   # count it as starting money so their % return and leaderboard place stay honest
+            a["start"] = max(1.0, a["start"] + delta)
+            if (a.get("week") or {}).get("start"):
+                a["week"]["start"] = max(1.0, a["week"]["start"] + delta)
+            if a.get("peak"):
+                a["peak"] = a["peak"] + delta
+        if a.get("last_value") is not None:
+            a["last_value"] += delta
+        S["set_cfg"](r["id"], cfg)
+    cache.pop("leader", None)
+    S["sec_event"]("admin_paper_money", email)
+    return {"ok": True, "name": r["name"], "cash": a["cash"], "start": a["start"], "currency": cur}, 200

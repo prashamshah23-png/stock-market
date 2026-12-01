@@ -2443,6 +2443,11 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/api/mf", "/api/mf/delete"):
             body, code = mf_post(uid, path, data)
             return self.send_json(body, code)
+        if path == "/api/admin/paper/money":
+            if not is_admin(u):
+                return self.send_json({"error": "Only the site owner can do this"}, 403)
+            body, code = extras.admin_paper_money(data)
+            return self.send_json(body, code)
         if path.startswith("/api/paper/"):
             body, code = paper_post(uid, path, data)
             return self.send_json(body, code)
