@@ -149,7 +149,7 @@ function home(v) {
       <div class="pp-stat"><div class="label">Closed trades</div><div class="v num">${a.wins + a.losses}</div><div class="s t3">${a.wins} won · ${a.losses} lost${a.wins + a.losses ? ` · ${smoney(a.realized, c)}` : ''}</div></div>
     </div>
     ${badgesPanel()}
-    <section class="panel"><div class="panel-h"><h2>Account value over time</h2></div><div class="panel-b"><canvas id="eq" class="pp-chart"></canvas>${a.equity.length < 2 ? '<p class="t3 small" style="margin:8px 0 0">The line grows as days pass. It records your value once a day.</p>' : ''}</div></section>
+    <section class="panel"><div class="panel-h"><h2>Account value over time</h2></div><div class="panel-b"><canvas id="eq" class="pp-chart"></canvas>${a.equity.length < 2 && (a.intraday || []).length < 8 ? '<p class="t3 small" style="margin:8px 0 0">The curve fills in as time passes. It records your value every 15 minutes.</p>' : ''}</div></section>
     <section class="panel" style="margin-top:20px"><div class="panel-h"><h2>What you own</h2><div class="spacer"></div>${a.positions.length ? `<button class="btn danger sm" id="sellEvery">Sell everything</button>` : ''}<a class="btn sm" href="#/history">${icon('list')}History</a><a class="btn primary sm" href="#/trade">${icon('trade')}Trade</a></div>
       ${a.positions.length ? `<div class="scroll-x"><table><thead><tr><th class="label">Holding</th><th class="label r">Quantity</th><th class="label r">Avg cost</th><th class="label r">Price</th><th class="label r">Today</th><th class="label r">Value</th><th class="label r">Profit / loss</th><th></th></tr></thead><tbody>
       ${a.positions.map(p => `<tr><td><b class="mono">${esc(label(p.symbol))}</b><div class="t3 small">${esc(p.name)}</div></td><td class="r num">${num(p.qty)}</td><td class="r num">${money(p.avg, c)}</td><td class="r num">${money(p.price, c)}</td>
@@ -165,8 +165,10 @@ function home(v) {
   $$('[data-stop]').forEach(b => b.onclick = () => { STOP_PRESET = b.dataset.stop; });
   if ($('#sellEvery')) $('#sellEvery').onclick = () => sellAll(null);
   $$('[data-cancel]').forEach(b => b.onclick = async () => { P = await api('/api/paper/cancel', { body: { id: b.dataset.cancel } }); render(true); toast('Order cancelled'); });
-  const eq = a.equity.length ? a.equity.map(e => e[1]) : [a.start];
-  lineChart($('#eq'), eq.length === 1 ? [a.start, a.value] : eq.concat(a.value !== eq[eq.length - 1] ? [a.value] : []), a.start, a.equity.map(e => e[0]), v => 'Highest ' + money(v, c));
+  const hr = (a.intraday || []).map(e => e[1]);
+  let eq = a.equity.length >= 14 || hr.length < 3 ? (a.equity.length ? a.equity.map(e => e[1]) : [a.start]) : hr;
+  if (eq.length === 1) eq = [a.start, a.value]; else if (a.value !== eq[eq.length - 1]) eq = eq.concat([a.value]);
+  lineChart($('#eq'), eq, a.start, null, v => 'Highest ' + money(v, c));
 }
 
 async function sellAll(sym) {
@@ -179,6 +181,24 @@ async function sellAll(sym) {
 
 /* ---------------------------------------------------------------- charts */
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+/* smooth curve through the points that never overshoots them (monotone cubic) */
+function curveThrough(g, p) {
+  const n = p.length; g.moveTo(p[0][0], p[0][1]);
+  if (n < 3) { for (let i = 1; i < n; i++) g.lineTo(p[i][0], p[i][1]); return; }
+  const m = [], t = [];
+  for (let i = 0; i < n - 1; i++) m.push((p[i + 1][1] - p[i][1]) / ((p[i + 1][0] - p[i][0]) || 1));
+  t[0] = m[0]; t[n - 1] = m[n - 2];
+  for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (!m[i]) { t[i] = t[i + 1] = 0; continue; }
+    const a = t[i] / m[i], b = t[i + 1] / m[i], s = a * a + b * b;
+    if (s > 9) { const k = 3 / Math.sqrt(s); t[i] = k * a * m[i]; t[i + 1] = k * b * m[i]; }
+  }
+  for (let i = 0; i < n - 1; i++) {
+    const h = (p[i + 1][0] - p[i][0]) / 3;
+    g.bezierCurveTo(p[i][0] + h, p[i][1] + t[i] * h, p[i + 1][0] - h, p[i + 1][1] - t[i + 1] * h, p[i + 1][0], p[i + 1][1]);
+  }
+}
 function lineChart(cv, vals, base, labels, peakLabel) {
   if (!cv || !vals.length) return;
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
@@ -189,8 +209,9 @@ function lineChart(cv, vals, base, labels, peakLabel) {
   const up = vals[vals.length - 1] >= (base ?? vals[0]), col = css(up ? '--up' : '--down');
   if (base != null) { g.strokeStyle = css('--line'); g.setLineDash([4, 4]); g.beginPath(); g.moveTo(0, y(base)); g.lineTo(W, y(base)); g.stroke(); g.setLineDash([]); }
   const grad = g.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, col + '33'); grad.addColorStop(1, col + '00');
-  g.beginPath(); vals.forEach((v, i) => i ? g.lineTo(x(i), y(v)) : g.moveTo(x(i), y(v))); g.lineTo(x(vals.length - 1), H); g.lineTo(x(0), H); g.closePath(); g.fillStyle = grad; g.fill();
-  g.beginPath(); vals.forEach((v, i) => i ? g.lineTo(x(i), y(v)) : g.moveTo(x(i), y(v))); g.strokeStyle = col; g.lineWidth = 2; g.stroke();
+  const pts = vals.map((v, i) => [x(i), y(v)]);
+  g.beginPath(); curveThrough(g, pts); g.lineTo(x(vals.length - 1), H); g.lineTo(x(0), H); g.closePath(); g.fillStyle = grad; g.fill();
+  g.beginPath(); curveThrough(g, pts); g.strokeStyle = col; g.lineWidth = 2; g.lineJoin = 'round'; g.lineCap = 'round'; g.stroke();
   if (peakLabel && vals.length > 1) {
     const mi = vals.indexOf(Math.max(...vals)), px = x(mi), py = y(vals[mi]);
     g.fillStyle = css('--surface'); g.beginPath(); g.arc(px, py, 5.5, 0, 7); g.fill();

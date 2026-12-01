@@ -586,7 +586,7 @@ def paper_state(uid):
                                 "positions": sorted(pos, key=lambda x_: -x_["value"]),
                                 "orders": [{**o, "now": (qs.get(o["symbol"]) or {}).get("price"), "name": o.get("name") or (qs.get(o["symbol"]) or {}).get("name")} for o in a["orders"]],
                                 "trades": a["trades"][:60],
-                                "equity": a["equity"][-365:], "created": a["created"],
+                                "equity": a["equity"][-365:], "intraday": a.get("intraday", [])[-680:], "created": a["created"],
                                 "wins": sum(1 for t in sells if t["pl"] > 0), "losses": sum(1 for t in sells if t["pl"] <= 0),
                                 "realized": sum(t["pl"] for t in sells),
                                 "peak": peak, "peak_ts": peak_ts, "from_peak_pct": (val / peak - 1) * 100 if peak else 0,
@@ -666,6 +666,13 @@ def paper_engine():
                 else:
                     a["equity"].append([day, v])
                 del a["equity"][:-400]
+                hr = a.setdefault("intraday", [])   # finer points for a smooth chart: one every 15 minutes, last 7 days
+                now_ = int(time.time())
+                if hr and now_ - hr[-1][0] < 900:
+                    hr[-1][1] = v
+                else:
+                    hr.append([now_, v])
+                del hr[:-680]
                 a["last_value"] = v
                 if v >= a.get("peak", a["start"]):
                     a["peak"], a["peak_ts"] = v, time.time()
@@ -1924,6 +1931,8 @@ def admin_paper_money(data):
                 a["week"]["start"] = max(1.0, a["week"]["start"] + delta)
             if a.get("peak"):
                 a["peak"] = a["peak"] + delta
+            for pt in a.get("equity", []) + a.get("intraday", []):   # shift the history too, so the chart shows trading only
+                pt[1] = round(pt[1] + delta, 2)
         if a.get("last_value") is not None:
             a["last_value"] += delta
         S["set_cfg"](r["id"], cfg)
