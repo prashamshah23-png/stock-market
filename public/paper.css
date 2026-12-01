@@ -156,3 +156,6 @@ tr.me td{background:var(--primary-fill)}
   .rp-head{flex-direction:column;align-items:stretch}.rp-steps .btn{flex:1}.rp-date{font-size:28px}
 }
 #lb table{width:100%}
+/* v14: keep big totals inside their cards */
+.pp-stat{min-width:0;overflow:hidden}
+.pp-stat .v,.pp-stat .s{white-space:nowrap;overflow:hidden;text-overflow:clip}

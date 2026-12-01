@@ -691,3 +691,19 @@ function rpGame() {
     inp.value = RP.pos[s] && !(RP.cash >= px) ? RP.pos[s].qty : whole(s) ? Math.floor(RP.cash / px) : Math.floor(RP.cash / px * 1e6) / 1e6; inp.focus(); });
 }
 addEventListener('keydown', e => { if (page === 'replay' && RP && !RP.done && $('#rpView .rp-steps') && e.key === 'ArrowRight' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); rpStep(1); } });
+
+/* ---------------------------------------------------------------- shrink big numbers to fit their cards */
+function fitStatNums() {
+  document.querySelectorAll('.pp-stat .v, .pp-stat .s').forEach(el => {
+    el.style.fontSize = '';
+    const max = el.clientWidth; if (!max) return;
+    let fs = parseFloat(getComputedStyle(el).fontSize), n = 0;
+    while (el.scrollWidth > max + 1 && fs > 11 && n++ < 40) { fs -= 1; el.style.fontSize = fs + 'px'; }
+  });
+}
+(function () {
+  let q = 0; const go = () => { if (!q) q = requestAnimationFrame(() => { q = 0; fitStatNums(); }); };
+  const v = document.getElementById('view');
+  if (v) new MutationObserver(go).observe(v, { childList: true, subtree: true, characterData: true });
+  addEventListener('resize', go); go();
+})();
