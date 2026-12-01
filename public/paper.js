@@ -703,7 +703,8 @@ function fitStatNums() {
 }
 (function () {
   let q = 0; const go = () => { if (!q) q = requestAnimationFrame(() => { q = 0; fitStatNums(); }); };
-  const v = document.getElementById('view');
-  if (v) new MutationObserver(go).observe(v, { childList: true, subtree: true, characterData: true });
+  new MutationObserver(go).observe(document.body, { childList: true, subtree: true, characterData: true });
   addEventListener('resize', go); go();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(go);
+  if (window.ResizeObserver) new ResizeObserver(go).observe(document.body);
 })();
