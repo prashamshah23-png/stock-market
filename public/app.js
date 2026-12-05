@@ -1380,15 +1380,20 @@ function bindQuickAdd(root = document) {
 
 /* ---------- guided tour */
 const TOUR = [
-  { t: 'Hi, welcome to StockPulse!', b: 'I\'m your guide. In about a minute I\'ll show you around. StockPulse watches prices for you and tells you the moment something important happens. It never buys or sells anything.' },
+  { t: 'Hi, welcome to StockPulse!', b: 'I'm your guide. In about a minute I'll show you around. StockPulse watches prices for you and tells you the moment something important happens. It never buys or sells anything.' },
   { sel: '.mkt', t: 'Pick your market', b: 'Switch between US stocks, Indian stocks (NSE/BSE, plus mutual funds), Crypto, and Commodities like gold, silver, copper and oil. Each keeps its own watchlist.' },
   { sel: '#addInput', t: 'Add stocks to watch', b: 'Type a company name or ticker here. Or tap one of the popular picks below the list to start quickly.' },
-  { sel: '#wlPanel', t: 'Your watchlist', b: 'Live prices, today\'s move and signals for every stock. Tap any stock to see its chart, set price alerts, write notes and see how its signals did in the past.' },
-  { sel: '[data-r="markets"]', t: 'Markets and IPOs', b: 'See which sectors are up or down, and upcoming IPOs in the US and India. Tap "Remind me" on an IPO and I\'ll tell you when it opens.' },
-  { sel: '[data-r="alerts"]', t: 'Your alerts', b: 'Every alert lands here: price targets, big moves, earnings, news and new setups. Small alerts are bundled so you don\'t get spammed.' },
+  { sel: '#wlPanel', t: 'Your watchlist', b: 'Live prices, today's move and signals for every stock. Tap any stock to see its chart, set price alerts and write notes. Further down that panel, below the company facts, you'll find similar stocks to compare it with.' },
+  { sel: '#wlMode', t: 'New: heat map', b: 'Switch from List to Heat map to see your whole watchlist as coloured tiles: green is up, red is down, bigger moves are brighter. You can look at today or the past month.' },
+  { sel: '[data-r="portfolio"]', t: 'Your portfolio', b: 'Track what you own and how much you've made or lost. New: tap "Import from broker" to bring in your holdings from a broker file (Zerodha, Groww and others) instead of typing them one by one.' },
+  { sel: '[data-r="markets"]', t: 'Markets and IPOs', b: 'See which sectors are up or down, and upcoming IPOs in the US and India. Tap "Remind me" on an IPO and I'll tell you when it opens.' },
+  { sel: '[data-r="opportunities"]', t: 'Ideas', b: 'A daily top 10 for each market, worked out by a formula from price trends and company numbers. It's a starting point for your own research, not advice.' },
+  { sel: '[data-r="tools"]', t: 'New: compare stocks', b: 'In Tools, open Compare to put up to 4 stocks side by side: returns over 1 month to 2 years, how bumpy the ride was, the biggest fall, and key company numbers.' },
+  { sel: '[data-r="alerts"]', t: 'Your alerts', b: 'Every alert lands here: price targets, big moves, earnings, news and new setups. Small alerts are bundled so you don't get spammed.' },
   { sel: '[data-r="settings"]', t: 'Notifications are off for now', b: 'Alerts collect quietly on the Alerts page. When you want pop-ups or phone alerts, open Settings and choose "Only important" or "Everything".' },
+  { sel: '.paperlink', t: 'Practice trading', b: 'Buy and sell with pretend money at real prices. New: replay a past crash or boom day by day, start a league with friends, use bracket orders with a target and a stop-loss, and turn on real-life costs like brokerage and taxes.' },
   { sel: '#chatFab', t: 'Ask me anything', b: 'Tap here any time to chat with me: how to use StockPulse, what RSI means, or the price of a stock.' },
-  { t: 'You\'re all set!', b: 'Start by adding a few stocks you care about. You can replay this tour from the Account page.' },
+  { t: 'You're all set!', b: 'Start by adding a few stocks you care about. You can replay this tour from the Account page.' },
 ];
 let tourStep = 0;
 function startTour() {
