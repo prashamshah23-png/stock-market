@@ -2594,7 +2594,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"reply": ai_reply(uid, hist), "ai": True})
                 except Exception as e:
                     log_error(f"AI assistant: {str(e)[:150]}")
-            return self.send_json({"reply": basic_reply(uid, hist[-1]["content"]), "ai": False})
+            try:
+                reply = basic_reply(uid, hist[-1]["content"], hist)
+            except Exception as e:
+                log_error(f"Helper: {str(e)[:150]}")
+                reply = "Sorry, I couldn't work that out just now. Try asking another way, e.g. \"price of Reliance\" or \"what is a SIP\"."
+            return self.send_json({"reply": reply, "ai": False})
         if path == "/api/push/subscribe":
             ep, keys = str(data.get("endpoint", ""))[:600], data.get("keys") or {}
             if not PUSH_ON or not ep.startswith("https://") or not keys.get("p256dh") or not keys.get("auth"):
@@ -2753,6 +2758,8 @@ class Handler(BaseHTTPRequestHandler):
 
 import extras
 extras.setup(globals())
+import assistant
+assistant.setup(globals())
 from extras import (ex_fundamentals, ex_portfolio, ex_portfolio_post, ex_screener, ex_popular, ex_csv, weekly_text, paper_state,
                     paper_post, paper_leaderboard, paper_report, paper_journal, newsfeed, mf_mine, mf_search, mf_detail, mf_post, totp_new_secret, totp_ok, totp_check_login, tg_notify, tg_link_code, tg_send, TG)
 ex_cfg_lock = extras.cfg_lock

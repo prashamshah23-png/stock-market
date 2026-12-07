@@ -3,7 +3,7 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
-COPY server.py webpush.py extras.py ./
+COPY server.py webpush.py extras.py assistant.py ./
 COPY public ./public
 COPY certs ./certs
 # /data must be a persistent volume so accounts and alerts survive restarts

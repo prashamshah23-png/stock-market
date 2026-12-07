@@ -1450,10 +1450,10 @@ function mountChat() {
 function toggleChat() {
   if ($('#chat')) { $('#chat').remove(); return; }
   const c = document.createElement('section'); c.id = 'chat'; c.className = 'chat'; c.setAttribute('aria-label', 'Chat with the StockPulse guide');
-  c.innerHTML = `<header><img src="${GUIDE_IMG}" alt="" class="guide-face"><div style="flex:1;min-width:0"><b>StockPulse guide</b><div class="t3 small">${CFG.ai ? 'AI assistant · can make mistakes' : 'Quick help · how-tos and prices'}</div></div>
+  c.innerHTML = `<header><img src="${GUIDE_IMG}" alt="" class="guide-face"><div style="flex:1;min-width:0"><b>StockPulse guide</b><div class="t3 small">${CFG.ai ? 'AI assistant · can make mistakes' : 'Prices, your stocks, how-tos and money words'}</div></div>
       <button class="btn quiet sm icon" id="chatX" aria-label="Close chat">${icon('x')}</button></header>
     <div class="chat-log" id="chatLog" aria-live="polite"></div>
-    <div class="chat-sugg" id="chatSugg">${['How do I set a price alert?', 'What is RSI?', 'How do IPO reminders work?', S && S.market_code === 'IN' ? 'Price of TCS.NS' : 'Price of AAPL'].map(q => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    <div class="chat-sugg" id="chatSugg">${['How is my watchlist?', S && S.market_code === 'IN' ? 'Price of Reliance' : 'Price of Apple', S && S.market_code === 'IN' ? 'TCS vs Infosys' : 'Apple vs Microsoft', 'Is the market open?', 'What is a SIP?', 'How do I set a price alert?'].map(q => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     <form id="chatForm"><input class="input" name="q" placeholder="Ask anything about StockPulse or a stock…" autocomplete="off" maxlength="500"><button class="btn primary icon" aria-label="Send">${icon('up')}</button></form>
     <p class="chat-note">Not financial advice. The guide never buys or sells for you.</p>`;
   document.body.append(c);
@@ -1466,9 +1466,24 @@ function toggleChat() {
 function paintChat(typing) {
   const log = $('#chatLog'); if (!log) return;
   const hello = `<div class="msg bot">Hi${ME && !ME.guest ? ' ' + esc(ME.name.split(' ')[0]) : ''}! I can explain anything in StockPulse, look up prices, and help you set up alerts. What would you like to know?</div>`;
-  log.innerHTML = hello + CHAT.map(m => `<div class="msg ${m.role === 'user' ? 'me' : 'bot'}">${esc(m.content).replace(/\n/g, '<br>')}</div>`).join('') + (typing ? '<div class="msg bot typing"><i></i><i></i><i></i></div>' : '');
+  log.innerHTML = hello + CHAT.map(m => `<div class="msg ${m.role === 'user' ? 'me' : 'bot'}">${m.role === 'user' ? esc(m.content).replace(/\n/g, '<br>') : chatFmt(m.content)}</div>`).join('') + (typing ? '<div class="msg bot typing"><i></i><i></i><i></i></div>' : '');
   $('#chatSugg')?.classList.toggle('hidden', CHAT.length > 0);
   log.scrollTop = log.scrollHeight;
+}
+/* guide replies: **bold**, "- " bullet lines, and [text](#/page) or [text](/paper...) links to pages inside StockPulse only */
+function chatFmt(s) {
+  const inline = t => esc(t)
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    .replace(/\[([^\]]{1,60})\]\(((?:#\/|\/paper)[A-Za-z0-9\/#,._=^-]{0,80})\)/g, (_, txt, href) => `<a href="${href}" class="chatlink">${txt}</a>`);
+  const lines = String(s || '').split('\n');
+  let out = '', list = false;
+  for (const l of lines) {
+    const b = l.match(/^\s*[-•]\s+(.*)$/);
+    if (b) { if (!list) { out += '<ul>'; list = true; } out += `<li>${inline(b[1])}</li>`; continue; }
+    if (list) { out += '</ul>'; list = false; }
+    out += (out && !out.endsWith('</ul>') ? '<br>' : '') + inline(l);
+  }
+  return out + (list ? '</ul>' : '');
 }
 let chatBusy = false;
 async function sendChat(text) {

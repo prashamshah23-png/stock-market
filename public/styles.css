@@ -942,3 +942,8 @@ th.sortable{cursor:pointer;user-select:none}th.sortable:hover{color:var(--text)}
 .adm-money{display:grid;grid-template-columns:2fr 1fr 1fr 1.3fr auto auto;gap:12px;align-items:end;border-bottom:1px solid var(--line)}.adm-money .field{margin:0}
 @media (max-width:900px){.adm-money{grid-template-columns:1fr 1fr}.adm-money .field:first-of-type{grid-column:1/-1}}
 .indexes{grid-template-columns:repeat(4,minmax(0,1fr))}@media (max-width:1360px){.indexes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* v15: richer guide replies */
+.msg.bot ul{margin:4px 0 2px;padding-left:18px}
+.msg.bot li{margin:2px 0}
+.msg.bot .chatlink{color:var(--primary);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.msg.bot b{font-weight:600}
