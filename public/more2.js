@@ -284,6 +284,28 @@ async function loadAdminPaper() {
         toast({ title: `Done: ${r.name} now has ${money(r.cash, 2, cur)} cash`, body: `Starting money is ${money(r.start, 0, cur)}.`, level: 'info' }); f.reset(); loadAdminPaper(); }
       catch (x) { toast({ title: 'Not changed', body: x.message, level: 'high' }); }
       b.disabled = false; });
+  if (!$('#admGift')) {
+    $('#admMoney').insertAdjacentHTML('beforebegin', `<form class="panel-b adm-money adm-gift" id="admGift" autocomplete="off">
+      <div style="grid-column:1/-1"><b>${icon('gift')}Gift practice money</b><div class="t2 small">They'll see a message saying <b>the founder gifted them</b> this money, with your note, the next time they open Practice trading. They also get an alert.</div></div>
+      <label class="field"><span>Their email</span><input class="input" name="email" type="email" required placeholder="name@example.com"></label>
+      <label class="field"><span>Account</span><select class="input" name="account"><option value="USD">US ($)</option><option value="INR">India (₹)</option></select></label>
+      <label class="field"><span>Amount</span><input class="input num" name="amount" type="number" min="0" step="any" required placeholder="e.g. 50000"></label>
+      <label class="field" style="grid-column:1/-1"><span>Note to them <span class="t3">(optional, up to 300 letters)</span></span><textarea class="input" name="note" rows="2" maxlength="300" placeholder="e.g. Congrats on winning this week's challenge!"></textarea></label>
+      <label class="check" style="margin:0"><input type="checkbox" name="fair" checked> Keep it fair</label>
+      <button class="btn primary">${icon('gift')}Send gift</button>
+      <div id="admGiftLog" class="t2 small" style="grid-column:1/-1"></div></form>`);
+    $('#admGift').addEventListener('submit', async e => { e.preventDefault(); const f = e.target, b = $('button', f);
+      const amt = +f.amount.value, cur = f.account.value;
+      if (!(amt > 0)) { toast({ title: 'Enter an amount above zero', level: 'high' }); return; }
+      if (!confirm(`Gift ${money(amt, 2, cur)} of practice money to ${f.email.value}?`)) return;
+      b.disabled = true;
+      try { const r = await api('/api/admin/paper/gift', { body: { email: f.email.value, account: cur, amount: amt, note: f.note.value, fair: f.fair.checked } });
+        toast({ title: `Gift sent to ${r.name}`, body: `They now have ${money(r.cash, 2, cur)} cash and will see your message.`, level: 'info' }); f.reset(); loadAdminPaper(); }
+      catch (x) { toast({ title: 'Gift not sent', body: x.message, level: 'high' }); }
+      b.disabled = false; });
+  }
+  api('/api/admin/paper/gifts').then(g => { const el = $('#admGiftLog'); if (!el) return;
+    el.innerHTML = g.length ? `<div class="label" style="margin:4px 0">Recent gifts</div>${g.slice(0, 5).map(x => `<div>${new Date(x.ts * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' })} · <b>${esc(x.name || x.email)}</b> · <span class="num">${money(x.amount, 0, x.currency)}</span>${x.note ? ` · <span class="t3">"${esc(x.note)}"</span>` : ''}</div>`).join('')}` : ''; }).catch(() => {});
   const traders = rows.length, trades = rows.reduce((t, r) => t + r.trades, 0), week = rows.filter(r => Date.now() / 1000 - r.last_trade < 7 * 86400).length;
   if (sum) sum.textContent = `${traders} people · ${trades} trades · ${week} traded this week`;
   const acc = (r, c) => { const a = r.accounts[c]; return a && a.trades ? `<b class="num">${money(a.value, 0, c)}</b> <span class="${dir(a.pl_pct)} small">${pct(a.pl_pct)}</span><div class="t3 small">${a.holdings} holdings · ${a.trades} trades${a.closed ? ` · ${a.wins}/${a.closed} sales won` : ''}</div>` : '<span class="t3">—</span>'; };
@@ -418,6 +440,7 @@ setInterval(() => { if (route === 'opportunities' && ideasTab === 'picks' && doc
 
 /* ================================================================ watchlist heat map */
 IC.upload = '<path d="M12 20V8M6 13l6-6 6 6M4 4h16"/>';
+IC.gift = '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7zm0 0c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z"/>';
 let wlView = store.get('sp_wlview', 'list'), wlHeatP = store.get('sp_heatp', 'day');
 { const _pw = window.paintWatchlist;
   window.paintWatchlist = function () { _pw(); paintHeat(); }; }

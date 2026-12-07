@@ -2091,6 +2091,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"error": "Only the site owner can see this"}, 403)
                 if path == "/api/admin/paper":
                     return self.send_json(extras.admin_paper())
+                if path == "/api/admin/paper/gifts":
+                    return self.send_json(extras.admin_gifts_log())
                 who = path.rsplit("/", 1)[1]
                 d = extras.admin_paper_user(int(who)) if who.isdigit() else None
                 return self.send_json(d) if d else self.send_json({"error": "Not found"}, 404)
@@ -2442,6 +2444,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(body, code)
         if path in ("/api/mf", "/api/mf/delete"):
             body, code = mf_post(uid, path, data)
+            return self.send_json(body, code)
+        if path == "/api/admin/paper/gift":
+            if not is_admin(u):
+                return self.send_json({"error": "Only the site owner can do this"}, 403)
+            body, code = extras.admin_paper_gift(data)
             return self.send_json(body, code)
         if path == "/api/admin/paper/money":
             if not is_admin(u):

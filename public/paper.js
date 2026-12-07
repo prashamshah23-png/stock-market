@@ -16,6 +16,7 @@ const acctOf = s => /\.(NS|BO)$/.test(s) ? 'INR' : 'USD';
 const whole = s => !/(-USD|=F)$/.test(s);
 const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const I = {
+  gift: '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7zm0 0c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z"/>',
   logo: '<path d="M3 17l5-5 4 4 8-8"/><path d="M15 8h5v5"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>', search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   back: '<path d="M15 18l-6-6 6-6"/>', ext: '<path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>',
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', trade: '<path d="M7 4v16M7 4 3 8M7 4l4 4M17 20V4M17 20l-4-4M17 20l4-4"/>',
@@ -131,6 +132,7 @@ function render(full) {
   else if (page === 'orders') ordersPage(v);
   else if (page === 'replay') { if (full || !$('#rpView')) replay(v); }
   if (page === 'home' || full) checkNewBadges();
+  checkGifts();
 }
 const A = () => P.accounts[ACCT];
 const acctSwitch = () => `<div class="seg pp-acct">${[['USD', 'US, crypto & commodities ($)'], ['INR', 'India (₹)']].map(([k, l]) => `<button data-acct="${k}" class="${ACCT === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
@@ -157,7 +159,7 @@ function home(v) {
         <td class="r" style="white-space:nowrap"><a class="btn sm" href="#/trade/${encodeURIComponent(p.symbol)}">Buy / sell</a> <a class="btn sm" href="#/trade/${encodeURIComponent(p.symbol)}" data-stop="${esc(p.symbol)}" title="Sell automatically if the price falls to a level you choose">Stop-loss</a> <button class="btn sm danger" data-sellall="${esc(p.symbol)}">Sell all</button></td></tr>`).join('')}</tbody></table></div>`
       : `<div class="empty"><h3>You don't own anything yet</h3><p>Pick a stock, coin or commodity and make your first practice trade. Not sure what to pick? Look at <a href="/#/opportunities">today's ideas</a> or the <a href="/#/tools/screener">stock finder</a>.</p><a class="btn primary" href="#/trade">Make a trade</a></div>`}</section>
     ${a.orders.length ? `<section class="panel" style="margin-top:20px"><div class="panel-h"><h2>Waiting orders</h2></div><div class="scroll-x"><table><tbody>
-      ${a.orders.map(o => `<tr><td><b class="mono">${esc(label(o.symbol))}</b></td><td>${o.type === 'stop' ? 'Stop-loss: sell' : o.side === 'buy' ? 'Buy' : 'Sell'} ${num(o.qty)}</td><td class="t2">when price ${o.side === 'buy' || o.type === 'stop' ? 'falls to' : 'rises to'} <b class="num">${money(o.price, c)}</b></td><td class="t3 small">${new Date(o.ts * 1000).toLocaleDateString()}</td><td class="r"><button class="btn quiet sm" data-cancel="${o.id}">Cancel</button></td></tr>`).join('')}</tbody></table></div></section>` : ''}
+      ${a.orders.map(o => `<tr><td><b class="mono">${esc(label(o.symbol))}</b></td><td>${o.type === 'stop' ? 'Stop-loss: sell' : o.side === 'buy' ? 'Buy' : 'Sell'} ${num(o.qty)}</td><td class="t2">when price ${o.side === 'buy' || o.type === 'stop' ? 'falls to' : 'rises to'} <b class="num">${money(o.price, c)}</b></td><td class="t3 small">${new Date(o.ts * 1000).toLocaleDateString()}</td><td class="r" style="white-space:nowrap"><button class="btn sm" data-edit="${o.id}">Edit</button> <button class="btn quiet sm" data-cancel="${o.id}">Cancel</button></td></tr>`).join('')}</tbody></table></div></section>` : ''}
     <p class="note">Practice only. Nothing here is real money and no real orders are placed. Prices refresh every 30 seconds.</p>
     ${links()}`;
   bindAcct();
@@ -165,6 +167,7 @@ function home(v) {
   $$('[data-stop]').forEach(b => b.onclick = () => { STOP_PRESET = b.dataset.stop; });
   if ($('#sellEvery')) $('#sellEvery').onclick = () => sellAll(null);
   $$('[data-cancel]').forEach(b => b.onclick = async () => { P = await api('/api/paper/cancel', { body: { id: b.dataset.cancel } }); render(true); toast('Order cancelled'); });
+  $$('[data-edit]').forEach(b => b.onclick = () => editOrder(b.dataset.edit));
   const hr = (a.intraday || []).map(e => e[1]);
   let eq = a.equity.length >= 14 || hr.length < 3 ? (a.equity.length ? a.equity.map(e => e[1]) : [a.start]) : hr;
   if (eq.length === 1) eq = [a.start, a.value]; else if (a.value !== eq[eq.length - 1]) eq = eq.concat([a.value]);
@@ -479,11 +482,11 @@ function ordersPage(v) {
     ${all.length ? `<div class="scroll-x"><table><thead><tr><th class="label">Order</th><th class="label">Stock</th><th class="label r">Quantity</th><th class="label r">Trigger price</th><th class="label r">Price now</th><th class="label r">Distance</th><th class="label">Placed</th><th></th></tr></thead><tbody>
       ${all.map(o => `<tr data-oid="${o.id}"><td><span class="chip ${o.type === 'stop' || o.side === 'sell' ? 'down' : 'up'}">${kind(o)}</span><div class="t3 small" style="margin-top:4px">${o.side === 'buy' ? 'Buy' : 'Sell'} when the price ${when(o)}</div>${o.note ? `<div class="t3 small">"${esc(o.note)}"</div>` : ''}</td>
         <td><b class="mono">${esc(label(o.symbol))}</b><div class="t3 small">${esc(o.name || '')}</div></td>
-        <td class="r"><input class="input num oe" data-k="qty" value="${o.qty}" aria-label="Quantity"></td>
-        <td class="r"><input class="input num oe" data-k="price" value="${(+o.price).toFixed(2)}" aria-label="Trigger price"></td>
+        <td class="r num">${num(o.qty)}</td>
+        <td class="r num"><b>${money(o.price, o.acct)}</b></td>
         <td class="r num">${money(o.now, o.acct)}</td><td class="r">${dist(o)}</td>
         <td class="t3 small">${new Date(o.ts * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' })}</td>
-        <td class="r" style="white-space:nowrap"><button class="btn sm" data-save>Save</button> <button class="btn sm danger" data-cancel="${o.id}">Cancel</button></td></tr>`).join('')}</tbody></table></div>`
+        <td class="r" style="white-space:nowrap"><button class="btn sm primary" data-edit="${o.id}">Edit</button> <button class="btn sm danger" data-cancel="${o.id}">Cancel</button></td></tr>`).join('')}</tbody></table></div>`
       : `<div class="empty"><h3>No waiting orders</h3><p>Place a <b>limit</b> order to buy only when the price falls to your number, or a <b>stop-loss</b> to sell automatically if it drops. Tip: the <b>Stop-loss</b> button next to each holding on the Dashboard fills one in for you.</p><a class="btn primary" href="#/trade">Place an order</a></div>`}</section>
     <section class="panel" style="margin-top:20px"><div class="panel-h"><h2>Filled</h2><span class="t3 small">limit, stop-loss and sell-all orders</span></div>
     ${done.length ? `<div class="scroll-x"><table><tbody>${done.map(t => `<tr><td class="t2 small">${new Date(t.ts * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td>
@@ -492,9 +495,7 @@ function ordersPage(v) {
       : '<div class="empty" style="padding:24px">Nothing has filled yet.</div>'}</section>
     <p class="note">Orders are practice only. A waiting order fills at the first price check after the price reaches your trigger, so the fill can be a little different from your number, like on a real broker.</p>`;
   $$('[data-cancel]', v).forEach(b => b.onclick = async () => { if (!confirm('Cancel this order?')) return; P = await api('/api/paper/cancel', { body: { id: b.dataset.cancel } }); render(true); toast('Order cancelled'); });
-  $$('[data-save]', v).forEach(b => b.onclick = async () => { const tr = b.closest('tr');
-    try { P = await api('/api/paper/order/edit', { body: { id: tr.dataset.oid, qty: $('[data-k="qty"]', tr).value, price: $('[data-k="price"]', tr).value } }); toast('Order updated'); render(true); }
-    catch (e) { toast('Not saved', e.message, 'high'); } });
+  $$('[data-edit]', v).forEach(b => b.onclick = () => editOrder(b.dataset.edit));
 }
 
 
@@ -729,3 +730,77 @@ function fitStatNums() {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(go);
   if (window.ResizeObserver) new ResizeObserver(go).observe(document.body);
 })();
+
+/* ---------------------------------------------------------------- small dialog */
+function ppDialog(html, onMount) {
+  ppDialogClose();
+  const w = document.createElement('div'); w.className = 'modal-wrap'; w.id = 'ppDlg';
+  w.innerHTML = `<div class="modal" role="dialog" aria-modal="true">${html}</div>`;
+  w.onclick = e => { if (e.target === w) ppDialogClose(); };
+  document.body.append(w);
+  if (onMount) onMount(w);
+}
+function ppDialogClose() { const d = document.getElementById('ppDlg'); if (d) d.remove(); }
+addEventListener('keydown', e => { if (e.key === 'Escape') ppDialogClose(); });
+
+/* ---------------------------------------------------------------- gifts from the founder */
+let giftShowing = false;
+function checkGifts() {
+  if (!P || !P.gifts || giftShowing || document.getElementById('ppDlg')) return;
+  const g = P.gifts.find(x => !x.seen); if (!g) return;
+  giftShowing = true;
+  ppDialog(`<div class="pp-gift"><div class="pp-gift-ic">${icon('gift')}</div>
+      <div class="label">A gift for you</div>
+      <h2>The founder gifted you <span class="num">${money(g.amount, g.currency, 0)}</span></h2>
+      <p class="t2">It's been added to your ${g.currency === 'INR' ? 'India (₹)' : 'US ($)'} practice account. Pretend money, real prices.</p>
+      ${g.note ? `<blockquote class="pp-gift-note">${esc(g.note)}<cite>— the founder</cite></blockquote>` : ''}
+      <div class="acts"><button class="btn primary" id="giftOk">Thanks!</button></div></div>`, w => {
+    const done = async () => {
+      ppDialogClose(); giftShowing = false; g.seen = true;
+      try { await api('/api/paper/gift/seen', { body: { id: g.id } }); } catch {}
+      if (ACCT !== g.currency) { ACCT = g.currency; store.set('pp_acct', ACCT); }
+      render(true);
+    };
+    w.querySelector('#giftOk').onclick = done;
+    w.onclick = e => { if (e.target === w) done(); };
+    w.querySelector('#giftOk').focus();
+  });
+}
+
+/* ---------------------------------------------------------------- edit a waiting order */
+function editOrder(id) {
+  let o = null, acct = 'USD';
+  ['USD', 'INR'].forEach(c => { const f = P.accounts[c].orders.find(x => x.id === id); if (f) { o = f; acct = c; } });
+  if (!o) { toast('That order already filled or was cancelled'); return; }
+  const kind = o.oco ? (o.bracket === 'target' ? 'Bracket target (take profit)' : 'Bracket stop-loss') : o.type === 'stop' ? 'Stop-loss' : o.side === 'buy' ? 'Buy limit' : 'Sell limit';
+  const when = o.side === 'buy' || o.type === 'stop' ? 'falls to' : 'rises to';
+  ppDialog(`<h2>Edit order: ${esc(label(o.symbol))}</h2>
+    <p class="t2 small" style="margin-top:0">${kind}. ${o.side === 'buy' ? 'Buys' : 'Sells'} when the price ${when} your trigger price.${o.now ? ` Price now: <b class="num">${money(o.now, acct)}</b>.` : ''}</p>
+    <form id="eoForm" novalidate>
+      <label class="field"><span>Quantity</span><input class="input num" name="qty" type="number" step="any" min="0" value="${o.qty}"></label>
+      <label class="field"><span>Trigger price</span><input class="input num" name="price" type="number" step="any" min="0" value="${(+o.price).toFixed(2)}"></label>
+      <p class="t3 small" id="eoHint"></p>
+      <div class="formerr hidden" id="eoErr"></div>
+      <div class="acts"><button type="button" class="btn danger quiet" id="eoCancelOrder">Cancel order</button><span class="spacer"></span><button type="button" class="btn" id="eoClose">Close</button><button class="btn primary">Save changes</button></div>
+    </form>`, w => {
+    const f = w.querySelector('#eoForm'), hint = w.querySelector('#eoHint'), err = w.querySelector('#eoErr');
+    const upd = () => {
+      const pr = +f.price.value, q = +f.qty.value;
+      if (!(pr > 0) || !(q > 0)) { hint.textContent = ''; return; }
+      const d = o.now ? (pr / o.now - 1) * 100 : null;
+      hint.innerHTML = `Total about <b class="num">${money(pr * q, acct)}</b>${d == null ? '' : ` · trigger is <b class="num">${Math.abs(d).toFixed(1)}% ${d < 0 ? 'below' : 'above'}</b> today's price`}.`;
+    };
+    f.price.oninput = upd; f.qty.oninput = upd; upd();
+    w.querySelector('#eoClose').onclick = ppDialogClose;
+    w.querySelector('#eoCancelOrder').onclick = async () => {
+      if (!confirm('Cancel this order?')) return;
+      P = await api('/api/paper/cancel', { body: { id: o.id } }); ppDialogClose(); render(true); toast('Order cancelled');
+    };
+    f.onsubmit = async e => {
+      e.preventDefault(); err.classList.add('hidden');
+      try { P = await api('/api/paper/order/edit', { body: { id: o.id, qty: f.qty.value, price: f.price.value } }); ppDialogClose(); render(true); toast('Order updated'); }
+      catch (x) { err.textContent = x.message; err.classList.remove('hidden'); }
+    };
+    f.price.focus();
+  });
+}

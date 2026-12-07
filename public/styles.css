@@ -947,3 +947,4 @@ th.sortable{cursor:pointer;user-select:none}th.sortable:hover{color:var(--text)}
 .msg.bot li{margin:2px 0}
 .msg.bot .chatlink{color:var(--primary);font-weight:600;text-decoration:underline;text-underline-offset:2px}
 .msg.bot b{font-weight:600}
+.adm-gift textarea{font-family:inherit}

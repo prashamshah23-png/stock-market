@@ -159,3 +159,14 @@ tr.me td{background:var(--primary-fill)}
 /* v14: keep big totals inside their cards */
 .pp-stat{min-width:0;overflow:hidden}
 .pp-stat .v,.pp-stat .s{white-space:nowrap;overflow:hidden;text-overflow:clip}
+
+/* v17: founder gifts, edit-order dialog */
+.pp-gift{text-align:center}
+.pp-gift-ic{width:56px;height:56px;margin:4px auto 10px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--primary) 16%,transparent);color:var(--primary)}
+.pp-gift-ic .i{width:28px;height:28px}
+.pp-gift h2{font-size:22px;margin:6px 0 8px}
+.pp-gift-note{margin:14px 0 0;padding:12px 14px;border-left:3px solid var(--primary);background:var(--surface-2);border-radius:8px;text-align:left;font-style:italic}
+.pp-gift-note cite{display:block;margin-top:6px;font-style:normal;font-size:12px;color:var(--text-3)}
+.pp-gift .acts{justify-content:center}
+#ppDlg .acts{display:flex;gap:8px;align-items:center;margin-top:16px;flex-wrap:wrap}
+#ppDlg .spacer{flex:1}

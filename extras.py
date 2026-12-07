@@ -465,6 +465,14 @@ def paper_post(uid, path, data):
             _paper(cfg)["replay"] = st
             S["set_cfg"](uid, cfg)
         return {"ok": True}, 200
+    if path == "/api/paper/gift/seen":
+        with cfg_lock:
+            cfg = S["get_cfg"](uid)
+            for g in _paper(cfg).get("gifts", []):
+                if g["id"] == data.get("id") or data.get("all"):
+                    g["seen"] = True
+            S["set_cfg"](uid, cfg)
+        return {"ok": True}, 200
     if path == "/api/paper/costs":
         with cfg_lock:
             cfg = S["get_cfg"](uid)
@@ -563,7 +571,8 @@ def paper_state(uid):
     p = _paper(cfg)
     syms = list({s for cur in PAPER_START for s in p[cur]["pos"]} | {o["symbol"] for cur in PAPER_START for o in p[cur]["orders"]})
     qs = live_quotes(syms)
-    out = {"public": p["public"], "accounts": {}, "badges": _badges(p), "streak": _streak(p), "costs": bool(p["USD"].get("costs")), "replay": p.get("replay")}
+    out = {"public": p["public"], "accounts": {}, "badges": _badges(p), "streak": _streak(p), "costs": bool(p["USD"].get("costs")), "replay": p.get("replay"),
+           "gifts": p.get("gifts", [])[:10]}
     for cur in PAPER_START:
         a = p[cur]
         pos = []
@@ -1939,3 +1948,44 @@ def admin_paper_money(data):
     cache.pop("leader", None)
     S["sec_event"]("admin_paper_money", email)
     return {"ok": True, "name": r["name"], "cash": a["cash"], "start": a["start"], "currency": cur}, 200
+
+
+def admin_paper_gift(data):
+    """A gift from the founder: adds practice money and shows the person a 'the founder gifted you' message with a note."""
+    note = re.sub(r"\s+", " ", str(data.get("note") or "")).strip()[:300]
+    try:
+        amt = float(data.get("amount"))
+    except (TypeError, ValueError):
+        return {"error": "Enter an amount"}, 400
+    if not 0 < amt <= 1e13:
+        return {"error": "Enter an amount above zero"}, 400
+    email = str(data.get("email") or "").strip().lower()[:200]
+    body, code = admin_paper_money({"email": email, "account": data.get("account"), "mode": "add", "amount": amt, "fair": data.get("fair", True)})
+    if code != 200:
+        return body, code
+    cur = data["account"]
+    uid = S["q"]("SELECT id FROM users WHERE lower(email)=?", (email,))[0]["id"]
+    gid = secrets.token_hex(6)
+    with cfg_lock:
+        cfg = S["get_cfg"](uid)
+        p = _paper(cfg)
+        p.setdefault("gifts", []).insert(0, {"id": gid, "amount": amt, "currency": cur, "note": note, "ts": time.time(), "seen": False})
+        del p["gifts"][30:]
+        S["set_cfg"](uid, cfg)
+    S["_quiet"](S["fire"], uid, f"paper|gift|{gid}", "PAPER", "paper", f"The founder gifted you {S['fmt'](amt, cur)} in practice money",
+                (f'"{note}" ' if note else "") + "Open Practice trading to use it.", "info", True)
+    try:
+        log = json.loads(S["kv_get"]("gifts_log") or "[]")
+    except Exception:
+        log = []
+    log.insert(0, {"email": email, "name": body.get("name"), "amount": amt, "currency": cur, "note": note, "ts": time.time()})
+    S["kv_set"]("gifts_log", json.dumps(log[:50]))
+    S["sec_event"]("admin_paper_gift", email)
+    return {**body, "gift": gid}, 200
+
+
+def admin_gifts_log():
+    try:
+        return json.loads(S["kv_get"]("gifts_log") or "[]")
+    except Exception:
+        return []
