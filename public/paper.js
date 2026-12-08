@@ -750,11 +750,15 @@ function checkGifts() {
   const g = P.gifts.find(x => !x.seen); if (!g) return;
   giftShowing = true;
   ppDialog(`<div class="pp-gift"><div class="pp-gift-ic">${icon('gift')}</div>
-      <div class="label">A gift for you</div>
-      <h2>The founder gifted you <span class="num">${money(g.amount, g.currency, 0)}</span></h2>
-      <p class="t2">It's been added to your ${g.currency === 'INR' ? 'India (₹)' : 'US ($)'} practice account. Pretend money, real prices.</p>
+      ${(() => { const where = g.currency === 'INR' ? 'India (₹)' : 'US ($)', amt = `<span class="num">${money(g.amount, g.currency, 0)}</span>`;
+        if (g.kind === 'take') return `<div class="label">A note from the founder</div><h2>The founder took ${amt} from your account</h2>
+          <p class="t2">It was taken from the cash in your ${where} practice account. Pretend money, real prices.</p>`;
+        if (g.kind === 'reset') return `<div class="label">A note from the founder</div><h2>The founder reset your account</h2>
+          <p class="t2">Your ${where} practice account is back to ${amt} with a fresh start: no holdings, orders or history.</p>`;
+        return `<div class="label">A gift for you</div><h2>The founder gifted you ${amt}</h2>
+          <p class="t2">It’s been added to your ${where} practice account. Pretend money, real prices.</p>`; })()}
       ${g.note ? `<blockquote class="pp-gift-note">${esc(g.note)}<cite>— the founder</cite></blockquote>` : ''}
-      <div class="acts"><button class="btn primary" id="giftOk">Thanks!</button></div></div>`, w => {
+      <div class="acts"><button class="btn primary" id="giftOk">${g.kind === 'take' || g.kind === 'reset' ? 'OK' : 'Thanks!'}</button></div></div>`, w => {
     const done = async () => {
       ppDialogClose(); giftShowing = false; g.seen = true;
       try { await api('/api/paper/gift/seen', { body: { id: g.id } }); } catch {}

@@ -97,9 +97,19 @@ def live_quote(sym):
     c = qcache.get(sym)
     if c and time.time() - c[0] < 60:
         return c[1]
-    res = S["yf_chart"](sym, "1d", "1d")
-    m = res.get("meta", {})
+    try:
+        res = S["yf_chart"](sym, "1d", "1d") or {}
+    except Exception:
+        res = {}
+    m = res.get("meta", {}) if isinstance(res, dict) else {}
     price, prev = m.get("regularMarketPrice"), m.get("chartPreviousClose") or m.get("previousClose")
+    if not price:   # Yahoo hiccup or rate limit: keep showing the last good price instead of a wrong one
+        if c:
+            return c[1]
+        if md and md.get("price"):
+            return {"symbol": sym, "name": md.get("name") or sym, "price": md["price"], "prev_close": md.get("prev_close"),
+                    "change_pct": md.get("change_pct") or 0, "currency": md.get("currency") or "USD"}
+        return None
     v = {"symbol": sym, "name": m.get("shortName") or m.get("longName") or sym, "price": price, "prev_close": prev,
          "change_pct": (price / prev - 1) * 100 if price and prev else 0, "currency": m.get("currency") or "USD"}
     qcache[sym] = (time.time(), v)
@@ -563,7 +573,21 @@ def paper_post(uid, path, data):
 
 
 def _value(a, qs):
-    return a["cash"] + sum(p["qty"] * (qs.get(s, {}).get("price") or p["avg"]) for s, p in a["pos"].items())
+    return a["cash"] + sum(p["qty"] * (qs.get(s, {}).get("price") or p.get("last") or p["avg"]) for s, p in a["pos"].items())
+
+
+def _despike(pts, tol=0.005):
+    """Drop lone chart points that jump away from their neighbours and straight back (old bad-price glitches)."""
+    if len(pts) < 5:
+        return pts
+    out = []
+    for i, pt in enumerate(pts):
+        win = sorted(x[1] for x in pts[max(0, i - 2):i + 3])
+        med = win[len(win) // 2]
+        if med and abs(pt[1] - med) / abs(med) > tol and 2 <= i < len(pts) - 2:
+            continue
+        out.append(pt)
+    return out
 
 
 def paper_state(uid):
@@ -578,8 +602,8 @@ def paper_state(uid):
         pos = []
         for s, ps in a["pos"].items():
             qq = qs.get(s, {})
-            px = qq.get("price") or ps["avg"]
-            pos.append({"symbol": s, "name": qq.get("name") or s, "qty": ps["qty"], "avg": ps["avg"], "price": px,
+            px = qq.get("price") or ps.get("last") or ps["avg"]
+            pos.append({"symbol": s, "name": qq.get("name") or ps.get("name") or s, "qty": ps["qty"], "avg": ps["avg"], "price": px,
                         "value": px * ps["qty"], "pl": (px - ps["avg"]) * ps["qty"], "pl_pct": (px / ps["avg"] - 1) * 100,
                         "change_pct": qq.get("change_pct"), "day_pl": _day_pl(a, s, ps["qty"], px, qq.get("prev_close"))})
         val = a["cash"] + sum(x_["value"] for x_ in pos)
@@ -595,7 +619,7 @@ def paper_state(uid):
                                 "positions": sorted(pos, key=lambda x_: -x_["value"]),
                                 "orders": [{**o, "now": (qs.get(o["symbol"]) or {}).get("price"), "name": o.get("name") or (qs.get(o["symbol"]) or {}).get("name")} for o in a["orders"]],
                                 "trades": a["trades"][:60],
-                                "equity": a["equity"][-365:], "intraday": a.get("intraday", [])[-680:], "created": a["created"],
+                                "equity": a["equity"][-365:], "intraday": _despike(a.get("intraday", [])[-680:]), "created": a["created"],
                                 "wins": sum(1 for t in sells if t["pl"] > 0), "losses": sum(1 for t in sells if t["pl"] <= 0),
                                 "realized": sum(t["pl"] for t in sells),
                                 "peak": peak, "peak_ts": peak_ts, "from_peak_pct": (val / peak - 1) * 100 if peak else 0,
@@ -662,7 +686,15 @@ def paper_engine():
                     fills.append((cur, o, px, err))
                 done = {o["oco"] for c_, o, _, e_ in fills if c_ == cur and o.get("oco") and not e_}
                 a["orders"] = [o for o in keep if o.get("oco") not in done]   # the other half of a filled bracket
+                for s_, ps_ in a["pos"].items():
+                    q_ = qs.get(s_) or {}
+                    if q_.get("price"):
+                        ps_["last"] = q_["price"]
+                        ps_["name"] = q_.get("name") or ps_.get("name")
+                missing = any(not (qs.get(s_) or {}).get("price") for s_ in a["pos"])
                 v = round(_value(a, qs), 2)
+                if missing:   # a price lookup failed: skip this round so the chart doesn't get a fake dip
+                    continue
                 wk = _week_id()
                 w = a.get("week") or {}
                 if w.get("id") != wk:
@@ -1916,13 +1948,13 @@ def replay_history(sym, start):
 def admin_paper_money(data):
     email = str(data.get("email") or "").strip().lower()[:200]
     cur, mode = data.get("account"), data.get("mode", "add")
-    if cur not in PAPER_START or mode not in ("add", "set"):
+    if cur not in PAPER_START or mode not in ("add", "set", "take"):
         return {"error": "Pick the account and whether to add or set"}, 400
     try:
         amt = float(data.get("amount"))
     except (TypeError, ValueError):
         return {"error": "Enter an amount"}, 400
-    if not (0 <= amt <= 1e13) or (mode == "add" and amt == 0):
+    if not (0 <= amt <= 1e13) or (mode in ("add", "take") and amt == 0):
         return {"error": "Enter an amount between 0 and 10 trillion"}, 400
     r = (S["q"]("SELECT id, name FROM users WHERE lower(email)=?", (email,)) or [None])[0]
     if not r:
@@ -1930,9 +1962,9 @@ def admin_paper_money(data):
     with cfg_lock:
         cfg = S["get_cfg"](r["id"])
         a = _paper(cfg)[cur]
-        delta = amt if mode == "add" else amt - a["cash"]
+        delta = amt if mode == "add" else -amt if mode == "take" else amt - a["cash"]
         if a["cash"] + delta < 0:
-            return {"error": "That would make their cash negative"}, 400
+            return {"error": f"They only have {S['fmt'](a['cash'], cur)} in cash"}, 400
         a["cash"] += delta
         if data.get("fair", True):   # count it as starting money so their % return and leaderboard place stay honest
             a["start"] = max(1.0, a["start"] + delta)
@@ -1953,32 +1985,52 @@ def admin_paper_money(data):
 def admin_paper_gift(data):
     """A gift from the founder: adds practice money and shows the person a 'the founder gifted you' message with a note."""
     note = re.sub(r"\s+", " ", str(data.get("note") or "")).strip()[:300]
-    try:
-        amt = float(data.get("amount"))
-    except (TypeError, ValueError):
-        return {"error": "Enter an amount"}, 400
-    if not 0 < amt <= 1e13:
-        return {"error": "Enter an amount above zero"}, 400
+    kind = data.get("kind") or "gift"
+    if kind not in ("gift", "take", "reset"):
+        return {"error": "Pick gift, take or reset"}, 400
+    cur = data.get("account")
+    if cur not in PAPER_START:
+        return {"error": "Pick the account"}, 400
     email = str(data.get("email") or "").strip().lower()[:200]
-    body, code = admin_paper_money({"email": email, "account": data.get("account"), "mode": "add", "amount": amt, "fair": data.get("fair", True)})
-    if code != 200:
-        return body, code
-    cur = data["account"]
+    if kind == "reset":
+        r = (S["q"]("SELECT id, name FROM users WHERE lower(email)=?", (email,)) or [None])[0]
+        if not r:
+            return {"error": "No account uses that email"}, 404
+        amt = PAPER_START[cur]
+        with cfg_lock:
+            cfg = S["get_cfg"](r["id"])
+            _paper(cfg)[cur] = _new_acct(cur)   # back to starting money: holdings, orders, trades and history cleared
+            S["set_cfg"](r["id"], cfg)
+        cache.pop("leader", None)
+        body = {"ok": True, "name": r["name"], "cash": amt, "start": amt, "currency": cur}
+    else:
+        try:
+            amt = float(data.get("amount"))
+        except (TypeError, ValueError):
+            return {"error": "Enter an amount"}, 400
+        if not 0 < amt <= 1e13:
+            return {"error": "Enter an amount above zero"}, 400
+        body, code = admin_paper_money({"email": email, "account": cur, "mode": "add" if kind == "gift" else "take", "amount": amt, "fair": data.get("fair", True)})
+        if code != 200:
+            return body, code
     uid = S["q"]("SELECT id FROM users WHERE lower(email)=?", (email,))[0]["id"]
     gid = secrets.token_hex(6)
     with cfg_lock:
         cfg = S["get_cfg"](uid)
         p = _paper(cfg)
-        p.setdefault("gifts", []).insert(0, {"id": gid, "amount": amt, "currency": cur, "note": note, "ts": time.time(), "seen": False})
+        p.setdefault("gifts", []).insert(0, {"id": gid, "kind": kind, "amount": amt, "currency": cur, "note": note, "ts": time.time(), "seen": False})
         del p["gifts"][30:]
         S["set_cfg"](uid, cfg)
-    S["_quiet"](S["fire"], uid, f"paper|gift|{gid}", "PAPER", "paper", f"The founder gifted you {S['fmt'](amt, cur)} in practice money",
-                (f'"{note}" ' if note else "") + "Open Practice trading to use it.", "info", True)
+    title = {"gift": f"The founder gifted you {S['fmt'](amt, cur)} in practice money",
+             "take": f"The founder took {S['fmt'](amt, cur)} of practice money from your account",
+             "reset": f"The founder reset your {cur} practice account to {S['fmt'](amt, cur)}"}[kind]
+    S["_quiet"](S["fire"], uid, f"paper|gift|{gid}", "PAPER", "paper", title,
+                (f'"{note}" ' if note else "") + "Open Practice trading to see it.", "info", True)
     try:
         log = json.loads(S["kv_get"]("gifts_log") or "[]")
     except Exception:
         log = []
-    log.insert(0, {"email": email, "name": body.get("name"), "amount": amt, "currency": cur, "note": note, "ts": time.time()})
+    log.insert(0, {"email": email, "name": body.get("name"), "kind": kind, "amount": amt, "currency": cur, "note": note, "ts": time.time()})
     S["kv_set"]("gifts_log", json.dumps(log[:50]))
     S["sec_event"]("admin_paper_gift", email)
     return {**body, "gift": gid}, 200

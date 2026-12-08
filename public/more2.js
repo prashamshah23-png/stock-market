@@ -286,26 +286,35 @@ async function loadAdminPaper() {
       b.disabled = false; });
   if (!$('#admGift')) {
     $('#admMoney').insertAdjacentHTML('beforebegin', `<form class="panel-b adm-money adm-gift" id="admGift" autocomplete="off">
-      <div style="grid-column:1/-1"><b>${icon('gift')}Gift practice money</b><div class="t2 small">They'll see a message saying <b>the founder gifted them</b> this money, with your note, the next time they open Practice trading. They also get an alert.</div></div>
+      <div style="grid-column:1/-1"><b>${icon('gift')}Gift, take or reset practice money</b><div class="t2 small">They’ll see a message from <b>the founder</b> (with your note) the next time they open Practice trading, and they get an alert.</div></div>
+      <label class="field"><span>What to do</span><select class="input" name="kind"><option value="gift">Gift money (add)</option><option value="take">Take money away</option><option value="reset">Reset account to start</option></select></label>
       <label class="field"><span>Their email</span><input class="input" name="email" type="email" required placeholder="name@example.com"></label>
       <label class="field"><span>Account</span><select class="input" name="account"><option value="USD">US ($)</option><option value="INR">India (₹)</option></select></label>
-      <label class="field"><span>Amount</span><input class="input num" name="amount" type="number" min="0" step="any" required placeholder="e.g. 50000"></label>
+      <label class="field" id="admGiftAmt"><span>Amount</span><input class="input num" name="amount" type="number" min="0" step="any" required placeholder="e.g. 50000"></label>
       <label class="field" style="grid-column:1/-1"><span>Note to them <span class="t3">(optional, up to 300 letters)</span></span><textarea class="input" name="note" rows="2" maxlength="300" placeholder="e.g. Congrats on winning this week's challenge!"></textarea></label>
       <label class="check" style="margin:0"><input type="checkbox" name="fair" checked> Keep it fair</label>
-      <button class="btn primary">${icon('gift')}Send gift</button>
+      <button class="btn primary" id="admGiftBtn">${icon('gift')}Send gift</button>
       <div id="admGiftLog" class="t2 small" style="grid-column:1/-1"></div></form>`);
-    $('#admGift').addEventListener('submit', async e => { e.preventDefault(); const f = e.target, b = $('button', f);
-      const amt = +f.amount.value, cur = f.account.value;
-      if (!(amt > 0)) { toast({ title: 'Enter an amount above zero', level: 'high' }); return; }
-      if (!confirm(`Gift ${money(amt, 2, cur)} of practice money to ${f.email.value}?`)) return;
+    const giftKind = () => { const f = $('#admGift'), k = f.kind.value;
+      $('#admGiftAmt').hidden = k === 'reset'; f.amount.required = k !== 'reset';
+      f.fair.closest('label').hidden = k === 'reset';
+      $('#admGiftBtn').innerHTML = icon('gift') + ({ gift: 'Send gift', take: 'Take money', reset: 'Reset account' })[k]; };
+    $('#admGift').kind.addEventListener('change', giftKind);
+    $('#admGift').addEventListener('submit', async e => { e.preventDefault(); const f = e.target, b = $('#admGiftBtn');
+      const amt = +f.amount.value, cur = f.account.value, k = f.kind.value;
+      if (k !== 'reset' && !(amt > 0)) { toast({ title: 'Enter an amount above zero', level: 'high' }); return; }
+      const q = { gift: `Gift ${money(amt, 2, cur)} of practice money to ${f.email.value}?`,
+        take: `Take ${money(amt, 2, cur)} of practice money from ${f.email.value}?`,
+        reset: `Reset ${f.email.value}’s ${cur === 'INR' ? 'India (₹)' : 'US ($)'} practice account? Their holdings, orders and trade history in it are wiped and they go back to ${money(cur === 'INR' ? 100000 : 10000, 0, cur)}. This can’t be undone.` }[k];
+      if (!confirm(q)) return;
       b.disabled = true;
-      try { const r = await api('/api/admin/paper/gift', { body: { email: f.email.value, account: cur, amount: amt, note: f.note.value, fair: f.fair.checked } });
-        toast({ title: `Gift sent to ${r.name}`, body: `They now have ${money(r.cash, 2, cur)} cash and will see your message.`, level: 'info' }); f.reset(); loadAdminPaper(); }
-      catch (x) { toast({ title: 'Gift not sent', body: x.message, level: 'high' }); }
+      try { const r = await api('/api/admin/paper/gift', { body: { kind: k, email: f.email.value, account: cur, amount: amt, note: f.note.value, fair: f.fair.checked } });
+        toast({ title: ({ gift: `Gift sent to ${r.name}`, take: `Money taken from ${r.name}`, reset: `${r.name}’s account was reset` })[k], body: `They now have ${money(r.cash, 2, cur)} cash and will see your message.`, level: 'info' }); f.reset(); giftKind(); loadAdminPaper(); }
+      catch (x) { toast({ title: 'That didn’t work', body: x.message, level: 'high' }); }
       b.disabled = false; });
   }
   api('/api/admin/paper/gifts').then(g => { const el = $('#admGiftLog'); if (!el) return;
-    el.innerHTML = g.length ? `<div class="label" style="margin:4px 0">Recent gifts</div>${g.slice(0, 5).map(x => `<div>${new Date(x.ts * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' })} · <b>${esc(x.name || x.email)}</b> · <span class="num">${money(x.amount, 0, x.currency)}</span>${x.note ? ` · <span class="t3">"${esc(x.note)}"</span>` : ''}</div>`).join('')}` : ''; }).catch(() => {});
+    el.innerHTML = g.length ? `<div class="label" style="margin:4px 0">Recent gifts, takes and resets</div>${g.slice(0, 5).map(x => `<div>${new Date(x.ts * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' })} · <b>${esc(x.name || x.email)}</b> · ${({ take: 'took ', reset: 'reset to ' })[x.kind] || 'gave '}<span class="num">${money(x.amount, 0, x.currency)}</span>${x.note ? ` · <span class="t3">"${esc(x.note)}"</span>` : ''}</div>`).join('')}` : ''; }).catch(() => {});
   const traders = rows.length, trades = rows.reduce((t, r) => t + r.trades, 0), week = rows.filter(r => Date.now() / 1000 - r.last_trade < 7 * 86400).length;
   if (sum) sum.textContent = `${traders} people · ${trades} trades · ${week} traded this week`;
   const acc = (r, c) => { const a = r.accounts[c]; return a && a.trades ? `<b class="num">${money(a.value, 0, c)}</b> <span class="${dir(a.pl_pct)} small">${pct(a.pl_pct)}</span><div class="t3 small">${a.holdings} holdings · ${a.trades} trades${a.closed ? ` · ${a.wins}/${a.closed} sales won` : ''}</div>` : '<span class="t3">—</span>'; };
