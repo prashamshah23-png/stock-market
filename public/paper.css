@@ -21,7 +21,7 @@ body.paper{background:var(--bg)}
 .pp-stats{display:grid;grid-template-columns:1.5fr repeat(5,1fr);gap:12px;margin-bottom:20px}
 .pp-stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-panel);padding:16px}
 .pp-stat .v{font-size:20px;font-weight:600;margin-top:6px}
-.pp-stat .s{font-size:13px;margin-top:4px}
+.pp-stat .s{font-size:13px;margin-top:4px;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
 .pp-stat.main{background:var(--surface);border-top:3px solid var(--primary)}
 .pp-stat.main .v{font-size:30px;letter-spacing:-.02em}
 .pp-chart{width:100%;height:220px;display:block}.pp-chart.sm{height:140px;margin:12px 0}

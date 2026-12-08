@@ -259,7 +259,7 @@ function dropGuideUI() { $('#chat')?.remove(); $('#chatFab')?.remove(); $('#tour
 function signedOut() { if (ME) toast({ title: 'You were signed out', body: 'Sign in again to keep getting alerts here.', level: 'info' }); renderAuth('login'); }
 
 /* ================================================================ APP SHELL */
-const NAV_BASE = [['watchlist', 'Watchlist', 'list'], ['portfolio', 'Portfolio', 'briefcase'], ['markets', 'Markets', 'grid'], ['opportunities', 'Ideas', 'target'], ['alerts', 'Alerts', 'bell'], ['tools', 'Tools', 'search'], ['settings', 'Settings', 'sliders'], ['account', 'Account', 'user'], ['more', 'More', 'grid']];
+const NAV_BASE = [['watchlist', 'Watchlist', 'list'], ['portfolio', 'Portfolio', 'briefcase'], ['markets', 'Markets', 'grid'], ['opportunities', 'Ideas', 'target'], ['alerts', 'Alerts', 'bell'], ['friends', 'Friends', 'users'], ['tools', 'Tools', 'search'], ['settings', 'Settings', 'sliders'], ['account', 'Account', 'user'], ['more', 'More', 'grid']];
 let NAV = NAV_BASE;
 
 function startApp() {
@@ -268,7 +268,7 @@ function startApp() {
   root.innerHTML = `<div class="app">
     <aside class="side">
       <div class="brand"><img src="/icon.svg" alt="">StockPulse</div>
-      <nav class="nav" id="nav">${NAV.filter(n => n[0] !== 'more').map(([k, l, i]) => `<a href="#/${k}" data-r="${k}">${icon(i)}${l}${k === 'alerts' ? '<span class="count hidden" data-unread></span>' : ''}</a>`).join('')}<a href="/paper" class="paperlink">${icon('gauge')}Practice trading${icon('ext')}</a></nav>
+      <nav class="nav" id="nav">${NAV.filter(n => n[0] !== 'more').map(([k, l, i]) => `<a href="#/${k}" data-r="${k}">${icon(i)}${l}${k === 'alerts' ? '<span class="count hidden" data-unread></span>' : k === 'friends' ? '<span class="count hidden" data-funread></span>' : ''}</a>`).join('')}<a href="/paper" class="paperlink">${icon('gauge')}Practice trading${icon('ext')}</a></nav>
       <div class="side-foot">
         <div class="status"><span class="dot" id="mdot"></span><span id="mlabel">Connecting…</span></div>
         <div style="display:flex;gap:6px">
@@ -384,6 +384,7 @@ function renderView(force) {
   else if (route === 'markets') { if (force || !$('#marketsView')) { v.innerHTML = marketsShell(); bindMarkets(); } paintSectors(); }
   else if (route === 'portfolio') { if (force || !$('#pfView')) { v.innerHTML = portfolioShell(); bindPortfolio(); } }
   else if (route === 'tools') { if (force || !$('#toolsView')) { v.innerHTML = toolsShell(); bindTools(); } }
+  else if (route === 'friends') { if (typeof friendsView === 'function' && (force || !$('#friendsView'))) friendsView(v); }
   else if (route === 'more') { if (force || !$('#moreView')) v.innerHTML = moreView(); }
   if (openSym) paintDrawerHead();
 }

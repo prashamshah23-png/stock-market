@@ -1851,7 +1851,8 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("inde
           "/learn.js": ("learn.js", "text/javascript; charset=utf-8"),
           "/more.js": ("more.js", "text/javascript; charset=utf-8"), "/more2.js": ("more2.js", "text/javascript; charset=utf-8"),
           "/coach.js": ("coach.js", "text/javascript; charset=utf-8"),
-          "/social.js": ("social.js", "text/javascript; charset=utf-8")}
+          "/social.js": ("social.js", "text/javascript; charset=utf-8"),
+          "/friends.js": ("friends.js", "text/javascript; charset=utf-8")}
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
        "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://s.yimg.com; connect-src 'self'; worker-src 'self'; "
        "manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://accounts.google.com; object-src 'none'")
@@ -2020,6 +2021,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": social.OFF_MSG["paper"], "off": True}, 503)
             if path == "/api/friends":
                 return self.send_json(social.friends_get(uid))
+            if path == "/api/friends/hub":
+                return self.send_json(friends.hub(uid))
+            if path == "/api/friends/unread":
+                return self.send_json({"unread": friends.unread(uid)})
             if path.startswith("/api/comments/"):
                 if not SYMBOL_RE.match(sym_in):
                     return self.send_json({"error": "Invalid symbol"}, 400)
@@ -2397,6 +2402,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def app_post(self, u, path, data):
         uid = u["id"]
+        if path.startswith("/api/friends/") and path not in ("/api/friends/add", "/api/friends/remove"):
+            body, code = friends.post(u, path, data)
+            return self.send_json(body, code)
         if path.startswith("/api/friends/"):
             body, code = social.friends_post(u, path, data)
             return self.send_json(body, code)
@@ -2888,6 +2896,8 @@ import social
 social.setup(globals())
 import options
 options.setup(globals())
+import friends
+friends.setup(globals())
 
 
 def main():

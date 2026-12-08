@@ -233,6 +233,7 @@ function moreView() {
   const L = (h, i, t, s, ext) => `<a class="morelink" href="${h}" ${ext ? 'target="_blank" rel="noopener"' : ''}>${icon(i)}<span><b>${t}</b><span class="t3 small">${s}</span></span></a>`;
   return `<div id="moreView"><div class="top"><div><h1>More</h1></div></div><div class="morelist">
     ${L('#/opportunities', 'target', 'Ideas', 'Stocks showing interesting patterns')}
+    ${L('#/friends', 'users', 'Friends', 'Inbox, gifts and leagues with your friends')}
     ${L('#/tools', 'search', 'Tools', 'Stock finder, calculators, lessons, weekly report')}
     ${L('/paper', 'gauge', 'Practice trading', 'Buy and sell with pretend money. A separate site.')}
     ${L('#/settings', 'sliders', 'Settings', 'Notifications, Telegram, language')}

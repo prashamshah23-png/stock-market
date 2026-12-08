@@ -1040,6 +1040,13 @@ def paper_engine():
                         a["last_month"] = {"id": m_["id"], "ret": round((a.get("last_value", v) / m_["start"] - 1) * 100, 2) if m_.get("start") else 0,
                                            "traded": any(_month_id(t["ts"]) == m_["id"] for t in a["trades"][:300])}
                     a["month"] = {"id": mo, "start": v}
+                yr = time.strftime("%Y", time.gmtime())
+                y_ = a.get("year") or {}
+                if y_.get("id") != yr:
+                    if y_.get("id"):
+                        a["last_year"] = {"id": y_["id"], "ret": round((a.get("last_value", v) / y_["start"] - 1) * 100, 2) if y_.get("start") else 0}
+                    made_this_year = time.strftime("%Y", time.gmtime(a.get("created") or 0)) == yr
+                    a["year"] = {"id": yr, "start": a["start"] if made_this_year and not y_.get("id") else v}
                 if a["equity"] and a["equity"][-1][0] == day:
                     a["equity"][-1][1] = v
                 else:
