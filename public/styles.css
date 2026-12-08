@@ -986,3 +986,34 @@ html[data-size="big"] #modal .box,html[data-size="big"] .modal-box{font-size:17p
 .fx-grid{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end}
 .fx-out{font-size:28px;font-weight:700;margin:16px 0 4px}
 @media (max-width:600px){.fx-grid{grid-template-columns:1fr}}
+
+/* ---------------------------------------------------------------- batch 4: explain, today in 3 lines, chat voice, learning path, certificates */
+.expl-head{font-weight:600;font-size:16px;margin:0 0 12px}
+.expl{display:grid;gap:12px;margin-bottom:12px}
+.expl-row{display:flex;gap:12px;align-items:flex-start}
+.expl-row>svg{flex:none;width:20px;height:20px;margin-top:2px;color:var(--primary)}
+.expl-row p{margin:2px 0 0;color:var(--text-2);line-height:1.5}
+.today3{margin:4px 0 14px;padding:12px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
+.today3-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.today3 p{display:flex;gap:10px;align-items:flex-start;margin:6px 0 0;line-height:1.45}
+.today3 p svg{flex:none;width:16px;height:16px;margin-top:2px;color:var(--text-3)}
+.chat-lang{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;flex:none}
+.chat-lang button{border:0;background:none;color:var(--text-3);font-size:12px;font-weight:700;padding:4px 9px;cursor:pointer;min-width:34px}
+.chat-lang button.on{background:var(--primary);color:#fff}
+#chatMic.rec{background:var(--down-fill);color:var(--down);border-color:var(--down);animation:micpulse 1.2s infinite}
+@keyframes micpulse{50%{box-shadow:0 0 0 6px rgba(229,72,77,.15)}}
+.msg.bot{position:relative}
+.msg-say{display:inline-flex;vertical-align:middle;margin-left:6px;border:0;background:none;color:var(--text-3);cursor:pointer;padding:2px;border-radius:6px}
+.msg-say:hover{color:var(--primary);background:var(--surface-3)}.msg-say svg{width:14px;height:14px}
+.lpath-top{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;margin-bottom:20px}
+.lbar{height:8px;border-radius:99px;background:var(--surface-3);overflow:hidden}.lbar i{display:block;height:100%;background:var(--up);border-radius:99px}
+.lp-lvl{margin-bottom:24px}
+.lp-h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+.lp-h h3{margin:0 0 2px;display:flex;align-items:center;gap:6px}
+.lp-lock{display:inline-flex;align-items:center;gap:6px}.lp-lock svg{width:14px;height:14px}
+.lp-lvl.locked .lesson{opacity:.55;cursor:not-allowed}.lp-lvl.locked .lesson.done{opacity:1;cursor:pointer}
+.lesson:disabled:hover{border-color:var(--line)}
+.lesson .ln svg{width:16px;height:16px}
+.scene-opts{display:grid;gap:8px}.scene-opts .btn{justify-content:flex-start;text-align:left;height:auto;min-height:40px;padding:8px 14px;white-space:normal;line-height:1.4}
+.cert-cv{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);margin-top:8px;display:block}
+.qopt.right:disabled,.qopt.wrong:disabled{opacity:1}

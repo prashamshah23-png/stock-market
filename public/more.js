@@ -134,7 +134,8 @@ function screenerShell() {
 async function loadScreener() {
   const mk = S.market_code;
   try { SCR = { mk, rows: await api('/api/screener?market=' + mk) }; }
-  catch (e) { $('#scrList').innerHTML = `<div class="empty"><h3>The stock finder is busy</h3><p>Our price provider is getting a lot of requests right now. Try again in a minute.</p><button class="btn" id="scrRetry">${icon('refresh')}Try again</button></div>`; $('#scrRetry').onclick = loadScreener; return; }
+  catch (e) { if (!$('#scrList')) return; $('#scrList').innerHTML = `<div class="empty"><h3>The stock finder is busy</h3><p>Our price provider is getting a lot of requests right now. Try again in a minute.</p><button class="btn" id="scrRetry">${icon('refresh')}Try again</button></div>`; $('#scrRetry').onclick = loadScreener; return; }
+  if (!$('#scrList')) return;   // user moved to another tab while it loaded
   paintScreener();
   $$('#scrP [data-p]').forEach(b => b.onclick = () => { scrPreset = b.dataset.p; $$('#scrP [data-p]').forEach(x => x.classList.toggle('on', x === b)); paintScreener(); });
   ['fChg', 'fPe', 'fR1', 'fR2', 'fName'].forEach(id => $('#' + id).oninput = paintScreener);

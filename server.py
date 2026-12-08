@@ -1821,7 +1821,8 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("inde
           "/paper": ("paper.html", "text/html; charset=utf-8"), "/paper.js": ("paper.js", "text/javascript; charset=utf-8"),
           "/paper.css": ("paper.css", "text/css; charset=utf-8"), "/i18n.js": ("i18n.js", "text/javascript; charset=utf-8"),
           "/learn.js": ("learn.js", "text/javascript; charset=utf-8"),
-          "/more.js": ("more.js", "text/javascript; charset=utf-8"), "/more2.js": ("more2.js", "text/javascript; charset=utf-8")}
+          "/more.js": ("more.js", "text/javascript; charset=utf-8"), "/more2.js": ("more2.js", "text/javascript; charset=utf-8"),
+          "/coach.js": ("coach.js", "text/javascript; charset=utf-8")}
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
        "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://s.yimg.com; connect-src 'self'; worker-src 'self'; "
        "manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://accounts.google.com; object-src 'none'")
@@ -1862,7 +1863,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
         self.send_header("Content-Security-Policy", CSP)
-        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()")
         self.send_header("X-Permitted-Cross-Domain-Policies", "none")
         self.send_header("X-DNS-Prefetch-Control", "off")
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
@@ -2108,6 +2109,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(public_state(uid))
             if path == "/api/word":
                 return self.send_json(extras.word_of_day())
+            if path.startswith("/api/explain/"):
+                sym_e = urllib.parse.unquote(path.rsplit("/", 1)[1]).upper()
+                if not SYMBOL_RE.match(sym_e):
+                    return self.send_json({"error": "Invalid symbol"}, 400)
+                return self.send_json(coach_explain(sym_e))
+            if path == "/api/today":
+                return self.send_json(coach_today(uid))
+            if path == "/api/paper/review":
+                return self.send_json(coach_review(uid, "INR" if (qs.get("account") or [""])[0] == "INR" else "USD"))
             if path == "/api/earnings":
                 return self.send_json(extras.earnings_list(uid, (qs.get("market") or ["US"])[0]))
             if path.startswith("/api/sector/"):
@@ -2620,7 +2630,7 @@ class Handler(BaseHTTPRequestHandler):
             if AI_ON:
                 ai_usage[(uid, day)] = used + 1
                 try:
-                    return self.send_json({"reply": ai_reply(uid, hist), "ai": True})
+                    return self.send_json({"reply": ai_reply(uid, hist, "hi" if data.get("lang") == "hi" else "en"), "ai": True})
                 except Exception as e:
                     log_error(f"AI assistant: {str(e)[:150]}")
             try:
@@ -2789,6 +2799,8 @@ import extras
 extras.setup(globals())
 import assistant
 assistant.setup(globals())
+import coach
+coach.setup(globals())
 from extras import (ex_fundamentals, ex_portfolio, ex_portfolio_post, ex_screener, ex_popular, ex_csv, weekly_text, paper_state,
                     paper_post, paper_leaderboard, paper_report, paper_journal, newsfeed, mf_mine, mf_search, mf_detail, mf_post, totp_new_secret, totp_ok, totp_check_login, tg_notify, tg_link_code, tg_send, TG)
 ex_cfg_lock = extras.cfg_lock

@@ -189,3 +189,10 @@ tr.me td{background:var(--primary-fill)}
 .pp-inc:last-child{border-bottom:0}
 #leagues{scroll-margin-top:80px}
 .pp-flash{outline:2px solid var(--up);outline-offset:6px;border-radius:14px;transition:outline-color .6s}
+/* coach's review */
+.pp-rstats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.pp-rstat{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);min-width:0}
+.pp-rstat .num{font-weight:600;margin-top:2px;overflow-wrap:anywhere}
+.pp-rcols{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.pp-rcols h3{margin:0 0 6px;font-size:14px}.pp-rcols ul{margin:0;padding-left:18px;line-height:1.5}.pp-rcols li{margin:4px 0}
+@media (max-width:700px){.pp-rcols{grid-template-columns:1fr}}

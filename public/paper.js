@@ -398,10 +398,24 @@ function history_(v) {
       <td class="r num">${num(t.qty)}</td><td class="r num">${money(t.price, c)}</td><td class="r num">${money(t.total, c)}</td><td class="r num t3">${t.fees ? money(t.fees, c) : '—'}</td><td class="r num ${dir(t.pl)}">${t.pl == null ? '' : smoney(t.pl, c)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No trades yet.</div>'}</section>
     ${(a.income || []).length ? `<section class="panel" style="margin-top:20px"><div class="panel-h"><h2>Dividends and splits</h2><span class="t3 small">Paid into this account automatically, like a real broker</span></div><div class="panel-b">
       ${a.income.map(x => `<div class="pp-inc"><span class="chip ${x.kind === 'dividend' ? (x.amount >= 0 ? 'up' : 'down') : ''}">${x.kind === 'dividend' ? 'Dividend' : 'Split'}</span><span class="t3 small">${new Date(x.ts * 1000).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}</span><span>${esc(x.text)}</span></div>`).join('')}</div></section>` : ''}
+    <section class="panel pp-review" id="ppReview" style="margin-top:20px"></section>
     <section class="panel" style="margin-top:20px"><div class="panel-b"><h3 style="margin-top:0">Start over</h3><p class="t2">Wipe this account and get a fresh ${money(a.start, c, 0)}. This can't be undone.</p><button class="btn danger" id="reset">Reset the ${c === 'INR' ? 'India' : 'US'} account</button></div></section>`;
   bindAcct();
   $('#reset').onclick = async () => { if (!confirm('Reset this practice account? All its trades and holdings will be cleared.')) return; P = await api('/api/paper/reset', { body: { account: ACCT } }); render(true); toast('Account reset', 'Fresh practice money is ready.'); };
   paintWhatIf(a, c);
+  paintReview(c);
+}
+// coach: a plain-language review of how the user trades
+async function paintReview(c) {
+  const box = $('#ppReview'); if (!box) return;
+  let r; try { r = await api('/api/paper/review?account=' + c); } catch { box.remove(); return; }
+  if (!$('#ppReview')) return;
+  box.innerHTML = `<div class="panel-h"><h2>Coach’s review</h2><span class="t3 small">How you trade, in plain words</span></div><div class="panel-b">
+    ${!r.ready ? `<p class="t2" style="margin:0">${esc(r.text)}</p>` : `<p style="margin:0 0 14px;font-weight:600">${esc(r.headline)}</p>
+    <div class="pp-rstats">${r.stats.map(s => `<div class="pp-rstat"><div class="label">${esc(s.label)}</div><div class="num">${esc(s.value)}</div></div>`).join('')}</div>
+    <div class="pp-rcols"><div><h3>Doing well</h3><ul>${r.good.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
+    <div><h3>Try this next</h3><ul>${r.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div></div>
+    <p class="t3 small" style="margin:12px 0 0">Based on your practice trades only. Not financial advice.</p>`}</div>`;
 }
 let lbMode = 'week';
 async function leaders(v) {
