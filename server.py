@@ -204,10 +204,31 @@ def _pg_sql(sql):
 if PG:
     db = _pg_connect()
     _c = db.cursor()
+    _c.execute("SET lock_timeout = '10s'")   # never hang at start waiting on the old copy of the site
     for stmt in SCHEMA.format(pk="SERIAL PRIMARY KEY", real="DOUBLE PRECISION").split(";"):
         if stmt.strip():
-            _c.execute(stmt)
-    _c.execute("ALTER TABLE alerts ADD COLUMN IF NOT EXISTS link TEXT")
+            try:
+                _c.execute(stmt)
+                db.commit()
+            except Exception as _e:
+                db.rollback()
+                _c.execute("SET lock_timeout = '10s'")
+                _c.execute("SELECT to_regclass(%s) IS NOT NULL", (stmt.split("EXISTS", 1)[1].split("(")[0].split(" ON ")[0].strip(),))
+                if not _c.fetchall()[0][0]:
+                    raise   # a table or index we really need is missing
+                print("[db] skipped (already there):", stmt.strip()[:60], flush=True)
+    db.commit()
+    # Only alter the table when the column is really missing. ALTER needs a full lock on the table, and during a deploy
+    # the old copy of the site still holds it, so running it every start made new deploys time out and fail.
+    _c.execute("SELECT 1 FROM information_schema.columns WHERE table_name='alerts' AND column_name='link'")
+    if not _c.fetchall():
+        try:
+            _c.execute("SET lock_timeout = '10s'")
+            _c.execute("ALTER TABLE alerts ADD COLUMN IF NOT EXISTS link TEXT")
+            db.commit()
+        except Exception as _e:
+            db.rollback()
+            print("[db] couldn't add alerts.link yet, will try on next start:", _e, flush=True)
     db.commit()
     print("[db] using Postgres", flush=True)
 else:
@@ -308,7 +329,14 @@ def note_device(uid, agent):
         log_error(f"device check: {str(e)[:100]}")
 
 
+class Banned(ValueError):
+    pass
+
+
 def new_session(uid, agent, remember=True):
+    b = social.ban_info(uid)
+    if b:
+        raise Banned(social.ban_message(b))
     note_device(uid, agent)
     token = secrets.token_urlsafe(32)
     days = SESSION_DAYS if remember else 1
@@ -1750,7 +1778,7 @@ def public_state(uid):
             "world": {s: {k: state["indexes"][s].get(k) for k in ("price", "change_pct", "name")} for s in ("SPY", "QQQ", "^NSEI", "^BSESN", "BTC-USD", "GC=F", "INR=X") if s in state["indexes"]},
             "market": state["markets"][mk], "last_poll": state["last_poll"], "last_scan": state["last_scan"],
             "unread": unread, "errors": state["errors"][-5:], "rule_metrics": RULE_METRICS,
-            "announce": extras.get_announce(), "now": time.time(),
+            "announce": extras.get_announce(), "now": time.time(), "features": social.features_public(),
         }
 
 
@@ -1822,7 +1850,8 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("inde
           "/paper.css": ("paper.css", "text/css; charset=utf-8"), "/i18n.js": ("i18n.js", "text/javascript; charset=utf-8"),
           "/learn.js": ("learn.js", "text/javascript; charset=utf-8"),
           "/more.js": ("more.js", "text/javascript; charset=utf-8"), "/more2.js": ("more2.js", "text/javascript; charset=utf-8"),
-          "/coach.js": ("coach.js", "text/javascript; charset=utf-8")}
+          "/coach.js": ("coach.js", "text/javascript; charset=utf-8"),
+          "/social.js": ("social.js", "text/javascript; charset=utf-8")}
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
        "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://s.yimg.com; connect-src 'self'; worker-src 'self'; "
        "manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://accounts.google.com; object-src 'none'")
@@ -1831,6 +1860,8 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' 
 def public_error(e):
     """Short, safe message for the browser. Details stay in the server log."""
     msg = str(e)
+    if isinstance(e, Banned):
+        return msg
     if isinstance(e, ValueError) and len(msg) < 120 and not re.search(r"(?i)sql|select|insert|table|traceback|password|secret|token|key=|postgres|sqlite", msg):
         return msg   # our own friendly messages, e.g. "Unknown symbol"
     return "Something went wrong. Please try again."
@@ -1904,7 +1935,8 @@ class Handler(BaseHTTPRequestHandler):
         return c[COOKIE].value if COOKIE in c else None
 
     def user(self):
-        return user_from_token(self.token())
+        u = user_from_token(self.token())
+        return None if u and social.ban_info(u["id"]) else u
 
     def https(self):
         return self.headers.get("X-Forwarded-Proto", "").split(",")[0].strip() == "https" or PUBLIC_URL.startswith("https://")
@@ -1936,7 +1968,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"invite_required": bool(SIGNUP_CODE), "desktop_toasts": TOASTS_AVAILABLE, "cloud": CLOUD,
                                        "email": EMAIL_ON, "google": GOOGLE_ON, "push": PUSH_ON,
                                        "vapid": VAPID["public"] if VAPID else None, "ft": form_token(), "ai": AI_ON,
-                                       "telegram": TG["bot"] if TG["token"] else None})
+                                       "telegram": TG["bot"] if TG["token"] else None, "features": social.features_public()})
             if path == "/api/auth/me":
                 u = self.user()
                 return self.send_json({"user": me_payload(u)}) if u else self.send_json({"user": None}, 401)
@@ -1984,6 +2016,19 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/weekly":
                 r = weekly_text(uid)
                 return self.send_json({"title": r[0], "body": r[1]} if r else {"title": "Nothing to report yet", "body": "Add some stocks to your watchlist first."})
+            if path.startswith("/api/paper") and not social.feature_on("paper"):
+                return self.send_json({"error": social.OFF_MSG["paper"], "off": True}, 503)
+            if path == "/api/friends":
+                return self.send_json(social.friends_get(uid))
+            if path.startswith("/api/comments/"):
+                if not SYMBOL_RE.match(sym_in):
+                    return self.send_json({"error": "Invalid symbol"}, 400)
+                return self.send_json(social.comments_get(uid, sym_in, is_admin(u)))
+            if path in ("/api/admin/growth", "/api/admin/comments", "/api/admin/bans", "/api/admin/features"):
+                if not is_admin(u):
+                    return self.send_json({"error": "Only the site owner can see this"}, 403)
+                return self.send_json({"/api/admin/growth": social.admin_growth, "/api/admin/comments": social.admin_comments,
+                                       "/api/admin/bans": social.admin_bans, "/api/admin/features": social.admin_features}[path]())
             if path == "/api/paper":
                 return self.send_json(paper_state(uid))
             if path == "/api/paper/report":
@@ -2045,6 +2090,8 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     return self.send_json({"error": f"Couldn't load prices for {s_} from that date. It may not have been trading yet, or the symbol may be wrong."}, 400)
             if path == "/api/paper/leagues":
+                if not social.feature_on("leagues"):
+                    return self.send_json({"error": social.OFF_MSG["leagues"], "off": True}, 503)
                 return self.send_json(extras.leagues_for(uid))
             if path == "/api/paper/leaderboard":
                 b = paper_leaderboard()
@@ -2180,12 +2227,16 @@ class Handler(BaseHTTPRequestHandler):
             if not u:
                 return self.send_json({"error": "Please sign in"}, 401)
             return self.app_post(u, path, data)
+        except Banned as e:
+            return self.send_json({"error": str(e)}, 403)
         except Exception as e:
             traceback.print_exc()
             log_error(f"{path}: {str(e)[:150]}")
             self.send_json({"error": public_error(e)}, 500)
 
     def auth(self, path, data):
+        if path in ("/api/auth/signup", "/api/auth/guest") and not social.feature_on("signups"):
+            return self.send_json({"error": social.OFF_MSG["signups"]}, 403)
         if path == "/api/auth/signup":
             name = str(data.get("name", "")).strip()[:60]
             email = str(data.get("email", "")).strip().lower()[:200]
@@ -2337,6 +2388,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def app_post(self, u, path, data):
         uid = u["id"]
+        if path.startswith("/api/friends/"):
+            body, code = social.friends_post(u, path, data)
+            return self.send_json(body, code)
+        if path.startswith("/api/comments/"):
+            body, code = social.comments_post(u, path, data)
+            return self.send_json(body, code)
+        if path in ("/api/admin/ban", "/api/admin/feature"):
+            if not is_admin(u):
+                return self.send_json({"error": "Only the site owner can do this"}, 403)
+            body, code = social.admin_ban(u, data) if path == "/api/admin/ban" else social.admin_set_feature(data)
+            return self.send_json(body, code)
+        if path.startswith("/api/paper/") and not social.feature_on("paper"):
+            return self.send_json({"error": social.OFF_MSG["paper"]}, 503)
+        if path.startswith("/api/paper/league/") and not social.feature_on("leagues"):
+            return self.send_json({"error": social.OFF_MSG["leagues"]}, 503)
         if path == "/api/account":
             name = str(data.get("name", "")).strip()[:60]
             if not name:
@@ -2613,6 +2679,8 @@ class Handler(BaseHTTPRequestHandler):
                 j.pop(sym, None)
             set_cfg(uid, cfg)
             return self.send_json(j.get(sym, []))
+        if path == "/api/assistant" and not social.feature_on("guide"):
+            return self.send_json({"reply": social.OFF_MSG["guide"], "ai": False})
         if path == "/api/assistant":
             hist = data.get("messages") if isinstance(data.get("messages"), list) else []
             hist = [{"role": m.get("role"), "content": str(m.get("content", ""))[:2000]} for m in hist[-12:]
@@ -2804,6 +2872,8 @@ coach.setup(globals())
 from extras import (ex_fundamentals, ex_portfolio, ex_portfolio_post, ex_screener, ex_popular, ex_csv, weekly_text, paper_state,
                     paper_post, paper_leaderboard, paper_report, paper_journal, newsfeed, mf_mine, mf_search, mf_detail, mf_post, totp_new_secret, totp_ok, totp_check_login, tg_notify, tg_link_code, tg_send, TG)
 ex_cfg_lock = extras.cfg_lock
+import social
+social.setup(globals())
 
 
 def main():

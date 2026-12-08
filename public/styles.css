@@ -1017,3 +1017,20 @@ html[data-size="big"] #modal .box,html[data-size="big"] .modal-box{font-size:17p
 .scene-opts{display:grid;gap:8px}.scene-opts .btn{justify-content:flex-start;text-align:left;height:auto;min-height:40px;padding:8px 14px;white-space:normal;line-height:1.4}
 .cert-cv{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);margin-top:8px;display:block}
 .qopt.right:disabled,.qopt.wrong:disabled{opacity:1}
+
+/* ---------------------------------------------------------------- batch 5: discussions, admin growth and moderation */
+.cmt-form{display:flex;gap:8px;align-items:flex-end;margin-bottom:12px}.cmt-form textarea{flex:1;min-height:44px;resize:vertical;font:inherit;font-size:14px}
+.cmt-list{display:grid;gap:10px}
+.cmt{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.cmt.held{opacity:.6;border-style:dashed}
+.cmt-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.cmt-h .spacer{flex:1}
+.cmt-h .btn.icon{width:28px;height:28px}.cmt-h .btn.icon svg{width:14px;height:14px}
+.cmt p{margin:4px 0 0;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap}
+.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.gcard{padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);min-width:0}
+.gcard .v{font-size:24px;font-weight:700;margin:2px 0}
+.mchart{display:block;width:100%;height:70px;margin-top:8px}
+.adm-eq{margin:4px 0 10px}.adm-eq .mchart{height:80px}
+.adm-held td{background:var(--down-fill)}
+.cmt-cell{max-width:360px;overflow-wrap:anywhere;white-space:normal}
+.panel-h h2>svg.i:first-child{width:18px;height:18px;margin-right:8px;vertical-align:-3px;color:var(--text-3)}

@@ -196,3 +196,13 @@ tr.me td{background:var(--primary-fill)}
 .pp-rcols{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 .pp-rcols h3{margin:0 0 6px;font-size:14px}.pp-rcols ul{margin:0;padding-left:18px;line-height:1.5}.pp-rcols li{margin:4px 0}
 @media (max-width:700px){.pp-rcols{grid-template-columns:1fr}}
+/* friends, champion, trade cards */
+.pp-champ{display:inline-flex;align-items:center;gap:6px}.pp-champ svg{width:16px;height:16px;color:#C9A227}
+.pp-friends .panel-h{flex-wrap:wrap;gap:8px}
+.pp-fradd{display:flex;gap:6px;align-items:center}.pp-fradd .input{width:130px;height:32px;text-transform:uppercase}
+.pp-sharebtn{border:0;background:none;color:var(--text-3);cursor:pointer;padding:2px 4px;border-radius:6px;vertical-align:middle;display:inline-flex}
+.pp-sharebtn:hover{color:var(--primary);background:var(--surface-3)}.pp-sharebtn svg{width:14px;height:14px}
+.pp-cardcv{width:100%;max-width:420px;height:auto;display:block;margin:8px auto;border-radius:12px}
+/* the main site's ".me" (sidebar account button) must not restyle "You" rows in tables */
+table tr.me{display:table-row;padding:0;gap:0;border-radius:0;cursor:default;background:none}
+.pp-fradd .input{width:150px}.pp-fradd .input::placeholder{text-transform:none;font-family:var(--sans, inherit);letter-spacing:0}

@@ -896,6 +896,46 @@ def _week_id(ts=None):
     return f"{y}-W{w:02d}"
 
 
+def _month_id(ts=None):
+    return datetime.fromtimestamp(ts or time.time(), timezone.utc).strftime("%Y-%m")
+
+
+def _prev_month_id():
+    d = datetime.now(timezone.utc).replace(day=1)
+    return _month_id(d.timestamp() - 86400)
+
+
+def _crown_monthly_champion():
+    """Once a month: the best return over last month in each account becomes Monthly champion."""
+    prev = _prev_month_id()
+    for cur in PAPER_START:
+        key = f"paper_champ|{prev}|{cur}"
+        if S["kv_get"](key) is not None:
+            continue
+        best = None
+        for r in S["q"]("SELECT id, config FROM users"):
+            try:
+                p = json.loads(r["config"]).get("paper") or {}
+            except Exception:
+                continue
+            if not p.get("public", True):
+                continue
+            a = p.get(cur) or {}
+            lm = a.get("last_month") or {}
+            if lm.get("id") == prev and lm.get("traded") and (best is None or lm["ret"] > best[1]):
+                best = (r["id"], lm["ret"])
+        S["kv_set"](key, json.dumps(best))
+        if best and best[1] > 0:
+            with cfg_lock:
+                cfg = S["get_cfg"](best[0])
+                _paper(cfg).setdefault("awards", []).append({"id": "monthly_champion", "month": prev, "account": cur, "ret": best[1]})
+                S["set_cfg"](best[0], cfg)
+            mname = datetime.strptime(prev, "%Y-%m").strftime("%B")
+            S["fire"](best[0], f"paper|champ|{prev}|{cur}", "PAPER", "paper", f"You're the {mname} practice-trading champion!",
+                      f"Best return for the whole month in the {'India' if cur == 'INR' else 'US'} account: {best[1]:+.2f}%. "
+                      "A Monthly champion badge is on your dashboard.", "info")
+
+
 def _crown_weekly_winners():
     """Once a week: the best return last week in each account gets a 'Weekly winner' badge."""
     prev = _week_id(time.time() - 7 * 86400)
@@ -984,6 +1024,13 @@ def paper_engine():
                         a["last_week"] = {"id": w["id"], "ret": round((a.get("last_value", v) / w["start"] - 1) * 100, 2) if w.get("start") else 0,
                                           "traded": any(_week_id(t["ts"]) == w["id"] for t in a["trades"][:300])}
                     a["week"] = {"id": wk, "start": v}
+                mo = _month_id()
+                m_ = a.get("month") or {}
+                if m_.get("id") != mo:
+                    if m_.get("id"):
+                        a["last_month"] = {"id": m_["id"], "ret": round((a.get("last_value", v) / m_["start"] - 1) * 100, 2) if m_.get("start") else 0,
+                                           "traded": any(_month_id(t["ts"]) == m_["id"] for t in a["trades"][:300])}
+                    a["month"] = {"id": mo, "start": v}
                 if a["equity"] and a["equity"][-1][0] == day:
                     a["equity"][-1][1] = v
                 else:
@@ -1013,6 +1060,7 @@ def paper_engine():
 
 def _paper_engine_tail():
     S["_safe"](_crown_weekly_winners)
+    S["_safe"](_crown_monthly_champion)
 
 
 BADGES = [
@@ -1028,6 +1076,7 @@ BADGES = [
     ("journal5", "Thinker", "Wrote a reason for 5 trades"),
     ("streak5", "On a roll", "Traded 5 days in a row"),
     ("weekly_winner", "Weekly winner", "Best return in a week's challenge"),
+    ("monthly_champion", "Monthly champion", "Best return over a whole month"),
 ]
 
 
@@ -1069,12 +1118,13 @@ def _badges(p):
         "up10": any(p[cur].get("last_value", 0) >= p[cur]["start"] * 1.10 for cur in PAPER_START),
         "journal5": sum(1 for t in tr if t.get("note")) >= 5,
         "streak5": _best_streak(p) >= 5,
-        "weekly_winner": bool(p.get("awards")),
+        "weekly_winner": any(w.get("id") == "weekly_winner" for w in p.get("awards", [])),
+        "monthly_champion": any(w.get("id") == "monthly_champion" for w in p.get("awards", [])),
     }
     if have["spread"]:
         p["spread_once"] = True
     return [{"id": k, "name": n, "desc": d, "earned": have.get(k, False),
-             "count": len(p.get("awards", [])) if k == "weekly_winner" else None} for k, n, d in BADGES]
+             "count": sum(1 for w in p.get("awards", []) if w.get("id") == k) if k in ("weekly_winner", "monthly_champion") else None} for k, n, d in BADGES]
 
 
 def paper_journal(uid):
@@ -1399,7 +1449,7 @@ def admin_paper_user(uid):
         return None
     st = paper_state(uid)
     return {"name": rows[0]["name"], "email": rows[0]["email"], "badges": st["badges"], "streak": st["streak"],
-            "accounts": {cur: {k: a[k] for k in ("value", "cash", "start", "pl", "pl_pct", "day_pl", "positions", "orders", "trades", "wins", "losses", "realized")}
+            "accounts": {cur: {k: a.get(k) for k in ("value", "cash", "start", "pl", "pl_pct", "day_pl", "positions", "orders", "trades", "wins", "losses", "realized", "equity", "intraday")}
                          for cur, a in st["accounts"].items()}}
 
 
@@ -1422,13 +1472,24 @@ def paper_leaderboard():
                 v = a.get("last_value") or a["cash"] + sum(x_["qty"] * x_["avg"] for x_ in a.get("pos", {}).values())
                 nm = "Guest" if r["email"].endswith(S["GUEST_DOMAIN"]) else r["name"].split(" ")[0][:16]
                 wk = a.get("week") or {}
-                board[cur].append({"name": nm, "pl_pct": round((v / a["start"] - 1) * 100, 2), "trades": len(a["trades"]), "uid": r["id"],
+                mo = a.get("month") or {}
+                board[cur].append({"month_pct": round((v / mo["start"] - 1) * 100, 2) if mo.get("start") and mo.get("id") == _month_id() else 0.0,
+                                   "month_trades": sum(1 for t in a["trades"][:300] if _month_id(t["ts"]) == _month_id()),"name": nm, "pl_pct": round((v / a["start"] - 1) * 100, 2), "trades": len(a["trades"]), "uid": r["id"],
                                    "week_pct": round((v / wk["start"] - 1) * 100, 2) if wk.get("start") and wk.get("id") == _week_id() else 0.0,
                                    "week_trades": sum(1 for t in a["trades"][:300] if _week_id(t["ts"]) == _week_id())})
         out = {}
         for cur in board:
             out[cur] = sorted(board[cur], key=lambda b: -b["pl_pct"])[:25]
             out[cur + "_week"] = sorted([b for b in board[cur] if b["week_trades"]], key=lambda b: -b["week_pct"])[:25]
+            out[cur + "_month"] = sorted([b for b in board[cur] if b["month_trades"]], key=lambda b: -b["month_pct"])[:25]
+            ch = S["kv_get"](f"paper_champ|{_prev_month_id()}|{cur}")
+            try:
+                ch = json.loads(ch) if ch else None
+            except Exception:
+                ch = None
+            if ch:
+                nm = (S["q"]("SELECT name FROM users WHERE id=?", (ch[0],)) or [{"name": "?"}])[0]["name"].split(" ")[0][:16]
+                out[cur + "_last_champion"] = {"name": nm, "ret": ch[1], "month": datetime.strptime(_prev_month_id(), "%Y-%m").strftime("%B")}
             w = S["kv_get"](f"paper_winner|{_week_id(time.time() - 7 * 86400)}|{cur}")
             try:
                 w = json.loads(w) if w else None

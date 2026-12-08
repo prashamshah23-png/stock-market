@@ -394,7 +394,7 @@ function history_(v) {
     <section class="panel"><div class="panel-h"><h2>${a.trades.length} trades</h2>${a.fees ? `<span class="t3 small">Costs paid: ${money(a.fees, c)}</span>` : ''}<div class="spacer"></div><a class="btn sm" href="/api/export/paper.csv">${icon('dl')}Excel</a></div>
     ${a.trades.length ? `<div class="scroll-x"><table><thead><tr><th class="label">When</th><th class="label">What</th><th class="label r">Quantity</th><th class="label r">Price</th><th class="label r">Total</th><th class="label r">Costs</th><th class="label r">Profit / loss</th></tr></thead><tbody>
     ${a.trades.map(t => `<tr><td class="small t2">${new Date(t.ts * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td>
-      <td><span class="chip ${t.side === 'buy' || t.side === 'cover' ? 'up' : 'down'}">${{ buy: 'Bought', sell: 'Sold', short: 'Shorted', cover: 'Covered' }[t.side] || esc(t.side)}</span> <b class="mono">${esc(label(t.symbol))}</b>${t.how !== 'market' ? ` <span class="t3 small">(${{ stop: 'stop-loss', limit: 'limit', bracket: 'bracket', trail: 'trailing stop', recurring: 'recurring buy' }[t.how] || esc(t.how)})</span>` : ''}${t.side === 'sell' || t.side === 'cover' ? `<div class="t3 small" data-wi="${t.id}"></div>` : ''}</td>
+      <td><span class="chip ${t.side === 'buy' || t.side === 'cover' ? 'up' : 'down'}">${{ buy: 'Bought', sell: 'Sold', short: 'Shorted', cover: 'Covered' }[t.side] || esc(t.side)}</span> <b class="mono">${esc(label(t.symbol))}</b>${t.how !== 'market' ? ` <span class="t3 small">(${{ stop: 'stop-loss', limit: 'limit', bracket: 'bracket', trail: 'trailing stop', recurring: 'recurring buy' }[t.how] || esc(t.how)})</span>` : ''}${t.side === 'sell' || t.side === 'cover' ? `<div class="t3 small" data-wi="${t.id}"></div>` : ''}${t.pl != null ? ` <button class="pp-sharebtn" data-card="${t.id}" title="Share this trade as a picture" aria-label="Share this trade">${icon('share')}</button>` : ''}</td>
       <td class="r num">${num(t.qty)}</td><td class="r num">${money(t.price, c)}</td><td class="r num">${money(t.total, c)}</td><td class="r num t3">${t.fees ? money(t.fees, c) : '—'}</td><td class="r num ${dir(t.pl)}">${t.pl == null ? '' : smoney(t.pl, c)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No trades yet.</div>'}</section>
     ${(a.income || []).length ? `<section class="panel" style="margin-top:20px"><div class="panel-h"><h2>Dividends and splits</h2><span class="t3 small">Paid into this account automatically, like a real broker</span></div><div class="panel-b">
       ${a.income.map(x => `<div class="pp-inc"><span class="chip ${x.kind === 'dividend' ? (x.amount >= 0 ? 'up' : 'down') : ''}">${x.kind === 'dividend' ? 'Dividend' : 'Split'}</span><span class="t3 small">${new Date(x.ts * 1000).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}</span><span>${esc(x.text)}</span></div>`).join('')}</div></section>` : ''}
@@ -404,6 +404,53 @@ function history_(v) {
   $('#reset').onclick = async () => { if (!confirm('Reset this practice account? All its trades and holdings will be cleared.')) return; P = await api('/api/paper/reset', { body: { account: ACCT } }); render(true); toast('Account reset', 'Fresh practice money is ready.'); };
   paintWhatIf(a, c);
   paintReview(c);
+  $$('[data-card]').forEach(b => b.onclick = () => tradeCard(a.trades.find(t => t.id === b.dataset.card), c));
+}
+// share a closed trade as a picture (no money amounts, just the % result)
+function tradeCard(t, c) {
+  if (!t) return;
+  const cost = t.side === 'cover' ? t.total + t.pl : t.total - t.pl, pc = cost ? t.pl / cost * 100 : 0, up = pc >= 0;
+  const days = t.held != null ? Math.max(1, Math.round(t.held / 86400)) : null;
+  ppDialog(`<h2>Share this trade</h2><p class="t2" style="margin-top:0">Shows the % result only, never your amounts.</p><canvas id="tcCv" width="1080" height="1080" class="pp-cardcv"></canvas>
+    <div class="acts"><button class="btn quiet" id="tcX">Close</button>${navigator.canShare ? `<button class="btn" id="tcShare">${icon('share')}Share</button>` : ''}<button class="btn primary" id="tcDl">${icon('dl')}Download</button></div>`, w => {
+    const cv = $('#tcCv', w), g = cv.getContext('2d'), W = 1080;
+    const bg = g.createLinearGradient(0, 0, W, W); bg.addColorStop(0, '#0E1A2B'); bg.addColorStop(1, up ? '#0F3D2E' : '#3D1418'); g.fillStyle = bg; g.fillRect(0, 0, W, W);
+    g.fillStyle = 'rgba(255,255,255,.06)'; for (let k = 0; k < 9; k++) g.fillRect(0, 140 + k * 100, W, 1);
+    g.strokeStyle = up ? '#3DD68C' : '#FF6369'; g.lineWidth = 10; g.lineJoin = 'round'; g.beginPath();
+    const pts = up ? [[80, 860], [260, 800], [420, 830], [600, 650], [760, 690], [1000, 470]] : [[80, 470], [260, 560], [420, 520], [600, 700], [760, 660], [1000, 860]];
+    pts.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
+    g.fillStyle = '#9FB3C8'; g.font = '600 40px system-ui, sans-serif'; g.fillText('StockPulse · Practice trading', 80, 120);
+    g.fillStyle = '#fff'; g.font = '800 120px system-ui, sans-serif'; g.fillText(label(t.symbol), 80, 290);
+    g.fillStyle = up ? '#3DD68C' : '#FF6369'; g.font = '800 170px system-ui, sans-serif'; g.fillText(`${up ? '+' : '−'}${Math.abs(pc).toFixed(1)}%`, 80, 470);
+    g.fillStyle = '#C9D4E0'; g.font = '44px system-ui, sans-serif';
+    g.fillText(`${t.side === 'cover' ? 'Short trade' : 'Bought and sold'}${days ? ` · held ${days} day${days > 1 ? 's' : ''}` : ''}`, 80, 550);
+    g.fillStyle = '#7F93A8'; g.font = '34px system-ui, sans-serif'; g.fillText('Pretend money, real prices. Not financial advice.', 80, 1000);
+    const file = () => new Promise(r => cv.toBlob(b => r(new File([b], `trade-${label(t.symbol)}.png`, { type: 'image/png' })), 'image/png'));
+    $('#tcX', w).onclick = ppDialogClose;
+    $('#tcDl', w).onclick = () => { const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = `trade-${label(t.symbol)}.png`; a.click(); };
+    if ($('#tcShare', w)) $('#tcShare', w).onclick = async () => { const f = await file(); if (navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'My practice trade' }); } catch {} } else toast('Sharing pictures isn’t supported here', 'Use Download instead.'); };
+  });
+}
+/* friends: add by code, see each other's practice results */
+let FR = null;
+async function loadFriends() {
+  const box = $('#friends'); if (!box) return;
+  try { FR = await api('/api/friends'); } catch (e) { box.innerHTML = ''; return; }
+  paintFriends();
+}
+function paintFriends() {
+  const box = $('#friends'); if (!box || !FR) return;
+  const v = f => { const a = f[ACCT]; return a ? (lbMode === 'week' ? a.week_pct : a.pl_pct) : null; };
+  const list = [...FR.friends].sort((a, b) => (v(b) ?? -1e9) - (v(a) ?? -1e9));
+  box.innerHTML = `<div class="pp-lhead"><h2>${icon('users')}Friends</h2><p class="t2">Add friends with their code to see how their practice money is doing next to yours.</p></div>
+    <section class="panel pp-friends"><div class="panel-h"><span class="t2 small">Your friend code</span><span class="pp-code mono">${esc(FR.code)}</span><button class="btn sm" id="frCopy">${icon('copy')}Copy</button><div class="spacer"></div>
+      <form id="frAdd" class="pp-fradd"><input class="input mono" name="code" maxlength="6" placeholder="Friend's code" autocapitalize="characters" aria-label="Friend's code" required><button class="btn primary sm">Add</button></form></div>
+    ${list.length ? `<table><tbody>${list.map(f => { const x = v(f); return `<tr><td><b>${esc(f.name)}</b></td><td class="t3 small">${f[ACCT] ? f[ACCT].trades + ' trades' : 'no trades in this account'}</td><td class="r num ${x == null ? '' : dir(x)}">${x == null ? '—' : `<b>${pct(x)}</b>`}</td><td class="r"><button class="btn sm quiet" data-frrm="${f.id}" aria-label="Remove ${esc(f.name)}">${icon('x')}</button></td></tr>`; }).join('')}</tbody></table>`
+      : `<div class="t3 small" style="padding:12px 16px">No friends added yet. Send your code to a friend, or type theirs above.</div>`}</section>`;
+  $('#frCopy').onclick = async () => { const t = `Add me on StockPulse practice trading. My friend code: ${FR.code}
+${location.origin}/paper#/leaders`; try { await navigator.clipboard.writeText(t); toast('Code copied', 'Send it to your friend.'); } catch { prompt('Copy your friend code:', FR.code); } };
+  $('#frAdd').onsubmit = async e => { e.preventDefault(); try { FR = await api('/api/friends/add', { body: { code: e.target.code.value } }); paintFriends(); toast('Friend added'); } catch (x) { toast('Could not add', x.message, 'high'); } };
+  $$('[data-frrm]', box).forEach(b => b.onclick = async () => { if (!confirm('Remove this friend? You can add them again later.')) return; FR = await api('/api/friends/remove', { body: { id: +b.dataset.frrm } }); paintFriends(); });
 }
 // coach: a plain-language review of how the user trades
 async function paintReview(c) {
@@ -423,17 +470,19 @@ async function leaders(v) {
   $('#toLeagues').onclick = e => { e.preventDefault(); goLeagues(); };
   bindAcct();
   let b; try { b = await api('/api/paper/leaderboard'); } catch { return; }
-  const week = lbMode === 'week', rows = (week ? b[ACCT + '_week'] : b[ACCT]) || [], lw = b[ACCT + '_last_winner'];
+  const week = lbMode === 'week', month = lbMode === 'month', rows = (week ? b[ACCT + '_week'] : month ? b[ACCT + '_month'] : b[ACCT]) || [], lw = b[ACCT + '_last_winner'], lc = b[ACCT + '_last_champion'];
+  const per = r => week ? r.week_pct : month ? r.month_pct : r.pl_pct, cnt = r => week ? r.week_trades + ' trades this week' : month ? r.month_trades + ' trades this month' : r.trades + ' trades';
   const end = new Date(); end.setUTCDate(end.getUTCDate() + ((7 - end.getUTCDay()) % 7)); end.setUTCHours(23, 59, 0, 0);
   const left = Math.max(0, end - Date.now()), dLeft = Math.floor(left / 864e5), hLeft = Math.floor(left % 864e5 / 36e5);
   $('#lb').innerHTML = `<div class="pp-challenge"><div>${icon('trophy')}<span><b>This week's challenge</b><span class="t2 small">Best % return from Monday to Sunday${ACCT === 'INR' ? ' (India account)' : ' (US account)'}. Ends in ${dLeft ? dLeft + ' day' + (dLeft > 1 ? 's ' : ' ') : ''}${hLeft} h. Make at least one trade this week to enter.</span></span></div>
-      ${lw ? `<div class="pp-lastwin">Last week's winner: <b>${esc(lw.name)}</b> <span class="${dir(lw.ret)}">${pct(lw.ret)}</span></div>` : ''}</div>
-    <div class="seg" style="margin:16px 0"><button data-lb="week" class="${week ? 'on' : ''}">This week</button><button data-lb="all" class="${week ? '' : 'on'}">All time</button></div>
-    <section class="panel">${rows.length ? `<table><tbody>${rows.map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td class="pp-rank"><b class="r${i + 1}">${i + 1}</b></td><td><b>${esc(r.name)}</b>${r.me ? ' <span class="chip">You</span>' : ''}</td><td class="t3 small">${week ? r.week_trades + ' trades this week' : r.trades + ' trades'}</td><td class="r num ${dir(week ? r.week_pct : r.pl_pct)}"><b>${pct(week ? r.week_pct : r.pl_pct)}</b></td></tr>`).join('')}</tbody></table>`
-      : `<div class="empty">${week ? 'Nobody has traded this week yet. Make a trade to take the lead!' : 'Nobody has traded yet. Be the first!'}</div>`}</section>
+      ${lw ? `<div class="pp-lastwin">Last week's winner: <b>${esc(lw.name)}</b> <span class="${dir(lw.ret)}">${pct(lw.ret)}</span></div>` : ''}
+      ${lc ? `<div class="pp-lastwin pp-champ">${icon('medal')}${esc(lc.month)} champion: <b>${esc(lc.name)}</b> <span class="${dir(lc.ret)}">${pct(lc.ret)}</span></div>` : ''}</div>
+    <div class="seg" style="margin:16px 0"><button data-lb="week" class="${week ? 'on' : ''}">This week</button><button data-lb="month" class="${month ? 'on' : ''}">This month</button><button data-lb="all" class="${week || month ? '' : 'on'}">All time</button></div>
+    <section class="panel">${rows.length ? `<table><tbody>${rows.map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td class="pp-rank"><b class="r${i + 1}">${i + 1}</b></td><td><b>${esc(r.name)}</b>${r.me ? ' <span class="chip">You</span>' : ''}</td><td class="t3 small">${cnt(r)}</td><td class="r num ${dir(per(r))}"><b>${pct(per(r))}</b></td></tr>`).join('')}</tbody></table>`
+      : `<div class="empty">${week ? 'Nobody has traded this week yet. Make a trade to take the lead!' : month ? 'Nobody has traded this month yet. Make a trade to take the lead!' : 'Nobody has traded yet. Be the first!'}</div>`}</section>
     <div class="set" style="margin-top:16px"><div><div class="t">Show me on the leaderboard</div><div class="h">Only your first name and your % return are shown.</div></div><label class="switch"><input type="checkbox" id="pub" ${P.public ? 'checked' : ''}><i></i></label></div>
-    <div id="leagues"></div>`;
-  loadLeagues();
+    <div id="friends"></div><div id="leagues"></div>`;
+  loadLeagues(); loadFriends();
   $$('[data-lb]').forEach(x => x.onclick = () => { lbMode = x.dataset.lb; leaders(v); });
   $('#pub').onchange = async e => { P = await api('/api/paper/public', { body: { public: e.target.checked } }); toast(e.target.checked ? "You're on the leaderboard" : "You're hidden from the leaderboard"); };
 }
@@ -442,7 +491,7 @@ function how(v) {
     <h3>Two practice accounts</h3><p>You get <b>$10,000</b> for US stocks, crypto and commodities, and <b>₹1,00,000</b> for Indian stocks (NSE/BSE). Each is separate.</p>
     <h3>Order types</h3><p><b>Market</b>: buy or sell right now at the latest price.<br><b>Limit</b>: buy only if the price falls to your number, or sell only if it rises to it. It waits until then.<br><b>Stop-loss</b>: sell automatically if the price falls to your number, to stop a loss growing.</p>
     <p>Waiting orders are checked every minute. You'll get a StockPulse alert when one fills.</p>
-    <h3>Rules</h3><p>Stocks are bought in whole shares. Crypto and commodities can be bought in small pieces, so you can buy, say, $100 of Bitcoin. There are no fees and no short-selling. Market orders fill even when the market is closed, at the last price, which real brokers don't do.</p>
+    <h3>Rules</h3><p>Stocks are bought in whole shares. Crypto and commodities can be bought in small pieces, so you can buy, say, $100 of Bitcoin. Trading costs are off unless you tick “Charge real-life costs” on the Trade page. You can also short-sell from there. Market orders fill even when the market is closed, at the last price, which real brokers don't do.</p>
     <h3>Why practise?</h3><p>To learn how prices move, try strategies, and make mistakes without losing anything. Keep a note of why you made each trade (the Journal on any stock in <a href="/#/watchlist">StockPulse</a> is good for this), then look back later. New to all this? Start with the <a href="/#/tools/learn">beginner lessons</a>.</p>
     <p class="t3 small">This is a learning tool. It never places real orders, and past practice results don't mean you'll make real money.</p>
     </div></section>${links()}`;
@@ -463,7 +512,7 @@ boot();
 
 
 /* ---------------------------------------------------------------- badges and streaks */
-const BADGE_SVG = { first_trade: 'target', first_profit: 'coin', stop_loss: 'shield', limit_fill: 'clock', spread: 'grid', two_markets: 'globe', ten_trades: 'list', fifty_trades: 'medal', up10: 'trend', journal5: 'book', streak5: 'flame', weekly_winner: 'trophy' };
+const BADGE_SVG = { monthly_champion: 'medal', first_trade: 'target', first_profit: 'coin', stop_loss: 'shield', limit_fill: 'clock', spread: 'grid', two_markets: 'globe', ten_trades: 'list', fifty_trades: 'medal', up10: 'trend', journal5: 'book', streak5: 'flame', weekly_winner: 'trophy' };
 function badgesPanel() {
   const bs = P.badges || [], got = bs.filter(b => b.earned).length;
   return `<section class="panel pp-badges"><div class="panel-h"><h2>Achievements</h2><span class="t3 small">${got} of ${bs.length}</span><div class="spacer"></div>
@@ -551,7 +600,7 @@ function ordersPage(v) {
 
 /* ---------------------------------------------------------------- icons used by the new pages */
 Object.assign(I, { dots: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
-  rewind: '<path d="M11 18 3 12l8-6zM21 18l-8-6 8-6z"/>', users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6 6 0 0 1 3.5 6"/>',
+  rewind: '<path d="M11 18 3 12l8-6zM21 18l-8-6 8-6z"/>', share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>', users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6 6 0 0 1 3.5 6"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>' });
 
 /* ---------------------------------------------------------------- real-life costs (same formula as the server) */
