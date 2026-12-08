@@ -1567,7 +1567,20 @@ async function loadAdmin() {
   loadAdminPaper();
   const upd = $('#adminView .sub'); if (upd) upd.textContent = `Only you can open this page. Bookmark it: it isn't linked from the app. Updated ${new Date().toLocaleTimeString()}.`;
 }
-setInterval(() => { if (location.pathname === '/admin' && $('#adminView') && document.visibilityState === 'visible') loadAdmin(); }, 20000);
+// refresh the admin numbers every minute, but never while you're typing or have a form filled in (that would wipe it)
+function adminBusy() {
+  const av = $('#adminView'); if (!av) return true;
+  if ($('#modal')) return true;
+  const ae = document.activeElement; if (ae && av.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return true;
+  return [...av.querySelectorAll('input:not([type=checkbox]):not([type=radio]), textarea')].some(el => el.value && el.value !== el.defaultValue);
+}
+async function refreshAdminQuietly() {
+  const sc = document.scrollingElement, main = $('.main'), y1 = sc ? sc.scrollTop : 0, y2 = main ? main.scrollTop : 0;
+  await loadAdmin();
+  const back = () => { if (sc) sc.scrollTop = y1; if (main) main.scrollTop = y2; };
+  back(); setTimeout(back, 600); setTimeout(back, 1500);   // the practice-trading section loads a moment later
+}
+setInterval(() => { if (location.pathname === '/admin' && $('#adminView') && document.visibilityState === 'visible' && !adminBusy()) refreshAdminQuietly(); }, 60000);
 
 async function renderAdminPage() {
   closeStream();

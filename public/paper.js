@@ -116,9 +116,9 @@ function onRoute() {
   scrollTo(0, 0);
 }
 addEventListener('hashchange', () => ME && onRoute());
-async function refresh() {
+async function refresh(full) {
   try { P = await api('/api/paper'); } catch { return; }
-  render(false);
+  render(!!full);
 }
 function render(full) {
   const v = $('#view'); if (!v) return;
@@ -405,7 +405,8 @@ function history_(v) {
 }
 let lbMode = 'week';
 async function leaders(v) {
-  v.innerHTML = `<div class="pp-head"><div><h1>Challenges</h1><p class="t2">Each week, whoever grows their practice money the most wins a badge. First names only. Want to compete with just your friends? <a href="#leagues" id="toLeagues">Start a friends league</a>.</p></div>${acctSwitch()}</div><div id="lb"><div class="empty">Loading…</div></div>`;
+  v.innerHTML = `<div class="pp-head"><div><h1>Challenges</h1><p class="t2">Each week, whoever grows their practice money the most wins a badge. First names only. Want to compete with just your friends? <a href="#/leaders" id="toLeagues" role="button">Start a friends league</a>.</p></div>${acctSwitch()}</div><div id="lb"><div class="empty">Loading…</div></div>`;
+  $('#toLeagues').onclick = e => { e.preventDefault(); goLeagues(); };
   bindAcct();
   let b; try { b = await api('/api/paper/leaderboard'); } catch { return; }
   const week = lbMode === 'week', rows = (week ? b[ACCT + '_week'] : b[ACCT]) || [], lw = b[ACCT + '_last_winner'];
@@ -441,7 +442,7 @@ async function boot() {
   ME = (await r.json()).user;
   const want = new URLSearchParams(location.search).get('sym');
   if (want) { history.replaceState(null, '', '/paper#/trade/' + encodeURIComponent(want)); }
-  shell(); onRoute(); await refresh();
+  shell(); onRoute(); await refresh(true);   // first load draws the whole page (Challenges, Journal, Report need it)
   clearInterval(timer); timer = setInterval(() => { if (document.visibilityState === 'visible' && page !== 'leaders') refresh(); }, 30000);
 }
 boot();
@@ -560,7 +561,6 @@ function presetBracket(force) {
 /* ---------------------------------------------------------------- friends leagues */
 let LG = null, pendingJoin = null;
 async function loadLeagues() {
-  const tl = $('#toLeagues'); if (tl) tl.onclick = e => { e.preventDefault(); $('#leagues')?.scrollIntoView({ behavior: 'smooth' }); setTimeout(() => $('#lgNew input')?.focus(), 400); };
   try { LG = await api('/api/paper/leagues'); } catch { return; }
   if (pendingJoin) {
     const code = pendingJoin; pendingJoin = null; history.replaceState(null, '', '#/leaders');
@@ -950,4 +950,10 @@ async function paintWhatIf(a, c) {
       ? `If you’d stayed short: <span class="${dir(diff)}">${smoney(diff, c)}</span> ${diff > 0 ? 'more' : 'less'} by now`
       : `If you’d kept them: worth ${money(now * t.qty, c)} now, <span class="${dir(diff)}">${smoney(diff, c)}</span> ${diff > 0 ? '(sold too early)' : '(good sell)'}`;
   });
+}
+// "Start a friends league": scroll to the leagues box (waiting for it to load if needed) and put the cursor in the name box
+function goLeagues(tries = 0) {
+  const box = $('#leagues'), inp = $('#lgNew input');
+  if (box && box.innerHTML.trim()) { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => { inp && inp.focus({ preventScroll: true }); box.classList.add('pp-flash'); setTimeout(() => box.classList.remove('pp-flash'), 1600); }, 450); return; }
+  if (tries < 40) setTimeout(() => goLeagues(tries + 1), 150);
 }
