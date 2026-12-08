@@ -16,6 +16,7 @@ const acctOf = s => /\.(NS|BO)$/.test(s) ? 'INR' : 'USD';
 const whole = s => !/(-USD|=F)$/.test(s);
 const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const I = {
+  plus: '<path d="M12 5v14M5 12h14"/>',
   gift: '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7zm0 0c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z"/>',
   logo: '<path d="M3 17l5-5 4 4 8-8"/><path d="M15 8h5v5"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>', search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   back: '<path d="M15 18l-6-6 6-6"/>', ext: '<path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>',
@@ -141,28 +142,32 @@ function bindAcct() { $$('[data-acct]').forEach(b => b.onclick = () => { ACCT = 
 /* ---------------------------------------------------------------- dashboard */
 function home(v) {
   const a = A(), c = ACCT;
-  v.innerHTML = `<div class="pp-head"><div><h1>Your practice account</h1><p class="t2">Pretend money, real prices. Started ${new Date(a.created * 1000).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })} with ${money(a.start, c, 0)}.</p></div>${acctSwitch()}</div>
+  v.innerHTML = `<div class="pp-head"><div><h1>Your practice account</h1><p class="t2">Pretend money, real prices. Started ${new Date(a.created * 1000).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })} with ${money(a.start, c, 0)}.</p></div><div class="pp-headr">${booksSwitch()}${acctSwitch()}</div></div>
     <div class="pp-stats">
       <div class="pp-stat main"><div class="label">Total value</div><div class="v num">${money(a.value, c)}</div><div class="s ${dir(a.pl)} num">${smoney(a.pl, c)} (${pct(a.pl_pct)}) all time</div></div>
-      <div class="pp-stat"><div class="label">Cash to spend</div><div class="v num">${money(a.cash, c)}</div></div>
+      <div class="pp-stat"><div class="label">Cash to spend</div><div class="v num">${money(Math.max(0, a.free_cash ?? a.cash), c)}</div>${a.short_value ? `<div class="s t3">${money(a.cash - Math.max(0, a.free_cash), c)} held back for your short sales</div>` : ''}</div>
       <div class="pp-stat"><div class="label">Invested</div><div class="v num">${money(a.invested, c)}</div></div>
       <div class="pp-stat"><div class="label">Today</div><div class="v num ${dir(a.day_pl)}">${smoney(a.day_pl, c)}</div></div>
       <div class="pp-stat"><div class="label">Highest ever</div><div class="v num">${money(a.peak, c)}</div><div class="s ${a.from_peak_pct > -0.01 ? 'up' : 't3'}">${a.from_peak_pct > -0.01 ? 'That\'s right now!' : `${new Date(a.peak_ts * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' })} · now ${Math.abs(a.from_peak_pct).toFixed(1)}% below`}</div></div>
       <div class="pp-stat"><div class="label">Closed trades</div><div class="v num">${a.wins + a.losses}</div><div class="s t3">${a.wins} won · ${a.losses} lost${a.wins + a.losses ? ` · ${smoney(a.realized, c)}` : ''}</div></div>
     </div>
     ${badgesPanel()}
-    <section class="panel"><div class="panel-h"><h2>Account value over time</h2></div><div class="panel-b"><canvas id="eq" class="pp-chart"></canvas>${a.equity.length < 2 && (a.intraday || []).length < 8 ? '<p class="t3 small" style="margin:8px 0 0">The curve fills in as time passes. It records your value every 15 minutes.</p>' : ''}</div></section>
+    <section class="panel"><div class="panel-h"><h2>Account value over time</h2><div class="spacer"></div><span class="t3 small" id="benchTxt"></span></div><div class="panel-b"><canvas id="eq" class="pp-chart"></canvas>${a.equity.length < 2 && (a.intraday || []).length < 8 ? '<p class="t3 small" style="margin:8px 0 0">The curve fills in as time passes. It records your value every 15 minutes.</p>' : ''}</div></section>
     <section class="panel" style="margin-top:20px"><div class="panel-h"><h2>What you own</h2><div class="spacer"></div>${a.positions.length ? `<button class="btn danger sm" id="sellEvery">Sell everything</button>` : ''}<a class="btn sm" href="#/history">${icon('list')}History</a><a class="btn primary sm" href="#/trade">${icon('trade')}Trade</a></div>
       ${a.positions.length ? `<div class="scroll-x"><table><thead><tr><th class="label">Holding</th><th class="label r">Quantity</th><th class="label r">Avg cost</th><th class="label r">Price</th><th class="label r">Today</th><th class="label r">Value</th><th class="label r">Profit / loss</th><th></th></tr></thead><tbody>
-      ${a.positions.map(p => `<tr><td><b class="mono">${esc(label(p.symbol))}</b><div class="t3 small">${esc(p.name)}</div></td><td class="r num">${num(p.qty)}</td><td class="r num">${money(p.avg, c)}</td><td class="r num">${money(p.price, c)}</td>
+      ${a.positions.map(p => `<tr><td><b class="mono">${esc(label(p.symbol))}</b>${p.short ? ' <span class="chip down">Short</span>' : ''}<div class="t3 small">${esc(p.name)}</div></td><td class="r num">${num(p.qty)}</td><td class="r num">${money(p.avg, c)}</td><td class="r num">${money(p.price, c)}</td>
         <td class="r num ${dir(p.change_pct)}">${pct(p.change_pct)}</td><td class="r num">${money(p.value, c)}</td><td class="r num ${dir(p.pl)}">${smoney(p.pl, c)}<div class="small">${pct(p.pl_pct)}</div></td>
-        <td class="r" style="white-space:nowrap"><a class="btn sm" href="#/trade/${encodeURIComponent(p.symbol)}">Buy / sell</a> <a class="btn sm" href="#/trade/${encodeURIComponent(p.symbol)}" data-stop="${esc(p.symbol)}" title="Sell automatically if the price falls to a level you choose">Stop-loss</a> <button class="btn sm danger" data-sellall="${esc(p.symbol)}">Sell all</button></td></tr>`).join('')}</tbody></table></div>`
+        <td class="r" style="white-space:nowrap">${p.short ? `<a class="btn sm" href="#/trade/${encodeURIComponent(p.symbol)}" data-side-preset="cover" data-sym="${esc(p.symbol)}">Cover</a> <button class="btn sm danger" data-sellall="${esc(p.symbol)}">Cover all</button>`
+          : `<a class="btn sm" href="#/trade/${encodeURIComponent(p.symbol)}">Buy / sell</a> <a class="btn sm" href="#/trade/${encodeURIComponent(p.symbol)}" data-stop="${esc(p.symbol)}" title="Sell automatically if the price falls to a level you choose">Stop-loss</a> <button class="btn sm danger" data-sellall="${esc(p.symbol)}">Sell all</button>`}</td></tr>`).join('')}</tbody></table></div>`
       : `<div class="empty"><h3>You don't own anything yet</h3><p>Pick a stock, coin or commodity and make your first practice trade. Not sure what to pick? Look at <a href="/#/opportunities">today's ideas</a> or the <a href="/#/tools/screener">stock finder</a>.</p><a class="btn primary" href="#/trade">Make a trade</a></div>`}</section>
     ${a.orders.length ? `<section class="panel" style="margin-top:20px"><div class="panel-h"><h2>Waiting orders</h2></div><div class="scroll-x"><table><tbody>
-      ${a.orders.map(o => `<tr><td><b class="mono">${esc(label(o.symbol))}</b></td><td>${o.type === 'stop' ? 'Stop-loss: sell' : o.side === 'buy' ? 'Buy' : 'Sell'} ${num(o.qty)}</td><td class="t2">when price ${o.side === 'buy' || o.type === 'stop' ? 'falls to' : 'rises to'} <b class="num">${money(o.price, c)}</b></td><td class="t3 small">${new Date(o.ts * 1000).toLocaleDateString()}</td><td class="r" style="white-space:nowrap"><button class="btn sm" data-edit="${o.id}">Edit</button> <button class="btn quiet sm" data-cancel="${o.id}">Cancel</button></td></tr>`).join('')}</tbody></table></div></section>` : ''}
+      ${a.orders.map(o => `<tr><td><b class="mono">${esc(label(o.symbol))}</b></td><td>${o.type === 'trail' ? 'Trailing stop: sell' : o.type === 'stop' ? 'Stop-loss: sell' : o.side === 'buy' ? 'Buy' : 'Sell'} ${num(o.qty)}</td><td class="t2">${o.type === 'trail' ? `if it falls ${o.trail_pct}% from its top · now <b class="num">${money(o.price, c)}</b>` : `when price ${o.side === 'buy' || o.type === 'stop' ? 'falls to' : 'rises to'} <b class="num">${money(o.price, c)}</b>`}</td><td class="t3 small">${new Date(o.ts * 1000).toLocaleDateString()}</td><td class="r" style="white-space:nowrap"><button class="btn sm" data-edit="${o.id}">Edit</button> <button class="btn quiet sm" data-cancel="${o.id}">Cancel</button></td></tr>`).join('')}</tbody></table></div></section>` : ''}
+    ${riskPanel(a, c)}
+    ${recurringPanel(a, c)}
     <p class="note">Practice only. Nothing here is real money and no real orders are placed. Prices refresh every 30 seconds.</p>
     ${links()}`;
-  bindAcct();
+  bindAcct(); bindBooks(); bindRecurring();
+  $$('[data-side-preset]').forEach(b => b.onclick = () => { SIDE_PRESET = b.dataset.sidePreset; });
   $$('[data-sellall]').forEach(b => b.onclick = () => sellAll(b.dataset.sellall));
   $$('[data-stop]').forEach(b => b.onclick = () => { STOP_PRESET = b.dataset.stop; });
   if ($('#sellEvery')) $('#sellEvery').onclick = () => sellAll(null);
@@ -170,8 +175,14 @@ function home(v) {
   $$('[data-edit]').forEach(b => b.onclick = () => editOrder(b.dataset.edit));
   const hr = (a.intraday || []).map(e => e[1]);
   let eq = a.equity.length >= 14 || hr.length < 3 ? (a.equity.length ? a.equity.map(e => e[1]) : [a.start]) : hr;
-  if (eq.length === 1) eq = [a.start, a.value]; else if (a.value !== eq[eq.length - 1]) eq = eq.concat([a.value]);
-  lineChart($('#eq'), eq, a.start, null, v => 'Highest ' + money(v, c));
+  const useHr = !(a.equity.length >= 14 || hr.length < 3);
+  let ts = useHr ? a.intraday.map(e => e[0] * 1000) : a.equity.map(e => Date.parse(e[0] + 'T20:00:00Z'));
+  if (eq.length === 1) { eq = [a.start, a.value]; ts = [a.created * 1000, Date.now()]; } else if (a.value !== eq[eq.length - 1]) { eq = eq.concat([a.value]); ts = ts.concat([Date.now()]); }
+  if (!ts.length || ts.length !== eq.length) ts = eq.map((_, i) => a.created * 1000 + i / Math.max(1, eq.length - 1) * (Date.now() - a.created * 1000));
+  const draw = ov => lineChart($('#eq'), eq, a.start, null, v => 'Highest ' + money(v, c), ov);
+  draw(null);
+  benchOverlay(c, ts, a).then(r => { if (!r || !$('#eq') || ACCT !== c) return; draw(r.line);
+    $('#benchTxt').innerHTML = `<span class="pp-legend"><i class="me"></i>You <b class="num ${dir(a.pl_pct)}">${pct(a.pl_pct)}</b></span><span class="pp-legend"><i class="mk"></i>${esc(r.name)} <b class="num ${dir(r.ret)}">${pct(r.ret)}</b></span> since you started`; });
 }
 
 async function sellAll(sym) {
@@ -202,18 +213,22 @@ function curveThrough(g, p) {
     g.bezierCurveTo(p[i][0] + h, p[i][1] + t[i] * h, p[i + 1][0] - h, p[i + 1][1] - t[i + 1] * h, p[i + 1][0], p[i + 1][1]);
   }
 }
-function lineChart(cv, vals, base, labels, peakLabel) {
+function lineChart(cv, vals, base, labels, peakLabel, overlay) {
   if (!cv || !vals.length) return;
+  const ov = overlay && overlay.length === vals.length ? overlay : null;
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   cv.width = W * dpr; cv.height = H * dpr;
   const g = cv.getContext('2d'); g.scale(dpr, dpr);
-  const lo = Math.min(...vals, base ?? Infinity), hi = Math.max(...vals, base ?? -Infinity), pad = (hi - lo) * 0.12 || hi * 0.01 || 1;
+  const all = ov ? vals.concat(ov.filter(v => v != null)) : vals;
+  const lo = Math.min(...all, base ?? Infinity), hi = Math.max(...all, base ?? -Infinity), pad = (hi - lo) * 0.12 || hi * 0.01 || 1;
   const y = v => H - 8 - (v - (lo - pad)) / (hi - lo + 2 * pad) * (H - 16), x = i => vals.length === 1 ? W / 2 : 4 + i / (vals.length - 1) * (W - 8);
   const up = vals[vals.length - 1] >= (base ?? vals[0]), col = css(up ? '--up' : '--down');
   if (base != null) { g.strokeStyle = css('--line'); g.setLineDash([4, 4]); g.beginPath(); g.moveTo(0, y(base)); g.lineTo(W, y(base)); g.stroke(); g.setLineDash([]); }
   const grad = g.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, col + '33'); grad.addColorStop(1, col + '00');
   const pts = vals.map((v, i) => [x(i), y(v)]);
   g.beginPath(); curveThrough(g, pts); g.lineTo(x(vals.length - 1), H); g.lineTo(x(0), H); g.closePath(); g.fillStyle = grad; g.fill();
+  if (ov) { const op = ov.map((v, i) => v == null ? null : [x(i), y(v)]).filter(Boolean);
+    if (op.length > 1) { g.beginPath(); curveThrough(g, op); g.strokeStyle = css('--text-3'); g.lineWidth = 1.5; g.setLineDash([5, 4]); g.stroke(); g.setLineDash([]); } }
   g.beginPath(); curveThrough(g, pts); g.strokeStyle = col; g.lineWidth = 2; g.lineJoin = 'round'; g.lineCap = 'round'; g.stroke();
   if (peakLabel && vals.length > 1) {
     const mi = vals.indexOf(Math.max(...vals)), px = x(mi), py = y(vals[mi]);
@@ -225,7 +240,7 @@ function lineChart(cv, vals, base, labels, peakLabel) {
 }
 
 /* ---------------------------------------------------------------- trade */
-let Q = null, side = 'buy', otype = 'market', qmode = 'qty', STOP_PRESET = null;
+let Q = null, side = 'buy', otype = 'market', qmode = 'qty', STOP_PRESET = null, SIDE_PRESET = null;
 function trade(v) {
   v.innerHTML = `<div class="pp-head"><div><h1>Trade</h1><p class="t2">Search for anything: US or Indian stocks (add .NS for NSE, e.g. TCS.NS), crypto like Bitcoin, or commodities like gold.</p></div></div>
     <div class="pp-trade"><section class="panel"><div class="panel-b">
@@ -233,8 +248,9 @@ function trade(v) {
       <div class="pp-picks">${['AAPL', 'NVDA', 'TSLA', 'RELIANCE.NS', 'TCS.NS', 'BTC-USD', 'ETH-USD', 'GC=F', 'SI=F'].map(s => `<button class="chip mono" data-pick="${s}">${esc(label(s))}</button>`).join('')}</div>
       <div id="quote"></div></div></section>
     <section class="panel"><form class="panel-b" id="tForm">
-      <div class="seg pp-side"><button type="button" data-side="buy">Buy</button><button type="button" data-side="sell">Sell</button></div>
-      <label class="field"><span>Order type</span><select class="input" id="otype"><option value="market">Market: buy or sell now at the current price</option><option value="limit">Limit: only at a price I choose</option><option value="stop">Stop-loss: sell if the price falls to…</option><option value="bracket">Bracket: buy now, with a target and a stop-loss</option></select></label>
+      <div class="seg pp-side"><button type="button" data-side="buy">Buy</button><button type="button" data-side="sell">Sell</button><button type="button" data-side="short" title="Bet that the price will fall">Short</button><button type="button" data-side="cover" id="coverBtn" title="Buy back shares you shorted">Cover</button></div>
+      <p class="pp-shorthelp hidden" id="shortHelp"></p>
+      <label class="field"><span>Order type</span><select class="input" id="otype"><option value="market">Market: buy or sell now at the current price</option><option value="limit">Limit: only at a price I choose</option><option value="stop">Stop-loss: sell if the price falls to…</option><option value="trail">Trailing stop: sell if it falls a % from its highest price</option><option value="bracket">Bracket: buy now, with a target and a stop-loss</option></select></label>
       <label class="field hidden" id="pxRow"><span id="pxLbl">Price</span><input class="input num" id="px" type="number" step="any" min="0"></label>
       <div class="pp-br hidden" id="brRow"><div class="pp-br2"><label class="field"><span>Take profit at <span class="t3">(target)</span></span><input class="input num" id="brT" type="number" step="any" min="0"></label>
         <label class="field"><span>Cut the loss at <span class="t3">(stop-loss)</span></span><input class="input num" id="brS" type="number" step="any" min="0"></label></div>
@@ -256,17 +272,20 @@ function trade(v) {
   inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); pick(inp.value.trim().toUpperCase()); } };
   inp.onblur = () => setTimeout(() => sug.classList.add('hidden'), 150);
   $$('[data-pick]').forEach(b => b.onclick = () => pick(b.dataset.pick));
-  $$('[data-side]').forEach(b => b.onclick = () => { side = b.dataset.side; if ((side === 'buy' && otype === 'stop') || (side === 'sell' && otype === 'bracket')) otype = 'market'; paintForm(); });
+  $$('[data-side]').forEach(b => b.onclick = () => { side = b.dataset.side; if ((side === 'buy' && (otype === 'stop' || otype === 'trail')) || (side === 'sell' && otype === 'bracket') || side === 'short' || side === 'cover') otype = 'market'; paintForm(); });
   $$('[data-q]').forEach(b => b.onclick = () => { qmode = b.dataset.q; paintForm(); });
-  $('#otype').onchange = e => { otype = e.target.value; if (otype === 'stop') side = 'sell'; if (otype === 'bracket') { side = 'buy'; presetBracket(true); } paintForm(); };
+  $('#otype').onchange = e => { otype = e.target.value; if (otype !== 'market' && (side === 'short' || side === 'cover')) side = otype === 'bracket' ? 'buy' : 'sell';
+    if (otype === 'stop' || otype === 'trail') side = 'sell'; if (otype === 'trail' && !$('#px').value) $('#px').value = 10; if (otype === 'bracket') { side = 'buy'; presetBracket(true); } paintForm(); };
   $('#qty').oninput = paintForm; $('#px').oninput = paintForm; $('#brT').oninput = paintForm; $('#brS').oninput = paintForm;
   $('#costsOn').checked = !!P.costs;
   $('#costsOn').onchange = async e => { try { P = await api('/api/paper/costs', { body: { on: e.target.checked } }); toast(e.target.checked ? 'Real-life costs are on' : 'Real-life costs are off', e.target.checked ? 'Each trade now pays brokerage, taxes and fees, shown before you place it.' : 'Trades are free again.'); } catch (x) { e.target.checked = !e.target.checked; toast('Not changed', x.message, 'high'); } paintForm(); };
   $('#maxBtn').onclick = () => { const a = A(), pos = Q && a.positions.find(p => p.symbol === Q.symbol);
     qmode = 'qty';
-    if (side === 'sell' && pos) $('#qty').value = pos.qty;
-    else if (side === 'buy' && Q) { const px = otype === 'market' || otype === 'bracket' ? Q.live || Q.price : +$('#px').value || Q.live;
-      let q = whole(Q.symbol) ? Math.floor(a.cash / px) : Math.floor(a.cash / px * 1e6) / 1e6;
+    if (side === 'sell' && pos && pos.qty > 0) $('#qty').value = pos.qty;
+    else if (side === 'cover' && pos && pos.qty < 0) $('#qty').value = -pos.qty;
+    else if (side === 'short' && Q) { const px = Q.live || Q.price, fc = Math.max(0, a.free_cash ?? a.cash); $('#qty').value = whole(Q.symbol) ? Math.floor(fc / px) : Math.floor(fc / px * 1e6) / 1e6; }
+    else if (side === 'buy' && Q) { const px = otype === 'market' || otype === 'bracket' ? Q.live || Q.price : +$('#px').value || Q.live, fc = Math.max(0, a.free_cash ?? a.cash);
+      let q = whole(Q.symbol) ? Math.floor(fc / px) : Math.floor(fc / px * 1e6) / 1e6;
       if (P.costs) { if (whole(Q.symbol)) { while (q > 0 && q * px + charges(ACCT, Q.symbol, 'buy', q, px).total > a.cash) q--; } else q = Math.floor(a.cash / (px * 1.0025) * 1e6) / 1e6; }
       $('#qty').value = q; }
     paintForm(); };
@@ -286,6 +305,7 @@ async function pick(sym) {
     const c = h.c.filter(v => v != null);
     Q = { symbol: tradeSym, price: c[c.length - 1], first: c[0], closes: c };
     if (qmode === 'amt' && whole(tradeSym)) qmode = 'qty';
+    if (SIDE_PRESET) { side = SIDE_PRESET; otype = 'market'; qmode = 'qty'; SIDE_PRESET = null; }
     if (STOP_PRESET === tradeSym) {   // came from a holding's Stop-loss button: fill in a sensible order
       const pos = A().positions.find(p => p.symbol === tradeSym);
       side = 'sell'; otype = 'stop'; qmode = 'qty';
@@ -302,52 +322,64 @@ function paintTradeQuote() {
   const m = (live / Q.first - 1) * 100;
   $('#quote').innerHTML = `<div class="pp-q"><div><div class="pp-qs mono">${esc(label(Q.symbol))}</div><div class="t3 small mono">${esc(Q.symbol)}</div></div><div class="r"><div class="pp-qp num">${money(live, ACCT)}</div><div class="small ${dir(m)}">${pct(m)} this month</div></div></div>
     <canvas id="qc" class="pp-chart sm"></canvas>
-    <div class="pp-own">${pos ? `You own <b class="num">${num(pos.qty)}</b> (worth ${money(pos.value, ACCT)}, <span class="${dir(pos.pl)}">${smoney(pos.pl, ACCT)}</span>)` : "You don't own any yet."} · Cash: <b class="num">${money(a.cash, ACCT)}</b></div>`;
+    <div class="pp-own">${pos ? (pos.short ? `You’re short <b class="num">${num(-pos.qty)}</b> (<span class="${dir(pos.pl)}">${smoney(pos.pl, ACCT)}</span> so far)` : `You own <b class="num">${num(pos.qty)}</b> (worth ${money(pos.value, ACCT)}, <span class="${dir(pos.pl)}">${smoney(pos.pl, ACCT)}</span>)`) : "You don't own any yet."} · Cash to spend: <b class="num">${money(Math.max(0, a.free_cash ?? a.cash), ACCT)}</b></div>`;
   lineChart($('#qc'), Q.closes.concat([live]), Q.first);
 }
 function orderQty() {
-  const n = +$('#qty').value || 0, px = otype === 'market' || otype === 'bracket' ? Q?.live || Q?.price : +$('#px').value || Q?.live || 0;
+  const n = +$('#qty').value || 0, px = otype === 'market' || otype === 'bracket' || otype === 'trail' ? Q?.live || Q?.price : +$('#px').value || Q?.live || 0;
   if (!Q || !px) return 0;
   const q = qmode === 'amt' ? n / px : n;
   return whole(Q.symbol) ? Math.floor(q) : Math.round(q * 1e6) / 1e6;
 }
 function paintForm() {
   $$('[data-side]').forEach(b => b.classList.toggle('on', b.dataset.side === side));
-  $('#tForm').classList.toggle('selling', side === 'sell');
+  $('#tForm').classList.toggle('selling', side === 'sell' || side === 'short');
+  const shortPos = Q && A().positions.find(p => p.symbol === Q.symbol && p.short);
+  $('#coverBtn').classList.toggle('hidden', !shortPos && side !== 'cover');
+  $('#shortHelp').classList.toggle('hidden', side !== 'short' && side !== 'cover');
+  $('#shortHelp').innerHTML = side === 'short' ? '<b>Shorting</b> means selling shares you don’t own, hoping to buy them back cheaper later. You make money if the price <b>falls</b>. If it rises you lose, and there’s no limit to how high a price can go. You need cash at least equal to the amount you short.'
+    : 'Buy back the shares you shorted. If the price is lower than when you shorted, you made a profit.';
   $('#otype').value = otype;
   $$('[data-q]').forEach(b => { b.classList.toggle('on', b.dataset.q === qmode); });
   $('#qLbl').textContent = qmode === 'amt' ? `How much money (${SYM[ACCT]})` : (Q && whole(Q.symbol) ? 'How many shares (whole numbers)' : 'How many');
   $('#pxRow').classList.toggle('hidden', otype === 'market' || otype === 'bracket');
   $('#brRow').classList.toggle('hidden', otype !== 'bracket');
   if (otype === 'bracket') presetBracket(false);
-  $('#pxLbl').textContent = otype === 'stop' ? 'Sell if the price falls to' : side === 'buy' ? 'Buy when the price falls to' : 'Sell when the price rises to';
+  $('#pxLbl').textContent = otype === 'trail' ? 'Sell if it falls this % from its highest price' : otype === 'stop' ? 'Sell if the price falls to' : side === 'buy' ? 'Buy when the price falls to' : 'Sell when the price rises to';
   const go = $('#go'), est = $('#est'), mb = $('#maxBtn');
   const posNow = Q && A().positions.find(p => p.symbol === Q.symbol);
-  mb.classList.toggle('hidden', !Q || (side === 'sell' && !posNow));
-  mb.textContent = side === 'sell' ? `Sell all ${posNow ? num(posNow.qty) : ''}` : 'Use all my cash';
+  mb.classList.toggle('hidden', !Q || (side === 'sell' && !(posNow && posNow.qty > 0)) || (side === 'cover' && !(posNow && posNow.qty < 0)));
+  mb.textContent = side === 'sell' ? `Sell all ${posNow ? num(posNow.qty) : ''}` : side === 'cover' ? `Cover all ${posNow ? num(-posNow.qty) : ''}` : side === 'short' ? 'Short as much as my cash allows' : 'Use all my cash';
   if (!Q) { go.disabled = true; go.textContent = 'Choose something to trade'; est.innerHTML = ''; return; }
-  const q = orderQty(), px = otype === 'market' || otype === 'bracket' ? Q.live || Q.price : +$('#px').value, a = A(), pos = a.positions.find(p => p.symbol === Q.symbol);
-  const ch = P.costs && q && px ? charges(ACCT, Q.symbol, side, q, px) : null;
-  const total = q * (px || 0) + (ch ? (side === 'buy' ? ch.total : -ch.total) : 0);
+  const q = orderQty(), px = otype === 'market' || otype === 'bracket' || otype === 'trail' ? Q.live || Q.price : +$('#px').value, a = A(), pos = a.positions.find(p => p.symbol === Q.symbol);
+  const pays = side === 'buy' || side === 'cover', fc = Math.max(0, a.free_cash ?? a.cash);
+  const ch = P.costs && q && px ? charges(ACCT, Q.symbol, pays ? 'buy' : 'sell', q, px) : null;
+  const total = q * (px || 0) + (ch ? (pays ? ch.total : -ch.total) : 0);
   let warn = '';
-  if (side === 'buy' && total > a.cash) warn = `That's more than your ${money(a.cash, ACCT)} cash${ch ? ' (including costs)' : ''}.`;
+  if (side === 'buy' && total > fc) warn = `That's more than your ${money(fc, ACCT)} cash${ch ? ' (including costs)' : ''}.`;
+  if (side === 'buy' && pos && pos.short) warn = `You're short ${label(Q.symbol)}. Use Cover to buy it back.`;
+  if (side === 'short' && pos && !pos.short) warn = `You own ${label(Q.symbol)}. Sell your shares before shorting it.`;
+  else if (side === 'short' && q && px && q * px > fc) warn = `You can short up to about ${money(fc, ACCT)} with your cash.`;
+  if (side === 'cover' && q > (pos && pos.short ? -pos.qty : 0)) warn = pos && pos.short ? `You're only short ${num(-pos.qty)}.` : `You haven't shorted ${label(Q.symbol)}.`;
+  if (otype === 'trail') { const tp = +$('#px').value; if (!(tp >= 0.5 && tp <= 50)) warn = 'Pick a trailing distance between 0.5% and 50%.'; }
   if (otype === 'bracket' && q && px) { const t = +$('#brT').value, s = +$('#brS').value;
     if (!(t > px)) warn = `The target must be above today's price (${money(px, ACCT)}).`;
     else if (!(s > 0 && s < px)) warn = `The stop-loss must be below today's price (${money(px, ACCT)}).`;
     else $('#brHelp').innerHTML = `Buys now at about ${money(px, ACCT)}. Sells all of them at <b class="up">${money(t, ACCT)}</b> (${pct((t / px - 1) * 100)}, about ${smoney((t - px) * q, ACCT)}) or at <b class="down">${money(s, ACCT)}</b> (${pct((s / px - 1) * 100)}, about ${smoney((s - px) * q, ACCT)}), whichever comes first. The other order is then cancelled.`; }
-  if (side === 'sell' && q > (pos?.qty || 0)) warn = `You only own ${num(pos?.qty || 0)}.`;
+  if (side === 'sell' && q > Math.max(0, pos?.qty || 0)) warn = pos && pos.short ? `You're short ${label(Q.symbol)}. Use Cover to buy it back.` : `You only own ${num(pos?.qty || 0)}.`;
   if (qmode === 'amt' && whole(Q.symbol) && q === 0 && +$('#qty').value) warn = "That's not enough for one whole share.";
-  est.innerHTML = q && px ? `<div><span class="t2">${side === 'buy' ? 'You pay' : 'You get'} about</span><b class="num">${money(total, ACCT)}</b></div><div><span class="t2">Quantity</span><b class="num">${num(q)}</b></div>
+  est.innerHTML = q && px ? `<div><span class="t2">${otype === 'trail' ? 'Sells for about' : pays ? 'You pay' : 'You get'} about</span><b class="num">${money(total, ACCT)}</b></div><div><span class="t2">Quantity</span><b class="num">${num(q)}</b></div>
     ${ch ? `<div title="${esc(ch.parts.map(p => p[0] + ': ' + money(p[1], ACCT)).join('\n'))}"><span class="t2">Costs ${side === 'buy' ? 'included' : 'taken off'}</span><b class="num">${money(ch.total, ACCT)}</b></div><div class="pp-chg t3 small">${ch.parts.map(p => `${esc(p[0])} ${money(p[1], ACCT)}`).join(' · ')}</div>` : ''}
     ${warn ? `<div class="formerr">${esc(warn)}</div>` : ''}` : '';
   go.disabled = !q || !px || !!warn;
-  go.textContent = !q ? 'Enter an amount' : otype === 'bracket' ? `Buy ${num(q)} ${label(Q.symbol)} with target and stop-loss` : otype === 'market' ? `${side === 'buy' ? 'Buy' : 'Sell'} ${num(q)} ${label(Q.symbol)}` : `Place ${otype === 'stop' ? 'stop-loss' : 'limit'} order`;
+  go.textContent = !q ? 'Enter an amount' : otype === 'bracket' ? `Buy ${num(q)} ${label(Q.symbol)} with target and stop-loss` : otype === 'market' ? `${{ buy: 'Buy', sell: 'Sell', short: 'Short', cover: 'Cover (buy back)' }[side]} ${num(q)} ${label(Q.symbol)}` : otype === 'trail' ? 'Place trailing stop' : `Place ${otype === 'stop' ? 'stop-loss' : 'limit'} order`;
 }
 async function submit(e) {
   e.preventDefault();
   const go = $('#go'); go.disabled = true;
   try {
-    const r = await api('/api/paper/order', { body: { symbol: Q.symbol, side, type: otype, qty: orderQty(), price: otype === 'market' || otype === 'bracket' ? undefined : +$('#px').value, note: $('#note').value.trim(),
+    const r = await api('/api/paper/order', { body: { symbol: Q.symbol, side, type: otype, qty: orderQty(), price: otype === 'market' || otype === 'bracket' || otype === 'trail' ? undefined : +$('#px').value, note: $('#note').value.trim(),
+      trail_pct: otype === 'trail' ? +$('#px').value : undefined,
       target: otype === 'bracket' ? +$('#brT').value : undefined, stop: otype === 'bracket' ? +$('#brS').value : undefined } });
     P = r; toast(r.message, 'Practice trade, not real money.');
     $('#qty').value = ''; $('#note').value = ''; if (otype === 'bracket') { $('#brT').value = ''; $('#brS').value = ''; } paintTradeQuote(); paintForm(); checkNewBadges();
@@ -362,11 +394,14 @@ function history_(v) {
     <section class="panel"><div class="panel-h"><h2>${a.trades.length} trades</h2>${a.fees ? `<span class="t3 small">Costs paid: ${money(a.fees, c)}</span>` : ''}<div class="spacer"></div><a class="btn sm" href="/api/export/paper.csv">${icon('dl')}Excel</a></div>
     ${a.trades.length ? `<div class="scroll-x"><table><thead><tr><th class="label">When</th><th class="label">What</th><th class="label r">Quantity</th><th class="label r">Price</th><th class="label r">Total</th><th class="label r">Costs</th><th class="label r">Profit / loss</th></tr></thead><tbody>
     ${a.trades.map(t => `<tr><td class="small t2">${new Date(t.ts * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td>
-      <td><span class="chip ${t.side === 'buy' ? 'up' : 'down'}">${t.side === 'buy' ? 'Bought' : 'Sold'}</span> <b class="mono">${esc(label(t.symbol))}</b>${t.how !== 'market' ? ` <span class="t3 small">(${{ stop: 'stop-loss', limit: 'limit', bracket: 'bracket' }[t.how] || esc(t.how)})</span>` : ''}</td>
+      <td><span class="chip ${t.side === 'buy' || t.side === 'cover' ? 'up' : 'down'}">${{ buy: 'Bought', sell: 'Sold', short: 'Shorted', cover: 'Covered' }[t.side] || esc(t.side)}</span> <b class="mono">${esc(label(t.symbol))}</b>${t.how !== 'market' ? ` <span class="t3 small">(${{ stop: 'stop-loss', limit: 'limit', bracket: 'bracket', trail: 'trailing stop', recurring: 'recurring buy' }[t.how] || esc(t.how)})</span>` : ''}${t.side === 'sell' || t.side === 'cover' ? `<div class="t3 small" data-wi="${t.id}"></div>` : ''}</td>
       <td class="r num">${num(t.qty)}</td><td class="r num">${money(t.price, c)}</td><td class="r num">${money(t.total, c)}</td><td class="r num t3">${t.fees ? money(t.fees, c) : '—'}</td><td class="r num ${dir(t.pl)}">${t.pl == null ? '' : smoney(t.pl, c)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No trades yet.</div>'}</section>
+    ${(a.income || []).length ? `<section class="panel" style="margin-top:20px"><div class="panel-h"><h2>Dividends and splits</h2><span class="t3 small">Paid into this account automatically, like a real broker</span></div><div class="panel-b">
+      ${a.income.map(x => `<div class="pp-inc"><span class="chip ${x.kind === 'dividend' ? (x.amount >= 0 ? 'up' : 'down') : ''}">${x.kind === 'dividend' ? 'Dividend' : 'Split'}</span><span class="t3 small">${new Date(x.ts * 1000).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}</span><span>${esc(x.text)}</span></div>`).join('')}</div></section>` : ''}
     <section class="panel" style="margin-top:20px"><div class="panel-b"><h3 style="margin-top:0">Start over</h3><p class="t2">Wipe this account and get a fresh ${money(a.start, c, 0)}. This can't be undone.</p><button class="btn danger" id="reset">Reset the ${c === 'INR' ? 'India' : 'US'} account</button></div></section>`;
   bindAcct();
   $('#reset').onclick = async () => { if (!confirm('Reset this practice account? All its trades and holdings will be cleared.')) return; P = await api('/api/paper/reset', { body: { account: ACCT } }); render(true); toast('Account reset', 'Fresh practice money is ready.'); };
+  paintWhatIf(a, c);
 }
 let lbMode = 'week';
 async function leaders(v) {
@@ -473,8 +508,8 @@ async function report(v) {
 function ordersPage(v) {
   const all = ['USD', 'INR'].flatMap(c => P.accounts[c].orders.map(o => ({ ...o, acct: c })));
   const done = ['USD', 'INR'].flatMap(c => P.accounts[c].trades.filter(t => t.how && t.how !== 'market').map(t => ({ ...t, acct: c }))).sort((a, b) => b.ts - a.ts).slice(0, 30);
-  const kind = o => o.oco ? (o.bracket === 'target' ? 'Bracket target' : 'Bracket stop') : o.type === 'stop' ? 'Stop-loss' : o.side === 'buy' ? 'Buy limit' : 'Sell limit';
-  const when = o => o.side === 'buy' || o.type === 'stop' ? 'falls to' : 'rises to';
+  const kind = o => o.oco ? (o.bracket === 'target' ? 'Bracket target' : 'Bracket stop') : o.type === 'trail' ? 'Trailing stop' : o.type === 'stop' ? 'Stop-loss' : o.side === 'buy' ? 'Buy limit' : 'Sell limit';
+  const when = o => o.type === 'trail' ? `falls ${o.trail_pct}% from its top (top so far ${money(o.high, o.acct)})` : o.side === 'buy' || o.type === 'stop' ? 'falls to' : 'rises to';
   const dist = o => { if (!o.now) return '<span class="t3">—</span>'; const d = (o.price / o.now - 1) * 100;
     return `<span class="num">${Math.abs(d) < 0.05 ? 'at the price' : `${Math.abs(d).toFixed(1)}% ${d < 0 ? 'below' : 'above'}`}</span>`; };
   v.innerHTML = `<div class="pp-head"><div><h1>Orders</h1><p class="t2">Orders waiting for a price, and the ones that have filled. Checked every minute.</p></div><a class="btn primary" href="#/trade">${icon('trade')}New order</a></div>
@@ -490,7 +525,7 @@ function ordersPage(v) {
       : `<div class="empty"><h3>No waiting orders</h3><p>Place a <b>limit</b> order to buy only when the price falls to your number, or a <b>stop-loss</b> to sell automatically if it drops. Tip: the <b>Stop-loss</b> button next to each holding on the Dashboard fills one in for you.</p><a class="btn primary" href="#/trade">Place an order</a></div>`}</section>
     <section class="panel" style="margin-top:20px"><div class="panel-h"><h2>Filled</h2><span class="t3 small">limit, stop-loss and sell-all orders</span></div>
     ${done.length ? `<div class="scroll-x"><table><tbody>${done.map(t => `<tr><td class="t2 small">${new Date(t.ts * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td>
-      <td><span class="chip ${t.side === 'buy' ? 'up' : 'down'}">${t.how === 'stop' ? 'Stop-loss' : t.how === 'limit' ? (t.side === 'buy' ? 'Buy limit' : 'Sell limit') : t.how === 'bracket' ? 'Bracket buy' : 'Sell all'}</span></td>
+      <td><span class="chip ${t.side === 'buy' ? 'up' : 'down'}">${t.how === 'stop' ? 'Stop-loss' : t.how === 'trail' ? 'Trailing stop' : t.how === 'recurring' ? 'Recurring buy' : t.how === 'limit' ? (t.side === 'buy' ? 'Buy limit' : 'Sell limit') : t.how === 'bracket' ? 'Bracket buy' : 'Sell all'}</span></td>
       <td><b class="mono">${esc(label(t.symbol))}</b></td><td class="r num">${num(t.qty)} at ${money(t.price, t.acct)}</td><td class="r num ${dir(t.pl)}">${t.pl == null ? '' : smoney(t.pl, t.acct)}</td></tr>`).join('')}</tbody></table></div>`
       : '<div class="empty" style="padding:24px">Nothing has filled yet.</div>'}</section>
     <p class="note">Orders are practice only. A waiting order fills at the first price check after the price reaches your trigger, so the fill can be a little different from your number, like on a real broker.</p>`;
@@ -776,21 +811,23 @@ function editOrder(id) {
   let o = null, acct = 'USD';
   ['USD', 'INR'].forEach(c => { const f = P.accounts[c].orders.find(x => x.id === id); if (f) { o = f; acct = c; } });
   if (!o) { toast('That order already filled or was cancelled'); return; }
-  const kind = o.oco ? (o.bracket === 'target' ? 'Bracket target (take profit)' : 'Bracket stop-loss') : o.type === 'stop' ? 'Stop-loss' : o.side === 'buy' ? 'Buy limit' : 'Sell limit';
+  const trail = o.type === 'trail';
+  const kind = o.oco ? (o.bracket === 'target' ? 'Bracket target (take profit)' : 'Bracket stop-loss') : trail ? 'Trailing stop' : o.type === 'stop' ? 'Stop-loss' : o.side === 'buy' ? 'Buy limit' : 'Sell limit';
   const when = o.side === 'buy' || o.type === 'stop' ? 'falls to' : 'rises to';
   ppDialog(`<h2>Edit order: ${esc(label(o.symbol))}</h2>
     <p class="t2 small" style="margin-top:0">${kind}. ${o.side === 'buy' ? 'Buys' : 'Sells'} when the price ${when} your trigger price.${o.now ? ` Price now: <b class="num">${money(o.now, acct)}</b>.` : ''}</p>
     <form id="eoForm" novalidate>
       <label class="field"><span>Quantity</span><input class="input num" name="qty" type="number" step="any" min="0" value="${o.qty}"></label>
-      <label class="field"><span>Trigger price</span><input class="input num" name="price" type="number" step="any" min="0" value="${(+o.price).toFixed(2)}"></label>
+      <label class="field"><span>${trail ? 'Sell if it falls this % from its top' : 'Trigger price'}</span><input class="input num" name="price" type="number" step="any" min="0" value="${trail ? o.trail_pct : (+o.price).toFixed(2)}"></label>
       <p class="t3 small" id="eoHint"></p>
       <div class="formerr hidden" id="eoErr"></div>
       <div class="acts"><button type="button" class="btn danger quiet" id="eoCancelOrder">Cancel order</button><span class="spacer"></span><button type="button" class="btn" id="eoClose">Close</button><button class="btn primary">Save changes</button></div>
     </form>`, w => {
     const f = w.querySelector('#eoForm'), hint = w.querySelector('#eoHint'), err = w.querySelector('#eoErr');
     const upd = () => {
-      const pr = +f.price.value, q = +f.qty.value;
+      let pr = +f.price.value; const q = +f.qty.value;
       if (!(pr > 0) || !(q > 0)) { hint.textContent = ''; return; }
+      if (trail) { pr = o.high * (1 - pr / 100); hint.innerHTML = `Right now it would sell at about <b class="num">${money(pr, acct)}</b> (top so far ${money(o.high, acct)}). Total about <b class="num">${money(pr * q, acct)}</b>.`; return; }
       const d = o.now ? (pr / o.now - 1) * 100 : null;
       hint.innerHTML = `Total about <b class="num">${money(pr * q, acct)}</b>${d == null ? '' : ` · trigger is <b class="num">${Math.abs(d).toFixed(1)}% ${d < 0 ? 'below' : 'above'}</b> today's price`}.`;
     };
@@ -802,9 +839,115 @@ function editOrder(id) {
     };
     f.onsubmit = async e => {
       e.preventDefault(); err.classList.add('hidden');
-      try { P = await api('/api/paper/order/edit', { body: { id: o.id, qty: f.qty.value, price: f.price.value } }); ppDialogClose(); render(true); toast('Order updated'); }
+      try { P = await api('/api/paper/order/edit', { body: trail ? { id: o.id, qty: f.qty.value, trail_pct: f.price.value } : { id: o.id, qty: f.qty.value, price: f.price.value } }); ppDialogClose(); render(true); toast('Order updated'); }
       catch (x) { err.textContent = x.message; err.classList.remove('hidden'); }
     };
     f.price.focus();
+  });
+}
+
+/* ---------------------------------------------------------------- batch 2: accounts, risk, recurring buys, market comparison, what-if */
+function booksSwitch() {
+  const b = P.books || { active: 'Main', names: ['Main'] };
+  return `<div class="pp-books"><label class="t3 small" for="bookSel">Account</label><select class="input" id="bookSel">${b.names.map(n => `<option ${n === b.active ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__new">+ New account…</option></select>
+    ${b.active !== 'Main' ? `<button class="btn quiet sm icon" id="bookDel" title="Delete another account" aria-label="Manage accounts">${icon('dots')}</button>` : ''}</div>`;
+}
+function bindBooks() {
+  const s = $('#bookSel'); if (!s) return;
+  s.onchange = async () => {
+    const v = s.value;
+    if (v === '__new') { s.value = P.books.active; newBook(); return; }
+    try { P = await api('/api/paper/book/switch', { body: { name: v } }); render(true); toast(`Switched to “${v}”`, v === 'Main' ? 'Main is the account that counts for the leaderboard.' : 'Only Main counts for the leaderboard.'); } catch (x) { toast('Not switched', x.message, 'high'); }
+  };
+  const d = $('#bookDel'); if (d) d.onclick = () => {
+    const others = P.books.names.filter(n => n !== 'Main' && n !== P.books.active);
+    ppDialog(`<h2>Your practice accounts</h2><p class="t2">You’re in <b>${esc(P.books.active)}</b>. Main is the one on the leaderboard.</p>
+      ${others.length ? others.map(n => `<div class="pp-inc"><b style="flex:1">${esc(n)}</b><button class="btn sm danger" data-bdel="${esc(n)}">Delete</button></div>`).join('') : '<p class="t3">To delete this account, switch to another one first.</p>'}
+      <div class="acts"><button class="btn" id="bkClose">Close</button></div>`, w => {
+      w.querySelector('#bkClose').onclick = ppDialogClose;
+      w.querySelectorAll('[data-bdel]').forEach(b => b.onclick = async () => {
+        if (!confirm(`Delete the “${b.dataset.bdel}” practice account? Its money, holdings and history are wiped. This can’t be undone.`)) return;
+        try { P = await api('/api/paper/book/delete', { body: { name: b.dataset.bdel } }); ppDialogClose(); render(true); toast('Account deleted'); } catch (x) { toast('Not deleted', x.message, 'high'); }
+      });
+    });
+  };
+}
+function newBook() {
+  ppDialog(`<h2>New practice account</h2><p class="t2">Try a different style without touching your Main account, for example a “Safe” and a “Risky” account. Each one gets fresh starting money in both US and India.</p>
+    <form id="bkForm"><label class="field"><span>Name</span><input class="input" name="name" maxlength="20" required placeholder="e.g. Risky"></label>
+    <div class="formerr hidden" id="bkErr"></div>
+    <div class="acts"><button type="button" class="btn" id="bkNo">Cancel</button><button class="btn primary">Create and switch</button></div></form>`, w => {
+    const f = w.querySelector('#bkForm'); f.name.focus();
+    w.querySelector('#bkNo').onclick = ppDialogClose;
+    f.onsubmit = async e => { e.preventDefault();
+      try { P = await api('/api/paper/book/new', { body: { name: f.name.value } }); ppDialogClose(); render(true); toast(`“${f.name.value.trim()}” is ready`, 'Fresh practice money. Switch back any time from the Account menu.'); }
+      catch (x) { const er = w.querySelector('#bkErr'); er.textContent = x.message; er.classList.remove('hidden'); } };
+  });
+}
+
+function riskPanel(a, c) {
+  const ps = a.positions; if (!ps.length || !(a.value > 0)) return '';
+  const big = [...ps].sort((x, y) => Math.abs(y.value) - Math.abs(x.value))[0], share = Math.abs(big.value) / a.value * 100;
+  const shortShare = ps.filter(p => p.short).reduce((t, p) => t + Math.abs(p.value), 0) / a.value * 100;
+  const lvl = share > 40 || shortShare > 50 ? 'risky' : share > 25 ? 'ok' : 'good';
+  const word = { good: 'Well spread out', ok: 'A bit concentrated', risky: 'Risky' }[lvl];
+  const tip = lvl === 'risky' ? (share > 40 ? `<b>${esc(label(big.symbol))}</b> is ${share.toFixed(0)}% of your account. If it fell 20%, your whole account would drop about ${(share * 0.2).toFixed(0)}%. Spreading money across more things lowers that risk.` : `Short sales are ${shortShare.toFixed(0)}% of your account. Shorts can lose more than you put in if prices jump.`)
+    : lvl === 'ok' ? `Your biggest holding, <b>${esc(label(big.symbol))}</b>, is ${share.toFixed(0)}% of your account. Under 25% each is usually considered well spread.`
+    : `Your biggest holding is ${share.toFixed(0)}% of your account, and you own ${ps.length} different thing${ps.length === 1 ? '' : 's'}. Nice and balanced.`;
+  return `<section class="panel" style="margin-top:20px"><div class="panel-h"><h2>Risk meter</h2><div class="spacer"></div><span class="chip ${lvl === 'good' ? 'up' : lvl === 'risky' ? 'down' : ''}">${word}</span></div><div class="panel-b">
+    <div class="pp-risk"><i style="width:${Math.min(100, share).toFixed(0)}%" class="${lvl}"></i><span style="left:25%"></span><span style="left:40%"></span></div>
+    <div class="pp-riskl t3 small"><span>Spread out</span><span>Concentrated</span></div>
+    <p class="t2" style="margin:10px 0 0">${tip}</p></div></section>`;
+}
+
+function recurringPanel(a, c) {
+  const r = a.recurring || [];
+  const ev = { day: 'every day', week: 'every week', month: 'every month' };
+  return `<section class="panel" style="margin-top:20px"><div class="panel-h"><h2>Recurring buys</h2><span class="t3 small">Like a SIP: buy a fixed amount on a schedule</span><div class="spacer"></div><button class="btn sm primary" id="recAdd">${icon('plus')}Add</button></div>
+    ${r.length ? `<div class="scroll-x"><table><tbody>${r.map(x => `<tr><td><b class="mono">${esc(label(x.symbol))}</b><div class="t3 small">${esc(x.name || '')}</div></td><td class="num">${money(x.amount, c)} ${ev[x.every]}</td><td class="t3 small">Next: ${new Date(x.next * 1000).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td><td class="r"><button class="btn sm quiet danger" data-recdel="${x.id}">Stop</button></td></tr>`).join('')}</tbody></table></div>`
+      : `<div class="panel-b t2">Buying a little on a schedule, whatever the price, smooths out the ups and downs. Try ${c === 'INR' ? '₹1,000 of NIFTYBEES.NS every month' : '$100 of SPY every week'}.</div>`}</section>`;
+}
+function bindRecurring() {
+  $$('[data-recdel]').forEach(b => b.onclick = async () => { if (!confirm('Stop this recurring buy? Shares already bought stay in your account.')) return; P = await api('/api/paper/recurring/delete', { body: { id: b.dataset.recdel } }); render(true); toast('Recurring buy stopped'); });
+  const ad = $('#recAdd'); if (!ad) return;
+  ad.onclick = () => ppDialog(`<h2>New recurring buy</h2><p class="t2">We’ll buy this amount for you on a schedule, in the account that matches the stock (US or India). Stocks are bought in whole shares, so the amount must cover at least one share.</p>
+    <form id="recForm"><label class="field"><span>Stock, fund or coin</span><input class="input" name="symbol" required placeholder="e.g. SPY, AAPL, NIFTYBEES.NS, BTC-USD" value="${ACCT === 'INR' ? 'NIFTYBEES.NS' : 'SPY'}"></label>
+    <div class="pp-br2"><label class="field"><span>Amount each time</span><input class="input num" name="amount" type="number" min="0" step="any" required value="${ACCT === 'INR' ? 1000 : 100}"></label>
+    <label class="field"><span>How often</span><select class="input" name="every"><option value="day">Every day</option><option value="week" selected>Every week</option><option value="month">Every month</option></select></label></div>
+    <div class="formerr hidden" id="recErr"></div>
+    <div class="acts"><button type="button" class="btn" id="recNo">Cancel</button><button class="btn primary">Start recurring buy</button></div></form>`, w => {
+    const f = w.querySelector('#recForm'); w.querySelector('#recNo').onclick = ppDialogClose;
+    f.onsubmit = async e => { e.preventDefault(); const b = f.querySelector('.primary'); b.disabled = true;
+      try { const r = await api('/api/paper/recurring', { body: { symbol: f.symbol.value.trim().toUpperCase(), amount: +f.amount.value, every: f.every.value } }); P = r; ppDialogClose(); render(true); toast('Recurring buy started', r.message); }
+      catch (x) { const er = w.querySelector('#recErr'); er.textContent = x.message; er.classList.remove('hidden'); b.disabled = false; } };
+  });
+}
+
+const BENCH = {};
+async function benchOverlay(c, ts, a) {
+  const sym = c === 'INR' ? '^NSEI' : 'SPY', name = c === 'INR' ? 'Nifty 50' : 'S&P 500';
+  const age = Date.now() / 1000 - a.created, rng = age < 25 * 86400 ? '1mo' : age < 80 * 86400 ? '3mo' : age < 170 * 86400 ? '6mo' : age < 360 * 86400 ? '1y' : '2y';
+  const key = sym + rng;
+  try { BENCH[key] = BENCH[key] || await api(`/api/history/${encodeURIComponent(sym)}?range=${rng}`); } catch { return null; }
+  const h = BENCH[key]; if (!h || !h.c || !h.t) return null;
+  const T = h.t.map(t => t > 1e12 ? t : t * 1000), C = h.c;
+  const at = ms => { let r = null; for (let i = 0; i < T.length; i++) { if (T[i] > ms) break; if (C[i] != null) r = C[i]; } return r; };
+  const firstValid = C.find(v => v != null);
+  const b0 = at(a.created * 1000) || firstValid; if (!b0) return null;
+  const line = ts.map(t => { const v = at(t); return v == null ? null : a.start * v / b0; });
+  const last = C.filter(v => v != null).pop();
+  return { line, name, ret: (last / b0 - 1) * 100 };
+}
+
+const WHATIF = {};
+async function paintWhatIf(a, c) {
+  if (!a.trades.some(t => t.side === 'sell' || t.side === 'cover')) return;
+  try { if (!WHATIF.p || Date.now() - WHATIF.t > 60000) { WHATIF.p = (await api('/api/paper/whatif', { body: {} })).prices; WHATIF.t = Date.now(); } } catch { return; }
+  a.trades.forEach(t => {
+    const el = document.querySelector(`[data-wi="${t.id}"]`), now = WHATIF.p[t.symbol]; if (!el || !now) return;
+    const diff = (now - t.price) * t.qty * (t.side === 'cover' ? -1 : 1);
+    el.innerHTML = Math.abs(diff) < 0.005 ? 'Same price now' : t.side === 'cover'
+      ? `If you’d stayed short: <span class="${dir(diff)}">${smoney(diff, c)}</span> ${diff > 0 ? 'more' : 'less'} by now`
+      : `If you’d kept them: worth ${money(now * t.qty, c)} now, <span class="${dir(diff)}">${smoney(diff, c)}</span> ${diff > 0 ? '(sold too early)' : '(good sell)'}`;
   });
 }

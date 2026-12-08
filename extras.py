@@ -313,6 +313,36 @@ def _paper(cfg):
     return p
 
 
+def _accts(p):
+    """Every practice account: the active set plus any saved extra accounts (Safe, Risky...)."""
+    for cur in PAPER_START:
+        yield cur, p[cur]
+    for sl in (p.get("slots") or {}).values():
+        for cur in PAPER_START:
+            if sl.get(cur):
+                yield cur, sl[cur]
+
+
+def _short_liab(a):
+    return sum(-ps["qty"] * ps["avg"] for ps in a["pos"].values() if ps["qty"] < 0)
+
+
+def _free_cash(a):
+    """Cash you can spend. Money from short sales is held back as collateral (2x the short value)."""
+    return a["cash"] - 2 * _short_liab(a)
+
+
+PERIOD = {"day": 86400, "week": 7 * 86400, "month": 30 * 86400}
+
+
+def _next_due(ts, every):
+    step = PERIOD.get(every, 7 * 86400)
+    now = time.time()
+    while ts <= now:
+        ts += step
+    return ts
+
+
 def _charges(cur, sym, side, qty, price):
     """Roughly what a real broker would charge for this trade. Returns (total, [(name, amount), ...])."""
     v = qty * price
@@ -337,11 +367,37 @@ def _charges(cur, sym, side, qty, price):
 def _fill(a, cur, sym, side, qty, price, why="market", note=""):
     """Apply a trade to an account. Returns an error string or None."""
     cost = qty * price
-    fee = _charges(cur, sym, side, qty, price)[0] if a.get("costs") else 0.0
+    fee = _charges(cur, sym, "buy" if side in ("buy", "cover") else "sell", qty, price)[0] if a.get("costs") else 0.0
     pos = a["pos"].get(sym)
-    if side == "buy":
+    if side == "short":
+        if pos and pos["qty"] > 0:
+            return f"You own {sym}. Sell your shares before shorting it"
+        if 2 * (_short_liab(a) + cost) > a["cash"] + cost - fee + 1e-6:
+            return f"Not enough cash to back this short. Shorting needs cash at least equal to the amount shorted (you have {S['fmt'](max(0, _free_cash(a)), cur)} free)"
+        a["cash"] += cost - fee
+        if pos:
+            tot = -pos["qty"] + qty
+            pos["avg"] = (pos["avg"] * -pos["qty"] + cost - fee) / tot
+            pos["qty"] = round(-tot, 6)
+        else:
+            a["pos"][sym] = {"qty": round(-qty, 6), "avg": (cost - fee) / qty, "since": time.time()}
+        pl = held = None
+    elif side == "cover":
+        if not pos or pos["qty"] >= 0 or -pos["qty"] + 1e-9 < qty:
+            return f"You're only short {max(0, -pos['qty']) if pos else 0:g} of {sym}"
         if cost + fee > a["cash"] + 1e-6:
-            return f"Not enough cash: this needs {S['fmt'](cost + fee, cur)} and you have {S['fmt'](a['cash'], cur)}"
+            return f"Not enough cash to buy it back: this needs {S['fmt'](cost + fee, cur)}"
+        a["cash"] -= cost + fee
+        pl = (pos["avg"] - price) * qty - fee
+        held = time.time() - pos.get("since", time.time())
+        pos["qty"] = round(pos["qty"] + qty, 6)
+        if pos["qty"] >= -1e-9:
+            a["pos"].pop(sym)
+    elif side == "buy":
+        if pos and pos["qty"] < 0:
+            return f"You're short {sym}. Use Cover to buy it back"
+        if cost + fee > _free_cash(a) + 1e-6:
+            return f"Not enough cash: this needs {S['fmt'](cost + fee, cur)} and you have {S['fmt'](max(0, _free_cash(a)), cur)}"
         a["cash"] -= cost + fee
         if pos:
             tot = pos["qty"] + qty
@@ -353,7 +409,7 @@ def _fill(a, cur, sym, side, qty, price, why="market", note=""):
         held = None
     else:
         if not pos or pos["qty"] + 1e-9 < qty:
-            return f"You only have {pos['qty'] if pos else 0:g} of {sym}"
+            return f"You only have {max(0, pos['qty']) if pos else 0:g} of {sym}" + (". You're short it: use Cover to buy it back" if pos and pos["qty"] < 0 else "")
         a["cash"] += cost - fee
         pl = (price - pos["avg"]) * qty - fee
         held = time.time() - pos.get("since", time.time())
@@ -368,6 +424,11 @@ def _fill(a, cur, sym, side, qty, price, why="market", note=""):
 
 def _day_pl(a, sym, qty, px, prev):
     """Today's gain on a holding. Shares bought today count from the price paid, older shares from yesterday's close."""
+    if qty < 0:   # short: today's change on the whole position (from the entry price if it was opened today)
+        ps = a["pos"].get(sym) or {}
+        opened_today = datetime.fromtimestamp(ps.get("since", 0), timezone.utc).strftime("%Y-%m-%d") == datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        ref = ps.get("avg") if opened_today else prev
+        return (px - ref) * qty if ref else 0.0
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     bq = bc = sq = 0.0
     for t in a["trades"]:
@@ -393,8 +454,10 @@ def paper_order(uid, data):
     sym = str(data.get("symbol", "")).strip().upper()
     side = data.get("side")
     typ = data.get("type", "market")
-    if not S["SYMBOL_RE"].match(sym) or side not in ("buy", "sell") or typ not in ("market", "limit", "stop", "bracket"):
+    if not S["SYMBOL_RE"].match(sym) or side not in ("buy", "sell", "short", "cover") or typ not in ("market", "limit", "stop", "bracket", "trail"):
         return {"error": "Check the order details"}, 400
+    if side in ("short", "cover") and typ != "market":
+        return {"error": "Short sales and covers are market orders (they happen straight away)"}, 400
     if S["market_of"](sym) == "FX":
         return {"error": "Currencies can't be paper-traded yet. Try stocks, crypto or commodities."}, 400
     q_ = S["_quiet"](live_quote, sym)
@@ -440,7 +503,24 @@ def paper_order(uid, data):
             err = _fill(a, cur, sym, side, qty, price, note=data.get("note", ""))
             if err:
                 return {"error": err}, 400
-            msg = f"{'Bought' if side == 'buy' else 'Sold'} {qty:g} {sym} at {S['fmt'](price, cur)}"
+            msg = f"{ {'buy': 'Bought', 'sell': 'Sold', 'short': 'Shorted', 'cover': 'Bought back (covered)'}[side]} {qty:g} {sym} at {S['fmt'](price, cur)}"
+        elif typ == "trail":
+            try:
+                tp = float(data.get("trail_pct"))
+            except (TypeError, ValueError):
+                return {"error": "Enter how far below the top it should sell (%)"}, 400
+            if not 0.5 <= tp <= 50:
+                return {"error": "Pick a trailing distance between 0.5% and 50%"}, 400
+            if side != "sell":
+                return {"error": "Trailing stops are for selling"}, 400
+            if a["pos"].get(sym, {}).get("qty", 0) + 1e-9 < qty:
+                return {"error": f"You only have {max(0, a['pos'].get(sym, {}).get('qty', 0)):g} of {sym}"}, 400
+            if len(a["orders"]) >= 50:
+                return {"error": "Too many open orders"}, 400
+            a["orders"].append({"id": secrets.token_hex(4), "ts": time.time(), "symbol": sym, "side": "sell", "qty": qty, "type": "trail", "note": str(data.get("note") or "")[:300],
+                                "price": round(price * (1 - tp / 100), 6), "high": price, "trail_pct": tp, "name": q_.get("name")})
+            msg = (f"Trailing stop set: sells {qty:g} {sym} if it falls {tp:g}% from its highest price. "
+                   f"Right now that's {S['fmt'](price * (1 - tp / 100), cur)}, and it moves up as the price rises")
         else:
             try:
                 lim = float(data.get("price"))
@@ -483,6 +563,15 @@ def paper_post(uid, path, data):
                     g["seen"] = True
             S["set_cfg"](uid, cfg)
         return {"ok": True}, 200
+    if path == "/api/paper/whatif":
+        with cfg_lock:
+            p = _paper(S["get_cfg"](uid))
+        syms = list({t["symbol"] for _, a in _accts(p) for t in a["trades"][:60] if t["side"] in ("sell", "cover")})[:40]
+        return {"prices": {s: v["price"] for s, v in live_quotes(syms).items()}}, 200
+    if path in ("/api/paper/recurring", "/api/paper/recurring/delete"):
+        return recurring_post(uid, path, data)
+    if path.startswith("/api/paper/book/"):
+        return book_post(uid, path, data)
     if path == "/api/paper/costs":
         with cfg_lock:
             cfg = S["get_cfg"](uid)
@@ -499,7 +588,13 @@ def paper_post(uid, path, data):
             if not o:
                 return {"error": "That order already filled or was cancelled"}, 404
             try:
-                if data.get("price") is not None:
+                if data.get("trail_pct") is not None and o["type"] == "trail":
+                    tp = float(data["trail_pct"])
+                    if not 0.5 <= tp <= 50:
+                        return {"error": "Pick a trailing distance between 0.5% and 50%"}, 400
+                    o["trail_pct"] = tp
+                    o["price"] = round(o["high"] * (1 - tp / 100), 6)
+                elif data.get("price") is not None and o["type"] != "trail":
                     pr = float(data["price"])
                     if pr <= 0:
                         raise ValueError
@@ -542,8 +637,8 @@ def paper_post(uid, path, data):
                 if not px:
                     missing.append(s); continue
                 qty = a["pos"][s]["qty"]
-                if not _fill(a, cur, s, "sell", qty, px, "sell all"):
-                    sold += 1; total += qty * px
+                if not _fill(a, cur, s, "sell" if qty > 0 else "cover", abs(qty), px, "sell all"):
+                    sold += 1; total += abs(qty) * px
             a["orders"] = [o for o in a["orders"] if not (o["side"] == "sell" and o["symbol"] in syms and o["symbol"] not in missing)]
             S["set_cfg"](uid, cfg)
             st = paper_state(uid)
@@ -572,6 +667,174 @@ def paper_post(uid, path, data):
     return paper_state(uid), 200
 
 
+def recurring_post(uid, path, data):
+    if path == "/api/paper/recurring/delete":
+        with cfg_lock:
+            cfg = S["get_cfg"](uid)
+            p = _paper(cfg)
+            for cur in PAPER_START:
+                p[cur]["recurring"] = [r for r in p[cur].get("recurring", []) if r["id"] != data.get("id")]
+            S["set_cfg"](uid, cfg)
+        return paper_state(uid), 200
+    sym = str(data.get("symbol", "")).strip().upper()
+    every = data.get("every")
+    if not S["SYMBOL_RE"].match(sym) or every not in PERIOD or S["market_of"](sym) == "FX":
+        return {"error": "Pick a stock and how often"}, 400
+    try:
+        amt = float(data.get("amount"))
+    except (TypeError, ValueError):
+        return {"error": "Enter an amount"}, 400
+    q_ = S["_quiet"](live_quote, sym)
+    if not q_ or not q_.get("price"):
+        return {"error": f"Couldn't get a price for {sym}"}, 400
+    cur = paper_acct_of(sym)
+    if not 0 < amt <= 1e9:
+        return {"error": "Enter an amount above zero"}, 400
+    if _whole_only(sym) and amt < q_["price"]:
+        return {"error": f"That's less than one share ({S['fmt'](q_['price'], cur)}). Stocks are bought in whole shares, so raise the amount."}, 400
+    with cfg_lock:
+        cfg = S["get_cfg"](uid)
+        a = _paper(cfg)[cur]
+        rec = a.setdefault("recurring", [])
+        if len(rec) >= 10:
+            return {"error": "You can have up to 10 recurring buys"}, 400
+        rec.append({"id": secrets.token_hex(4), "symbol": sym, "name": q_.get("name"), "amount": amt, "every": every, "next": time.time(), "created": time.time()})
+        S["set_cfg"](uid, cfg)
+    return {"ok": True, "message": f"Recurring buy set: {S['fmt'](amt, cur)} of {sym} every {every}. The first buy happens within a minute.", **paper_state(uid)}, 200
+
+
+def book_post(uid, path, data):
+    """Extra practice accounts: each has its own US and India money. Main is the one on the leaderboard."""
+    name = re.sub(r"\s+", " ", str(data.get("name") or "")).strip()[:20]
+    with cfg_lock:
+        cfg = S["get_cfg"](uid)
+        p = _paper(cfg)
+        slots = p.setdefault("slots", {})
+        active = p.get("active", "Main")
+        if path == "/api/paper/book/new":
+            if not name or name == active or name in slots:
+                return {"error": "Pick a new name" if name else "Give the account a name"}, 400
+            if len(slots) >= 4:
+                return {"error": "You can have up to 5 practice accounts"}, 400
+            slots[active] = {cur: p[cur] for cur in PAPER_START}
+            for cur in PAPER_START:
+                p[cur] = _new_acct(cur)
+            p["active"] = name
+        elif path == "/api/paper/book/switch":
+            if name == active:
+                return paper_state(uid), 200
+            if name not in slots:
+                return {"error": "No account with that name"}, 404
+            slots[active] = {cur: p[cur] for cur in PAPER_START}
+            nxt = slots.pop(name)
+            for cur in PAPER_START:
+                p[cur] = nxt.get(cur) or _new_acct(cur)
+            p["active"] = name
+        elif path == "/api/paper/book/delete":
+            if name == "Main":
+                return {"error": "Main can't be deleted"}, 400
+            if name == active:
+                return {"error": "Switch to another account first"}, 400
+            if name not in slots:
+                return {"error": "No account with that name"}, 404
+            slots.pop(name)
+        else:
+            return {"error": "Not found"}, 404
+        S["set_cfg"](uid, cfg)
+    cache.pop("leader", None)
+    return paper_state(uid), 200
+
+
+def paper_corporate_actions():
+    """Pay dividends and apply stock splits to practice holdings, like a real broker would."""
+    now = time.time()
+    for uid in S["all_users"]():
+        cfg = S["get_cfg"](uid)
+        if "paper" not in cfg:
+            continue
+        syms = {s for _, a in _accts(_paper(cfg)) for s in a["pos"]}
+        ev = {}
+        for s in syms:
+            if S["market_of"](s) not in ("US", "IN"):
+                continue
+            try:
+                d = S["get_daily"](s)
+            except Exception:
+                continue
+            ev[s] = (d.get("dividends") or [], d.get("splits") or [])
+        if not ev:
+            continue
+        notes = []
+        with cfg_lock:
+            cfg = S["get_cfg"](uid)
+            p = _paper(cfg)
+            for cur, a in _accts(p):
+                done = a.setdefault("events_done", [])
+                inc = a.setdefault("income", [])
+                for s, ps in list(a["pos"].items()):
+                    divs, splits = ev.get(s, ([], []))
+                    first_split = min([x_["date"] for x_ in splits if x_.get("date")] or [now + 1])
+                    divs = [d_ for d_ in divs if (d_.get("date") or 0) < first_split] + [d_ for d_ in divs if (d_.get("date") or 0) >= first_split]
+                    early = [d_ for d_ in divs if (d_.get("date") or 0) < first_split]
+                    divs = [d_ for d_ in divs if d_ not in early]
+                    for dv in early:   # dividends from before a split are paid on the old share count
+                        dt = dv.get("date") or 0
+                        k = f"{s}|div|{int(dt)}"
+                        if not dt or not dv.get("amount") or dt < ps.get("since", now) or dt > now or k in done:
+                            continue
+                        amt = round(dv["amount"] * ps["qty"], 2)
+                        a["cash"] += amt
+                        done.append(k)
+                        txt = (f"{s} paid {S['fmt'](dv['amount'], cur)} a share on your {ps['qty']:g} shares: {S['fmt'](amt, cur)} added to your cash."
+                               if amt >= 0 else f"You're short {s}, so you paid its {S['fmt'](dv['amount'], cur)} dividend: {S['fmt'](-amt, cur)} taken from your cash.")
+                        inc.insert(0, {"ts": dt, "symbol": s, "kind": "dividend", "amount": amt, "text": txt})
+                        notes.append((k, s, f"Practice dividend: {s} {'paid you' if amt >= 0 else 'cost you'} {S['fmt'](abs(amt), cur)}", txt))
+                    for sp in splits:
+                        dt = sp.get("date") or 0
+                        k = f"{s}|split|{int(dt)}"
+                        if not dt or dt < ps.get("since", now) or dt > now or k in done:
+                            continue
+                        try:
+                            n_, d_ = [float(x_) for x_ in str(sp["ratio"]).split(":")]
+                            f = n_ / d_
+                        except Exception:
+                            continue
+                        if not f > 0 or abs(f - 1) < 1e-9:
+                            continue
+                        ps["qty"] = round(ps["qty"] * f, 6)
+                        ps["avg"] /= f
+                        if ps.get("last"):
+                            ps["last"] /= f
+                        for o in a["orders"]:
+                            if o["symbol"] == s:
+                                o["qty"] = round(o["qty"] * f, 6)
+                                o["price"] /= f
+                                if o.get("high"):
+                                    o["high"] /= f
+                        done.append(k)
+                        txt = f"{s} split {sp['ratio']}: you now have {abs(ps['qty']):g} shares at {S['fmt'](ps['avg'], cur)} each. Same total value."
+                        inc.insert(0, {"ts": dt, "symbol": s, "kind": "split", "text": txt})
+                        notes.append((k, s, f"Stock split: {s} {sp['ratio']}", txt))
+                    for dv in divs:
+                        dt = dv.get("date") or 0
+                        k = f"{s}|div|{int(dt)}"
+                        if not dt or not dv.get("amount") or dt < ps.get("since", now) or dt > now or k in done:
+                            continue
+                        amt = round(dv["amount"] * ps["qty"], 2)
+                        a["cash"] += amt
+                        done.append(k)
+                        txt = (f"{s} paid {S['fmt'](dv['amount'], cur)} a share on your {ps['qty']:g} shares: {S['fmt'](amt, cur)} added to your cash."
+                               if amt >= 0 else f"You're short {s}, so you paid its {S['fmt'](dv['amount'], cur)} dividend: {S['fmt'](-amt, cur)} taken from your cash.")
+                        inc.insert(0, {"ts": dt, "symbol": s, "kind": "dividend", "amount": amt, "text": txt})
+                        notes.append((k, s, f"Practice dividend: {s} {'paid you' if amt >= 0 else 'cost you'} {S['fmt'](abs(amt), cur)}", txt))
+                del done[:-300]
+                del inc[50:]
+            if notes:
+                S["set_cfg"](uid, cfg)
+        for k, s, title, txt in notes:
+            S["_quiet"](S["fire"], uid, f"paper|{k}", s, "paper", title, txt + " Practice money only.", "info", True)
+
+
 def _value(a, qs):
     return a["cash"] + sum(p["qty"] * (qs.get(s, {}).get("price") or p.get("last") or p["avg"]) for s, p in a["pos"].items())
 
@@ -596,18 +859,18 @@ def paper_state(uid):
     syms = list({s for cur in PAPER_START for s in p[cur]["pos"]} | {o["symbol"] for cur in PAPER_START for o in p[cur]["orders"]})
     qs = live_quotes(syms)
     out = {"public": p["public"], "accounts": {}, "badges": _badges(p), "streak": _streak(p), "costs": bool(p["USD"].get("costs")), "replay": p.get("replay"),
-           "gifts": p.get("gifts", [])[:10]}
+           "gifts": p.get("gifts", [])[:10], "books": {"active": p.get("active", "Main"), "names": [p.get("active", "Main")] + sorted((p.get("slots") or {}).keys())}}
     for cur in PAPER_START:
         a = p[cur]
         pos = []
         for s, ps in a["pos"].items():
             qq = qs.get(s, {})
             px = qq.get("price") or ps.get("last") or ps["avg"]
-            pos.append({"symbol": s, "name": qq.get("name") or ps.get("name") or s, "qty": ps["qty"], "avg": ps["avg"], "price": px,
-                        "value": px * ps["qty"], "pl": (px - ps["avg"]) * ps["qty"], "pl_pct": (px / ps["avg"] - 1) * 100,
+            pos.append({"symbol": s, "name": qq.get("name") or ps.get("name") or s, "qty": ps["qty"], "avg": ps["avg"], "price": px, "short": ps["qty"] < 0,
+                        "value": px * ps["qty"], "pl": (px - ps["avg"]) * ps["qty"], "pl_pct": (px / ps["avg"] - 1) * 100 * (1 if ps["qty"] >= 0 else -1),
                         "change_pct": qq.get("change_pct"), "day_pl": _day_pl(a, s, ps["qty"], px, qq.get("prev_close"))})
         val = a["cash"] + sum(x_["value"] for x_ in pos)
-        sells = [t for t in a["trades"] if t["side"] == "sell" and t.get("pl") is not None]
+        sells = [t for t in a["trades"] if t["side"] in ("sell", "cover") and t.get("pl") is not None]
         peak, peak_ts = a.get("peak", a["start"]), a.get("peak_ts") or a["created"]
         for d, v in a["equity"]:
             if v > peak:
@@ -615,6 +878,7 @@ def paper_state(uid):
         if val >= peak:
             peak, peak_ts = val, time.time()
         out["accounts"][cur] = {"currency": cur, "cash": a["cash"], "start": a["start"], "value": val, "invested": val - a["cash"],
+                                "free_cash": _free_cash(a), "short_value": _short_liab(a), "recurring": a.get("recurring", []), "income": a.get("income", [])[:40],
                                 "pl": val - a["start"], "pl_pct": (val / a["start"] - 1) * 100, "day_pl": sum(x_["day_pl"] for x_ in pos),
                                 "positions": sorted(pos, key=lambda x_: -x_["value"]),
                                 "orders": [{**o, "now": (qs.get(o["symbol"]) or {}).get("price"), "name": o.get("name") or (qs.get(o["symbol"]) or {}).get("name")} for o in a["orders"]],
@@ -667,19 +931,37 @@ def paper_engine():
         if "paper" not in cfg:
             continue
         p = _paper(cfg)
-        syms = list({o["symbol"] for cur in PAPER_START for o in p[cur]["orders"]} | {s for cur in PAPER_START for s in p[cur]["pos"]})
+        syms = list({o["symbol"] for _, a_ in _accts(p) for o in a_["orders"]} | {s for _, a_ in _accts(p) for s in a_["pos"]}
+                    | {r_["symbol"] for _, a_ in _accts(p) for r_ in a_.get("recurring", [])})
         qs = live_quotes(syms)
         fills = []
         with cfg_lock:
             cfg = S["get_cfg"](uid)
             p = _paper(cfg)
-            for cur in PAPER_START:
-                a = p[cur]
+            for cur, a in list(_accts(p)):
+                for r_ in a.get("recurring", []):   # recurring buys ("$100 of AAPL every Monday")
+                    if time.time() < r_["next"]:
+                        continue
+                    px = (qs.get(r_["symbol"]) or {}).get("price")
+                    if not px:
+                        continue
+                    r_["next"] = _next_due(r_["next"], r_["every"])
+                    q_ = r_["amount"] / px
+                    q_ = int(q_) if _whole_only(r_["symbol"]) else round(q_, 6)
+                    o_ = {"id": f"rec{r_['id']}{int(time.time())}", "side": "buy", "qty": q_, "symbol": r_["symbol"], "type": "recurring", "price": px}
+                    err = (f"Recurring buy skipped: {S['fmt'](r_['amount'], cur)} isn't enough for one whole share of {r_['symbol']} at {S['fmt'](px, cur)}"
+                           if q_ <= 0 else _fill(a, cur, r_["symbol"], "buy", q_, px, "recurring"))
+                    if err and q_ > 0:
+                        err = "Recurring buy skipped: " + err
+                    fills.append((cur, o_, px, err))
                 keep = []
                 for o in a["orders"]:
                     px = (qs.get(o["symbol"]) or {}).get("price")
+                    if o["type"] == "trail" and px and px > o.get("high", 0):   # trailing stop follows the price up
+                        o["high"] = px
+                        o["price"] = round(px * (1 - o["trail_pct"] / 100), 6)
                     hit = px and ((o["side"] == "buy" and px <= o["price"]) or (o["side"] == "sell" and o["type"] == "limit" and px >= o["price"])
-                                  or (o["type"] == "stop" and px <= o["price"]))
+                                  or (o["type"] in ("stop", "trail") and px <= o["price"]))
                     if not hit:
                         keep.append(o); continue
                     err = _fill(a, cur, o["symbol"], o["side"], o["qty"], px, o["type"], o.get("note", ""))
@@ -720,11 +1002,12 @@ def paper_engine():
             S["set_cfg"](uid, cfg)
         rolled.append(uid)
         for cur, o, px, err in fills:
-            title = (f"Paper order cancelled: {o['side']} {o['qty']:g} {o['symbol']}" if err else
+            title = (f"Paper order cancelled: {o['side']} {o['qty']:g} {o['symbol']}" if err and o["type"] != "recurring" else
+                     f"Recurring buy skipped: {o['symbol']}" if err else
                      f"Paper trade filled: {'bought' if o['side'] == 'buy' else 'sold'} {o['qty']:g} {o['symbol']}")
             S["fire"](uid, f"paper|{o['id']}", o["symbol"], "paper", title,
                       err or (f"Bracket {'target' if o.get('bracket') == 'target' else 'stop-loss'} hit at {S['fmt'](px, cur)}, so the other half was cancelled. Practice money only."
-                              if o.get("oco") else f"{'Stop-loss' if o['type'] == 'stop' else 'Limit'} order filled at {S['fmt'](px, cur)}. Practice money only."),
+                              if o.get("oco") else f"{ {'stop': 'Stop-loss', 'trail': 'Trailing stop', 'recurring': 'Recurring buy'}.get(o['type'], 'Limit')} order filled at {S['fmt'](px, cur)}. Practice money only."),
                       "info", settings=cfg["settings"])
 
 
@@ -777,7 +1060,7 @@ def _badges(p):
     tr = [t for cur in PAPER_START for t in p[cur]["trades"]]
     have = {
         "first_trade": bool(tr),
-        "first_profit": any(t["side"] == "sell" and (t.get("pl") or 0) > 0 for t in tr),
+        "first_profit": any(t["side"] in ("sell", "cover") and (t.get("pl") or 0) > 0 for t in tr),
         "stop_loss": any(t.get("how") == "stop" for t in tr),
         "limit_fill": any(t.get("how") == "limit" for t in tr),
         "spread": any(len(p[cur]["pos"]) >= 5 for cur in PAPER_START) or bool(p.get("spread_once")),
@@ -814,7 +1097,7 @@ def paper_report(uid):
     res = {}
     for cur in PAPER_START:
         a, acc = p[cur], st["accounts"][cur]
-        sells = [t for t in a["trades"] if t["side"] == "sell" and t.get("pl") is not None]
+        sells = [t for t in a["trades"] if t["side"] in ("sell", "cover") and t.get("pl") is not None]
         wins = [t for t in sells if t["pl"] > 0]
         held = [t["held"] for t in sells if t.get("held")]
         bench_sym = "^NSEI" if cur == "INR" else "SPY"
@@ -1094,7 +1377,7 @@ def admin_paper():
             if not a:
                 continue
             v = a.get("last_value") or a["cash"] + sum(x_["qty"] * x_["avg"] for x_ in a.get("pos", {}).values())
-            sells = [t for t in a.get("trades", []) if t.get("side") == "sell" and t.get("pl") is not None]
+            sells = [t for t in a.get("trades", []) if t.get("side") in ("sell", "cover") and t.get("pl") is not None]
             accts[cur] = {"value": v, "start": a["start"], "pl_pct": (v / a["start"] - 1) * 100, "cash": a["cash"],
                           "holdings": len(a.get("pos", {})), "trades": len(a.get("trades", [])), "orders": len(a.get("orders", [])),
                           "wins": sum(1 for t in sells if t["pl"] > 0), "closed": len(sells)}
@@ -1130,6 +1413,8 @@ def paper_leaderboard():
                 continue
             if not p or not p.get("public", True):
                 continue
+            if p.get("active", "Main") != "Main" and (p.get("slots") or {}).get("Main"):
+                p = {**p, **p["slots"]["Main"]}   # only the Main account counts for the leaderboard
             for cur in PAPER_START:
                 a = p.get(cur)
                 if not a or not a.get("trades"):
@@ -1687,6 +1972,8 @@ def extras_engine():
             last["deals"] = now; S["_safe"](refresh_deals)
         if now - last["paper"] > 60:
             last["paper"] = now; S["_safe"](paper_engine); _paper_engine_tail()
+        if now - last.get("corp", 0) > 6 * 3600:
+            last["corp"] = now; S["_safe"](paper_corporate_actions)
         if now - last["pf"] > 300:
             last["pf"] = now; S["_safe"](check_portfolios)
         S["_safe"](check_econ_reminders)
