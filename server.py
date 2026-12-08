@@ -1928,7 +1928,8 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/") and self.limited():
                 return
             if path == "/healthz":
-                return self.send_json({"ok": True, "users": len(all_users()), "last_poll": state["last_poll"]})
+                # must stay instant: never touch the database here, or a busy moment makes Render think the site is down and restart it
+                return self.send_json({"ok": True, "last_poll": state["last_poll"]})
             if path == "/api/auth/config":
                 return self.send_json({"invite_required": bool(SIGNUP_CODE), "desktop_toasts": TOASTS_AVAILABLE, "cloud": CLOUD,
                                        "email": EMAIL_ON, "google": GOOGLE_ON, "push": PUSH_ON,

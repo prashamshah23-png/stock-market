@@ -1960,7 +1960,9 @@ def refresh_picks():
 
 # ------------------------------------------------------------------ background jobs
 def extras_engine():
-    last = {"econ": 0, "deals": 0, "pf": 0, "paper": 0, "picks": 0}
+    t0 = time.time()
+    # heavy jobs wait a while after a restart so the site answers quickly while it warms up
+    last = {"econ": t0 - 6 * 3600 + 180, "deals": t0 - 3 * 3600 + 240, "pf": t0, "paper": t0 - 30, "picks": t0 - 240, "corp": t0 - 6 * 3600 + 900}
     time.sleep(20)
     while True:
         now = time.time()
