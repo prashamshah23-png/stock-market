@@ -1980,6 +1980,8 @@ def extras_engine():
             last["pf"] = now; S["_safe"](check_portfolios)
         S["_safe"](check_econ_reminders)
         S["_safe"](check_snoozes)
+        if now - last.get("sect", 0) > 300:
+            last["sect"] = now; S["_safe"](check_sector_alerts)
         S["_safe"](send_weekly)
         S["_safe"](S["flush_digests"])
         time.sleep(30)
@@ -2442,6 +2444,83 @@ def word_of_day():
     m = re.search(r"\*\*(.+?)\*\*", text)
     word = m.group(1) if m else (keys[0].upper() if len(keys[0]) <= 4 else keys[0].title())
     return {"word": word[:1].upper() + word[1:], "text": re.sub(r"\s*Ask me [^.]*\.?\s*$", "", text), "day": day}
+
+
+# ------------------------------------------------------------------ batch 3: earnings list, sector members, sector alerts
+def earnings_list(uid, mk):
+    wl = {w["symbol"] for w in S["get_cfg"](uid)["watchlist"]}
+    with S["lock"]:
+        ev = dict(S["state"]["earnings"])
+    uni = set(S["MARKETS"].get(mk, {}).get("universe", []))
+    out = []
+    for t, e in ev.items():
+        if S["market_of"](t) != mk:
+            continue
+        if t not in wl and t not in uni:
+            continue
+        out.append({"symbol": t, "date": e.get("date"), "ts": e.get("ts"), "estimate": e.get("estimate"), "eps_est": e.get("eps_est"), "watching": t in wl})
+    out.sort(key=lambda x: (x["ts"] or 0, not x["watching"], x["symbol"]))
+    return {"market": mk, "items": out[:300]}
+
+
+SECTOR_MEMBERS = {
+    "XLK": "AAPL MSFT NVDA AVGO ORCL CRM ADBE AMD CSCO ACN", "XLF": "JPM V MA BAC WFC GS MS AXP BLK C",
+    "XLV": "LLY UNH JNJ ABBV MRK TMO ABT AMGN PFE ISRG", "XLE": "XOM CVX COP EOG SLB MPC PSX OXY WMB KMI",
+    "XLY": "AMZN TSLA HD MCD LOW BKNG TJX SBUX NKE CMG", "XLP": "WMT PG COST KO PEP PM MDLZ CL MO TGT",
+    "XLI": "GE CAT RTX UNP HON BA DE LMT UPS ETN", "XLB": "LIN SHW APD ECL FCX NEM DD NUE DOW PPG",
+    "XLU": "NEE SO DUK CEG AEP SRE D EXC XEL PCG", "XLRE": "PLD AMT EQIX WELL SPG O PSA CCI DLR VICI",
+    "XLC": "META GOOGL NFLX TMUS DIS CMCSA VZ T EA CHTR", "SMH": "NVDA TSM AVGO AMD QCOM TXN INTC MU AMAT LRCX",
+    "^CNXIT": "TCS.NS INFY.NS HCLTECH.NS WIPRO.NS TECHM.NS LTIM.NS PERSISTENT.NS COFORGE.NS MPHASIS.NS",
+    "^NSEBANK": "HDFCBANK.NS ICICIBANK.NS SBIN.NS KOTAKBANK.NS AXISBANK.NS INDUSINDBK.NS BANKBARODA.NS PNB.NS FEDERALBNK.NS",
+    "NIFTY_FIN_SERVICE.NS": "HDFCBANK.NS ICICIBANK.NS BAJFINANCE.NS SBIN.NS KOTAKBANK.NS BAJAJFINSV.NS SBILIFE.NS HDFCLIFE.NS",
+    "^CNXPHARMA": "SUNPHARMA.NS CIPLA.NS DRREDDY.NS DIVISLAB.NS LUPIN.NS AUROPHARMA.NS TORNTPHARM.NS ZYDUSLIFE.NS",
+    "^CNXAUTO": "M&M.NS MARUTI.NS TATAMOTORS.NS BAJAJ-AUTO.NS EICHERMOT.NS HEROMOTOCO.NS TVSMOTOR.NS ASHOKLEY.NS",
+    "^CNXFMCG": "HINDUNILVR.NS ITC.NS NESTLEIND.NS BRITANNIA.NS TATACONSUM.NS DABUR.NS GODREJCP.NS MARICO.NS",
+    "^CNXMETAL": "TATASTEEL.NS JSWSTEEL.NS HINDALCO.NS VEDL.NS COALINDIA.NS SAIL.NS NMDC.NS JINDALSTEL.NS",
+    "^CNXENERGY": "RELIANCE.NS NTPC.NS POWERGRID.NS ONGC.NS COALINDIA.NS BPCL.NS IOC.NS TATAPOWER.NS",
+    "^CNXREALTY": "DLF.NS GODREJPROP.NS OBEROIRLTY.NS PRESTIGE.NS PHOENIXLTD.NS LODHA.NS BRIGADE.NS",
+    "^CNXMEDIA": "ZEEL.NS SUNTV.NS PVRINOX.NS NETWORK18.NS NAZARA.NS SAREGAMA.NS",
+    "^CNXINFRA": "RELIANCE.NS LT.NS BHARTIARTL.NS NTPC.NS POWERGRID.NS ULTRACEMCO.NS ADANIPORTS.NS GRASIM.NS",
+    "^CNXPSUBANK": "SBIN.NS BANKBARODA.NS PNB.NS CANBK.NS UNIONBANK.NS INDIANB.NS BANKINDIA.NS",
+}
+
+
+def sector_members(sym):
+    names = SECTOR_MEMBERS.get(sym)
+    if not names:
+        return {"symbol": sym, "members": []}
+    syms = names.split()
+    qs = live_quotes(syms)
+    rows = [{"symbol": s, "name": qs[s].get("name") or s, "price": qs[s]["price"], "change_pct": qs[s].get("change_pct"), "currency": qs[s].get("currency")}
+            for s in syms if s in qs]
+    return {"symbol": sym, "members": rows}
+
+
+def check_sector_alerts():
+    with S["lock"]:
+        sect = dict(S["state"]["sectors"])
+        mk_open = {k: bool((v or {}).get("open")) for k, v in S["state"]["markets"].items()}
+    if not sect:
+        return
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    for uid in S["all_users"]():
+        s = S["get_cfg"](uid)["settings"]
+        try:
+            th = float(s.get("sector_alert_pct") or 0)
+        except (TypeError, ValueError):
+            continue
+        mk = s.get("market", "US")
+        if th <= 0 or mk not in S["SECTORS"] or not mk_open.get(mk):
+            continue
+        for sy, nm in S["SECTORS"][mk]:
+            ch = (sect.get(sy) or {}).get("change_pct")
+            if ch is None or abs(ch) < th:
+                continue
+            up = ch > 0
+            S["_quiet"](S["fire"], uid, f"sector|{sy}|{day}|{'up' if up else 'down'}", sy, "sector",
+                        f"{nm} stocks are {'up' if up else 'down'} {abs(ch):.1f}% today",
+                        f"The whole {nm.lower()} sector moved together, which usually means news that affects all of them. Tap to see its biggest companies.",
+                        "info" if up else "high", False, s)
 
 
 def admin_gifts_log():

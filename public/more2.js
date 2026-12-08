@@ -786,3 +786,136 @@ document.addEventListener('click', e => {
     });
   });
 }, true);
+
+/* ---------------------------------------------------------------- batch 3: health check, price history player, earnings, sectors, currency converter */
+IC.play = '<path d="M7 5v14l11-7z"/>'; IC.pause = '<path d="M7 5h3v14H7zM14 5h3v14h-3z"/>';
+{ const _od4 = window.openDrawer;
+  window.openDrawer = function (sym) { _od4(sym);
+    const d = $('#drawer'); if (!d) return;
+    const tg = $('#ctogs', d); if (tg && !$('#histBtn', d)) tg.querySelector('.spacer').insertAdjacentHTML('beforebegin', `<button class="tog" id="histBtn" title="Play the price history and see when your alerts went off">${icon('play')}History player</button>`);
+    const hb = $('#histBtn', d); if (hb) hb.onclick = () => historyPlayer(sym);
+    const fw = $('.fundwrap', d);
+    if (fw && !$('#healthWrap', d)) { fw.insertAdjacentHTML('beforebegin', `<div id="healthWrap"></div><div id="secWrap"></div>`); paintHealth(sym); paintSectorMembers(sym); }
+  }; }
+
+async function paintHealth(sym) {
+  const el = $('#healthWrap'); if (!el) return;
+  let f; try { f = await api('/api/fundamentals/' + encodeURIComponent(sym)); } catch { return; }
+  if (openSym !== sym || !f || [f.profit_margin, f.revenue_growth, f.debt_to_equity, f.roe].filter(v => v != null).length < 2) return;   // funds and coins don't have company numbers
+  const L = (v, good, bad, hi) => v == null ? 'n' : hi ? (v >= good ? 'g' : v <= bad ? 'r' : 'y') : (v <= good ? 'g' : v >= bad ? 'r' : 'y');
+  const items = [
+    ['Profit', f.profit_margin, L(f.profit_margin, 15, 0, true), v => `${v.toFixed(1)}% margin`, { g: 'Keeps a healthy share of each sale as profit', y: 'Makes a thin profit', r: 'Losing money right now', n: 'Not known' }],
+    ['Growth', f.revenue_growth, L(f.revenue_growth, 10, 0, true), v => `${v >= 0 ? '+' : ''}${v.toFixed(1)}% sales`, { g: 'Sales growing fast', y: 'Sales growing slowly', r: 'Sales shrinking', n: 'Not known' }],
+    ['Debt', f.debt_to_equity, L(f.debt_to_equity, 50, 150, false), v => `${(v / 100).toFixed(2)}× its equity`, { g: 'Borrows little', y: 'Some debt', r: 'Lots of debt', n: 'Not known' }],
+    ['Price vs profit', f.pe, f.pe == null ? 'n' : f.pe < 0 ? 'r' : L(f.pe, 20, 40, false), v => `P/E ${v.toFixed(1)}`, { g: 'Price looks reasonable for its profit', y: 'Priced for growth', r: 'Expensive, or no profit', n: 'Not known' }],
+    ['Return on equity', f.roe, L(f.roe, 15, 5, true), v => `${v.toFixed(1)}%`, { g: 'Uses shareholders’ money well', y: 'Average use of money', r: 'Weak return on money', n: 'Not known' }],
+  ];
+  el.innerHTML = `<div class="sec">${icon('shield')}<h2 style="margin:0;font-size:16px">Health check</h2></div>
+    <div class="health">${items.map(([l, v, c, fm, w]) => `<div class="h1"><div class="l">${l}</div><div class="v"><i class="dot3 ${c}"></i>${v == null ? '—' : fm(v)}</div><div class="w">${w[c]}</div></div>`).join('')}</div>
+    <p class="help" style="margin:4px 0 14px">Green is a good sign, orange is so-so, red is a warning. A quick guide from the company’s latest numbers, not advice.</p>`;
+}
+
+async function paintSectorMembers(sym) {
+  const el = $('#secWrap'); if (!el) return;
+  let r; try { r = await api('/api/sector/' + encodeURIComponent(sym)); } catch { return; }
+  if (openSym !== sym || !r.members || !r.members.length) return;
+  el.innerHTML = `<div class="sec">${icon('grid')}<h2 style="margin:0;font-size:16px">Biggest companies in this sector</h2></div>
+    <div class="secm">${[...r.members].sort((a, b) => (b.change_pct ?? -99) - (a.change_pct ?? -99)).map(m => `<button data-sopen="${esc(m.symbol)}" title="${esc(m.name)}"><span><b class="mono">${esc(m.symbol.replace('.NS', ''))}</b></span><span class="num ${dir(m.change_pct)}">${pct(m.change_pct)}</span></button>`).join('')}</div>`;
+  $$('[data-sopen]', el).forEach(b => b.onclick = () => openDrawer(b.dataset.sopen));
+}
+
+async function historyPlayer(sym) {
+  modal(`<h2>${icon('play')}${esc(sym)} price history</h2>
+    <p class="t2" style="margin-top:0">Watch how the price moved, day by day. Dots show when StockPulse sent you an alert about it.</p>
+    <canvas class="hist-cv" id="hcv"></canvas>
+    <div class="hist-ctl"><button class="btn primary sm" id="hPlay">${icon('play')}Play</button>
+      <span class="hist-date" id="hDate">—</span><span class="num" id="hPx"></span><div class="spacer"></div>
+      <label class="t3 small">From <select class="input" id="hRange" style="width:auto"><option value="1y">1 year ago</option><option value="2y">2 years ago</option><option value="5y" selected>5 years ago</option><option value="max">The start</option></select></label>
+      <label class="t3 small">Speed <select class="input" id="hSpeed" style="width:auto"><option value="1">Slow</option><option value="3" selected>Normal</option><option value="8">Fast</option></select></label></div>
+    <input type="range" id="hSlider" min="0" max="1" value="0" style="width:100%;margin-top:10px" aria-label="Move through time">
+    <div class="acts"><button class="btn" data-act="close">Close</button></div>`, async w => {
+    const cv = $('#hcv', w); let H = null, i = 0, timer = 0;
+    const marks = (typeof ALERTS !== 'undefined' ? ALERTS : []).filter(a => a.symbol === sym).map(a => a.ts * 1000);
+    const draw = () => {
+      if (!H) return; const n = Math.max(2, i + 1), c = H.c.slice(0, n), t = H.t.slice(0, n);
+      const dpr = devicePixelRatio || 1, W = cv.clientWidth, Ht = cv.clientHeight; cv.width = W * dpr; cv.height = Ht * dpr;
+      const g = cv.getContext('2d'); g.scale(dpr, dpr);
+      const all = H.c.filter(v => v != null), lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo) * 0.08 || 1;
+      const X = k => 6 + k / (H.c.length - 1) * (W - 12), Y = v => Ht - 10 - (v - lo + pad) / (hi - lo + 2 * pad) * (Ht - 20);
+      const up = c[c.length - 1] >= c[0], col = getComputedStyle(document.documentElement).getPropertyValue(up ? '--up' : '--down').trim() || '#30A46C';
+      g.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--text-3').trim() || '#999'; g.globalAlpha = .35; g.lineWidth = 1.5; g.beginPath(); let st0 = false;   // faint full line so the chart never looks empty
+      H.c.forEach((v, k) => { if (v == null) return; if (!st0) { g.moveTo(X(k), Y(v)); st0 = true; } else g.lineTo(X(k), Y(v)); }); g.stroke(); g.globalAlpha = 1;
+      g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); let st = false;
+      c.forEach((v, k) => { if (v == null) return; if (!st) { g.moveTo(X(k), Y(v)); st = true; } else g.lineTo(X(k), Y(v)); }); g.stroke();
+      g.fillStyle = '#F5A524'; marks.forEach(ms => { let k = H.t.findIndex(tt => tt >= ms); if (k < 0 || k > i) return; const v = H.c[k]; if (v == null) return; g.beginPath(); g.arc(X(k), Y(v), 4.5, 0, 7); g.fill(); });
+      const last = c.length - 1; $('#hDate', w).textContent = new Date(t[last]).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+      const p0 = c.find(v => v != null); $('#hPx', w).innerHTML = c[last] != null ? `${money(c[last], 2, H.cur)} <span class="${dir(c[last] - p0)}">${pct((c[last] / p0 - 1) * 100)}</span>` : '';
+      $('#hSlider', w).value = i;
+    };
+    const load = async () => {
+      stop(); try { const h = await api(`/api/history/${encodeURIComponent(sym)}?range=${$('#hRange', w).value}`);
+        H = { c: h.c, t: h.t.map(x => x > 1e12 ? x : x * 1000), cur: h.currency || (/\.(NS|BO)$/.test(sym) ? 'INR' : 'USD') }; } catch (e) { $('#hDate', w).textContent = 'No history available'; return; }
+      i = 1; $('#hSlider', w).max = H.c.length - 1; draw();
+    };
+    const stop = () => { clearInterval(timer); timer = 0; const b = $('#hPlay', w); if (b) b.innerHTML = icon('play') + 'Play'; };
+    $('#hPlay', w).onclick = () => { if (!H) return; if (timer) { stop(); return; } if (i >= H.c.length - 1) i = 1;
+      $('#hPlay', w).innerHTML = icon('pause') + 'Pause';
+      timer = setInterval(() => { if (!document.body.contains(cv)) { clearInterval(timer); return; } i = Math.min(H.c.length - 1, i + +$('#hSpeed', w).value); draw(); if (i >= H.c.length - 1) stop(); }, 60); };
+    $('#hSlider', w).oninput = e => { stop(); i = +e.target.value; draw(); };
+    $('#hRange', w).onchange = load;
+    await load();
+  });
+}
+
+/* earnings calendar tab */
+{ const _pme2 = window.paintMarketsExtra;
+  window.paintMarketsExtra = async function (tab) {
+    if (tab !== 'earnings') return _pme2(tab);
+    const b = $('#mBody'); if (!b) return;
+    b.innerHTML = '<div class="help">Loading earnings dates…</div>';
+    let r; try { r = await api('/api/earnings?market=' + encodeURIComponent(S.market_code)); } catch (e) { b.innerHTML = `<div class="formerr">${esc(e.message)}</div>`; return; }
+    if (mktTab !== 'earnings' || !$('#mBody')) return;
+    const days = {}; r.items.forEach(x => (days[x.date] = days[x.date] || []).push(x));
+    const mine = r.items.filter(x => x.watching);
+    b.innerHTML = `<p class="t2" style="margin-top:0">When companies report their results in the next 10 days. Prices often jump on these days. ${mine.length ? `<b>${mine.length} of your stocks</b> report soon.` : ''}</p>
+      ${Object.keys(days).length ? Object.entries(days).map(([d, xs]) => `<div class="earn-day">${fday(d)}${daysTo(d) === 0 ? ' · today' : daysTo(d) === 1 ? ' · tomorrow' : ''}</div>
+        <div class="panel">${xs.map(x => `<div class="earn-row" data-eopen="${esc(x.symbol)}"><b class="mono">${esc(x.symbol.replace('.NS', ''))}</b>${x.watching ? '<span class="chip up">You watch this</span>' : ''}<span class="spacer"></span><span class="t3 small">${x.eps_est != null ? `Expected profit per share ${(+x.eps_est).toFixed(2)}` : ''}${x.estimate ? ' · date estimated' : ''}</span></div>`).join('')}</div>`).join('')
+      : `<div class="empty"><h3>No earnings found</h3><p>${S.market_code === 'US' || S.market_code === 'IN' ? 'Nothing scheduled for the biggest companies in the next 10 days yet.' : 'Earnings only apply to company shares. Switch to US or India.'}</p></div>`}
+      <p class="note">Shows the biggest companies in this market plus everything on your watchlist. Dates come from Yahoo Finance; “estimated” dates aren’t confirmed by the company yet.</p>`;
+    $$('[data-eopen]', b).forEach(x => x.onclick = () => openDrawer(x.dataset.eopen));
+  }; }
+
+/* currency converter tool */
+const FX = [['USD', 'US dollar'], ['INR', 'Indian rupee'], ['EUR', 'Euro'], ['GBP', 'British pound'], ['JPY', 'Japanese yen'], ['AED', 'UAE dirham'], ['SGD', 'Singapore dollar'], ['AUD', 'Australian dollar'], ['CAD', 'Canadian dollar'], ['CHF', 'Swiss franc'], ['CNY', 'Chinese yuan']];
+{ const _pt5 = window.paintTools;
+  window.paintTools = function () {
+    const tabs = $('#tTabs');
+    if (tabs && !tabs.querySelector('[data-t="fx"]')) { tabs.insertAdjacentHTML('beforeend', `<button data-t="fx">${icon('updown')}Currency</button>`); tabs.lastElementChild.onclick = () => { toolTab = 'fx'; store.set('sp_tool', 'fx'); window.paintTools(); }; }
+    if (toolTab === 'fx') { toolTab = 'calc'; _pt5(); toolTab = 'fx';   // let the other tools add their tabs first
+      $$('#tTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === 'fx')); const body = $('#tBody'); if (body) fxTool(body); return; }
+    return _pt5();
+  }; }
+function fxTool(body) {
+  const opt = sel => FX.map(([c, n]) => `<option value="${c}" ${c === sel ? 'selected' : ''}>${c} · ${n}</option>`).join('');
+  body.innerHTML = `<section class="panel"><div class="panel-b"><p class="t2" style="margin-top:0">Convert money at today’s exchange rate. Handy for seeing what a US stock costs in rupees.</p>
+    <label class="field" style="max-width:320px"><span>Amount</span><input class="input num" id="fxA" type="number" min="0" step="any" value="${store.get('sp_fxa', '100')}"></label>
+    <div class="fx-grid"><label class="field"><span>From</span><select class="input" id="fxF">${opt(store.get('sp_fxf', 'USD'))}</select></label>
+      <button class="btn icon" id="fxSw" title="Swap" aria-label="Swap currencies" style="margin-bottom:4px">${icon('updown')}</button>
+      <label class="field"><span>Into</span><select class="input" id="fxT">${opt(store.get('sp_fxt', 'INR'))}</select></label></div>
+    <div class="fx-out num" id="fxOut">…</div><div class="t3 small" id="fxRate"></div></div></section>
+    <p class="note">Rates from Yahoo Finance, delayed a few minutes. Banks and card companies add their own fee on top.</p>`;
+  let t = 0;
+  const run = async () => {
+    const a = +$('#fxA').value || 0, f = $('#fxF').value, to = $('#fxT').value;
+    store.set('sp_fxa', $('#fxA').value); store.set('sp_fxf', f); store.set('sp_fxt', to);
+    if (f === to) { $('#fxOut').textContent = a.toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' ' + to; $('#fxRate').textContent = ''; return; }
+    try { const q = await api('/api/quote?s=' + encodeURIComponent(f + to + '=X')); const r = q.price;
+      $('#fxOut').textContent = (a * r).toLocaleString(to === 'INR' ? 'en-IN' : undefined, { maximumFractionDigits: r * a > 100 ? 2 : 4 }) + ' ' + to;
+      $('#fxRate').textContent = `1 ${f} = ${r.toLocaleString(undefined, { maximumFractionDigits: 4 })} ${to}${q.change_pct != null ? ` (${q.change_pct >= 0 ? '+' : ''}${(+q.change_pct).toFixed(2)}% today)` : ''}`; }
+    catch { $('#fxOut').textContent = 'Rate not available right now'; $('#fxRate').textContent = ''; }
+  };
+  $('#fxA').oninput = () => { clearTimeout(t); t = setTimeout(run, 300); };
+  $('#fxF').onchange = run; $('#fxT').onchange = run;
+  $('#fxSw').onclick = () => { const f = $('#fxF').value; $('#fxF').value = $('#fxT').value; $('#fxT').value = f; run(); };
+  run();
+}

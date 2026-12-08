@@ -600,7 +600,7 @@ const fday = d => d ? new Date(d + 'T12:00:00').toLocaleDateString([], { weekday
 const daysTo = d => d ? Math.round((new Date(d + 'T12:00:00') - new Date(new Date().toDateString() + ' 12:00')) / 864e5) : null;
 function marketsShell() {
   return `<div id="marketsView"><div class="top"><div><h1>Markets</h1><div class="sub">How each part of the market is doing, and IPOs coming up.</div></div><div class="spacer"></div>${mktToggle()}</div>
-    <div class="tabs" id="mTabs" role="tablist"><button data-t="sectors" role="tab">${icon('grid')}Sectors</button><button data-t="ipos" role="tab">${icon('rocket')}Upcoming IPOs</button><button data-t="econ" role="tab">${icon('calendar')}Calendar</button><button data-t="deals" role="tab">${icon('briefcase')}Big investors</button><button data-t="popular" role="tab">${icon('user')}Most watched</button><button data-t="news" role="tab">${icon('news')}News</button></div>
+    <div class="tabs" id="mTabs" role="tablist"><button data-t="sectors" role="tab">${icon('grid')}Sectors</button><button data-t="ipos" role="tab">${icon('rocket')}Upcoming IPOs</button><button data-t="econ" role="tab">${icon('calendar')}Calendar</button><button data-t="deals" role="tab">${icon('briefcase')}Big investors</button><button data-t="popular" role="tab">${icon('user')}Most watched</button><button data-t="news" role="tab">${icon('news')}News</button><button data-t="earnings" role="tab">${icon('calendar')}Earnings</button></div>
     <div id="mBody"></div></div>`;
 }
 function bindMarkets() {
@@ -612,7 +612,7 @@ function bindMarkets() {
 function paintSectors() { if (route === 'markets' && mktTab === 'sectors' && Date.now() - sectTimer > 60000) loadSectors(); }
 function paintMarkets(fetchNow) {
   $$('#mTabs button').forEach(b => { b.classList.toggle('on', b.dataset.t === mktTab); b.setAttribute('aria-selected', b.dataset.t === mktTab); });
-  if (['econ', 'deals', 'popular', 'news'].includes(mktTab)) { if (fetchNow) paintMarketsExtra(mktTab); return; }
+  if (['econ', 'deals', 'popular', 'news', 'earnings'].includes(mktTab)) { if (fetchNow) paintMarketsExtra(mktTab); return; }
   if (mktTab === 'sectors') { drawSectors(); if (fetchNow) loadSectors(); } else { drawIpos(); if (fetchNow || !IPOS) loadIpos(); }
 }
 async function loadSectors() {
@@ -856,6 +856,7 @@ function settingsView() {
       ${NUM('drop_from_high_pct', 'Falling from today\'s high (%)', 'It rose earlier today but has now dropped this much from its top.', '0.5')}
       ${NUM('gap_pct', 'Opens very differently (%)', 'Starts the day this much above or below yesterday\'s closing price.', '0.5')}
       ${NUM('near_52w_pct', 'Near its 1-year high or low (%)', 'How close to the highest or lowest price of the past year counts.', '0.5')}
+      ${NUM('sector_alert_pct', 'A whole sector moves (%)', 'Alert when a whole sector, like banks or tech, is up or down this much today. 0 turns it off.', '0.5')}
       <p class="note">Bigger numbers mean fewer, more important alerts.</p>
     </div></section>
   </div>

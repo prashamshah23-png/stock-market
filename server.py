@@ -55,7 +55,8 @@ DEFAULT_SETTINGS = {
     "smart_digest": True,           # bundle small alerts into one notification
     "notify_level": "off",          # off | important | all - pop-ups, sounds and phone alerts (alerts are always saved)
     "ipo_alerts": True, "ipo_sme": False, "dividend_alerts": True,
-    "quiet_from": -1, "quiet_to": 7, "tz_min": 0,   # quiet hours (local hour, -1 = off); tz_min = browser's getTimezoneOffset()
+    "quiet_from": -1, "quiet_to": 7, "tz_min": 0,
+    "sector_alert_pct": 0.0,        # alert when a whole sector moves this much in a day (0 = off)   # quiet hours (local hour, -1 = off); tz_min = browser's getTimezoneOffset()
     "portfolio_drop_pct": 3.0,      # alert when the whole portfolio falls this much in a day (0 = off)
     "weekly_report": True, "deal_alerts": True,
 }
@@ -2107,6 +2108,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(public_state(uid))
             if path == "/api/word":
                 return self.send_json(extras.word_of_day())
+            if path == "/api/earnings":
+                return self.send_json(extras.earnings_list(uid, (qs.get("market") or ["US"])[0]))
+            if path.startswith("/api/sector/"):
+                return self.send_json(extras.sector_members(urllib.parse.unquote(path.rsplit("/", 1)[1])))
             if path == "/api/alerts":
                 return self.send_json(q("SELECT id, ts, symbol, kind, title, body, level, read, link FROM alerts WHERE user_id=? "
                                         "ORDER BY ts DESC LIMIT 300", (uid,)))
