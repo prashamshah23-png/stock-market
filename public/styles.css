@@ -948,3 +948,18 @@ th.sortable{cursor:pointer;user-select:none}th.sortable:hover{color:var(--text)}
 .msg.bot .chatlink{color:var(--primary);font-weight:600;text-decoration:underline;text-underline-offset:2px}
 .msg.bot b{font-weight:600}
 .adm-gift textarea{font-family:inherit}
+
+/* batch 1: bigger text, announcement banner, delayed badge, word of the day, snooze */
+html[data-size="big"] body{zoom:1.15}
+.ann{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;margin:0 0 16px;border:1px solid var(--line);background:var(--panel)}
+.ann.warn{border-color:#F5A52466;background:color-mix(in srgb,#F5A524 10%,var(--panel))}
+.ann.good{border-color:#30A46C66;background:color-mix(in srgb,#30A46C 10%,var(--panel))}
+.ann .who{font-size:12px;color:var(--text-3);margin-top:2px}
+.ann p{margin:0;flex:1}
+.delayed{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;font-size:11px;background:#F5A52422;color:#F5A524;cursor:help}
+.wotd{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:12px;margin:0 0 16px;background:var(--panel)}
+.wotd .w{font-weight:700}
+.wotd .d{color:var(--text-2);font-size:14px;margin-top:2px}
+.alert .snz{opacity:.55;padding:2px 4px;margin-left:4px}
+.alert .snz:hover{opacity:1}
+.alert .ww{display:flex;align-items:center;gap:4px}

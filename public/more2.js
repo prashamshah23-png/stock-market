@@ -287,32 +287,52 @@ async function loadAdminPaper() {
   if (!$('#admGift')) {
     $('#admMoney').insertAdjacentHTML('beforebegin', `<form class="panel-b adm-money adm-gift" id="admGift" autocomplete="off">
       <div style="grid-column:1/-1"><b>${icon('gift')}Gift, take or reset practice money</b><div class="t2 small">They’ll see a message from <b>the founder</b> (with your note) the next time they open Practice trading, and they get an alert.</div></div>
+      <label class="field"><span>Who</span><select class="input" name="to"><option value="one">One person</option><option value="top10">Top 10 on the leaderboard</option><option value="all">Everyone</option></select></label>
       <label class="field"><span>What to do</span><select class="input" name="kind"><option value="gift">Gift money (add)</option><option value="take">Take money away</option><option value="reset">Reset account to start</option></select></label>
-      <label class="field"><span>Their email</span><input class="input" name="email" type="email" required placeholder="name@example.com"></label>
+      <label class="field" id="admGiftEmail"><span>Their email</span><input class="input" name="email" type="email" required placeholder="name@example.com"></label>
       <label class="field"><span>Account</span><select class="input" name="account"><option value="USD">US ($)</option><option value="INR">India (₹)</option></select></label>
       <label class="field" id="admGiftAmt"><span>Amount</span><input class="input num" name="amount" type="number" min="0" step="any" required placeholder="e.g. 50000"></label>
       <label class="field" style="grid-column:1/-1"><span>Note to them <span class="t3">(optional, up to 300 letters)</span></span><textarea class="input" name="note" rows="2" maxlength="300" placeholder="e.g. Congrats on winning this week's challenge!"></textarea></label>
       <label class="check" style="margin:0"><input type="checkbox" name="fair" checked> Keep it fair</label>
       <button class="btn primary" id="admGiftBtn">${icon('gift')}Send gift</button>
       <div id="admGiftLog" class="t2 small" style="grid-column:1/-1"></div></form>`);
-    const giftKind = () => { const f = $('#admGift'), k = f.kind.value;
+    const giftKind = () => { const f = $('#admGift'), one = f.to.value === 'one';
+      $('#admGiftEmail').hidden = !one; f.email.required = one;
+      [...f.kind.options].forEach(o => { if (o.value === 'reset') o.disabled = !one; }); if (!one && f.kind.value === 'reset') f.kind.value = 'gift';
+      const k = f.kind.value;
       $('#admGiftAmt').hidden = k === 'reset'; f.amount.required = k !== 'reset';
       f.fair.closest('label').hidden = k === 'reset';
       $('#admGiftBtn').innerHTML = icon('gift') + ({ gift: 'Send gift', take: 'Take money', reset: 'Reset account' })[k]; };
-    $('#admGift').kind.addEventListener('change', giftKind);
+    $('#admGift').kind.addEventListener('change', giftKind); $('#admGift').to.addEventListener('change', giftKind);
     $('#admGift').addEventListener('submit', async e => { e.preventDefault(); const f = e.target, b = $('#admGiftBtn');
-      const amt = +f.amount.value, cur = f.account.value, k = f.kind.value;
+      const amt = +f.amount.value, cur = f.account.value, k = f.kind.value, to = f.to.value;
+      const who = to === 'all' ? 'EVERYONE on StockPulse' : to === 'top10' ? 'the top 10 on the leaderboard' : f.email.value;
       if (k !== 'reset' && !(amt > 0)) { toast({ title: 'Enter an amount above zero', level: 'high' }); return; }
-      const q = { gift: `Gift ${money(amt, 2, cur)} of practice money to ${f.email.value}?`,
-        take: `Take ${money(amt, 2, cur)} of practice money from ${f.email.value}?`,
+      const q = { gift: `Gift ${money(amt, 2, cur)} of practice money to ${who}?`,
+        take: `Take ${money(amt, 2, cur)} of practice money from ${who}?${to === 'one' ? '' : ' People with less cash than that are skipped.'}`,
         reset: `Reset ${f.email.value}’s ${cur === 'INR' ? 'India (₹)' : 'US ($)'} practice account? Their holdings, orders and trade history in it are wiped and they go back to ${money(cur === 'INR' ? 100000 : 10000, 0, cur)}. This can’t be undone.` }[k];
       if (!confirm(q)) return;
       b.disabled = true;
-      try { const r = await api('/api/admin/paper/gift', { body: { kind: k, email: f.email.value, account: cur, amount: amt, note: f.note.value, fair: f.fair.checked } });
+      try { const r = await api('/api/admin/paper/gift', { body: { to, kind: k, email: f.email.value, account: cur, amount: amt, note: f.note.value, fair: f.fair.checked } });
+        if (to !== 'one') { toast({ title: `Done for ${r.count} people`, body: r.failed && r.failed.length ? `Skipped some: ${r.failed.slice(0, 3).join('; ')}` : 'They will all see your message.', level: 'info' }); f.reset(); giftKind(); loadAdminPaper(); b.disabled = false; return; }
         toast({ title: ({ gift: `Gift sent to ${r.name}`, take: `Money taken from ${r.name}`, reset: `${r.name}’s account was reset` })[k], body: `They now have ${money(r.cash, 2, cur)} cash and will see your message.`, level: 'info' }); f.reset(); giftKind(); loadAdminPaper(); }
       catch (x) { toast({ title: 'That didn’t work', body: x.message, level: 'high' }); }
       b.disabled = false; });
   }
+  if (!$('#admAnn')) {
+    $('#admGift').insertAdjacentHTML('beforebegin', `<form class="panel-b adm-money adm-gift" id="admAnn" autocomplete="off">
+      <div style="grid-column:1/-1"><b>${icon('bell')}Announcement for everyone</b><div class="t2 small">Shows as a banner on everyone’s StockPulse home page until you clear it. Each person can close it.</div></div>
+      <label class="field" style="grid-column:1/-1"><span>Message <span class="t3">(up to 280 letters, leave empty to clear)</span></span><textarea class="input" name="text" rows="2" maxlength="280" placeholder="e.g. New: trailing stops are live in Practice trading!"></textarea></label>
+      <label class="field"><span>Style</span><select class="input" name="level"><option value="info">Normal</option><option value="good">Good news (green)</option><option value="warn">Warning (orange)</option></select></label>
+      <button class="btn primary">Post announcement</button>
+      <div id="admAnnNow" class="t2 small" style="grid-column:1/-1"></div></form>`);
+    $('#admAnn').addEventListener('submit', async e => { e.preventDefault(); const f = e.target;
+      if (!f.text.value.trim() && !confirm('Clear the current announcement?')) return;
+      if (f.text.value.trim() && !confirm('Show this message to everyone?')) return;
+      try { await api('/api/admin/announce', { body: { text: f.text.value, level: f.level.value } }); toast({ title: f.text.value.trim() ? 'Announcement posted' : 'Announcement cleared', level: 'info' }); f.reset(); loadAdminPaper(); }
+      catch (x) { toast({ title: 'That didn’t work', body: x.message, level: 'high' }); } });
+  }
+  api('/api/admin/paper/announce').then(a => { const el = $('#admAnnNow'); if (el) el.innerHTML = a && a.text ? `Showing now: <b>${esc(a.text)}</b>` : 'No announcement showing.'; }).catch(() => {});
   api('/api/admin/paper/gifts').then(g => { const el = $('#admGiftLog'); if (!el) return;
     el.innerHTML = g.length ? `<div class="label" style="margin:4px 0">Recent gifts, takes and resets</div>${g.slice(0, 5).map(x => `<div>${new Date(x.ts * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' })} · <b>${esc(x.name || x.email)}</b> · ${({ take: 'took ', reset: 'reset to ' })[x.kind] || 'gave '}<span class="num">${money(x.amount, 0, x.currency)}</span>${x.note ? ` · <span class="t3">"${esc(x.note)}"</span>` : ''}</div>`).join('')}` : ''; }).catch(() => {});
   const traders = rows.length, trades = rows.reduce((t, r) => t + r.trades, 0), week = rows.filter(r => Date.now() / 1000 - r.last_trade < 7 * 86400).length;
@@ -704,3 +724,65 @@ window.EXTRA_Q = {};
   window.openDrawer = function (sym) { _od3(sym);
     if (!sym || S.quotes.some(x => x.symbol === sym) || (S.indexes || []).some(x => x.symbol === sym)) return;
     api('/api/quote?s=' + encodeURIComponent(sym)).then(q => { EXTRA_Q[sym] = q; if (openSym === sym) paintDrawerHead(); }).catch(() => {}); }; }
+
+/* ---------------------------------------------------------------- batch 1: text size, announcements, delayed prices, word of the day, quiet hours, snooze */
+IC.clock = '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>';
+function applySize() { document.documentElement.dataset.size = store.get('sp_size', '') === 'big' ? 'big' : ''; const b = $('#textBtn'); if (b) b.classList.toggle('on', document.documentElement.dataset.size === 'big'); }
+applySize();
+
+function paintAnnounce() {
+  const el = $('#annSlot'); if (!el || !S) return;
+  const a = S.announce;
+  if (!a || !a.text || store.get('sp_ann_x', '') === a.id) { el.innerHTML = ''; return; }
+  if (el.dataset.id === a.id && el.innerHTML) return;
+  el.dataset.id = a.id;
+  el.innerHTML = `<div class="ann ${esc(a.level || 'info')}">${icon('bell')}<div style="flex:1"><p>${esc(a.text)}</p><div class="who">From the founder</div></div><button class="btn quiet sm icon" id="annX" aria-label="Close">${icon('x')}</button></div>`;
+  $('#annX').onclick = () => { store.set('sp_ann_x', a.id); el.innerHTML = ''; };
+}
+
+function paintDelayed() {
+  const lab = $('#mlabel'); if (!lab || !S || !S.market) return;
+  const late = S.market.open && S.last_poll && S.now && S.now - S.last_poll > 300;
+  let b = $('#delayedB');
+  if (late && !b) { lab.insertAdjacentHTML('afterend', '<span class="delayed" id="delayedB" title="Our price source is slow right now, so prices may be a few minutes old. They update again as soon as it answers.">Prices delayed</span>'); }
+  else if (!late && b) b.remove();
+}
+
+let WOTD = null;
+async function paintWotd() {
+  const el = $('#wotd'); if (!el) return;
+  if (store.get('sp_wotd_x', '') === todayISO()) { el.innerHTML = ''; return; }
+  try { WOTD = WOTD || await api('/api/word'); } catch { return; }
+  if (!$('#wotd') || el.innerHTML) return;
+  const html = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  el.innerHTML = `<div class="wotd">${icon('book')}<div style="flex:1"><div class="label">Money word of the day</div><div class="w">${esc(WOTD.word)}</div><div class="d">${html(WOTD.text)}</div></div><button class="btn quiet sm icon" id="wotdX" aria-label="Hide until tomorrow">${icon('x')}</button></div>`;
+  $('#wotdX').onclick = () => { store.set('sp_wotd_x', todayISO()); el.innerHTML = ''; };
+}
+setInterval(() => { if ($('#wotd') && !$('#wotd').innerHTML) paintWotd(); if ($('#annSlot')) paintAnnounce(); }, 1500);
+
+function quietRow() {
+  const s = S.settings, hrs = [...Array(24).keys()];
+  const lab = h => new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric' });
+  return `<div class="set"><div><div class="t">${icon('moon', 'class="i ti"')}Quiet hours</div><div class="h">No pop-ups or phone alerts during these hours, except important ones (your price targets, rules and big drops). Everything still saves to your Alerts page.</div></div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+      <select class="input" style="width:auto" data-s="quiet_from" aria-label="Quiet from"><option value="-1">Off</option>${hrs.map(h => `<option value="${h}">${lab(h)}</option>`).join('')}</select>
+      <span class="t3">to</span><select class="input" style="width:auto" data-s="quiet_to" aria-label="Quiet until">${hrs.map(h => `<option value="${h}">${lab(h)}</option>`).join('')}</select></div></div>`;
+}
+// keep the server's idea of this person's time zone right, for quiet hours
+setInterval(() => { if (S && S.settings && ME && S.settings.tz_min !== new Date().getTimezoneOffset() && !window._tzSent) { window._tzSent = 1; api('/api/settings', { body: { tz_min: new Date().getTimezoneOffset() } }).catch(() => {}); } }, 3000);
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-snz]'); if (!b) return;
+  e.stopPropagation(); e.preventDefault();
+  const id = b.dataset.snz, t9 = new Date(); t9.setDate(t9.getDate() + 1); t9.setHours(9, 0, 0, 0);
+  const opts = [[60, 'In 1 hour'], [180, 'In 3 hours'], [Math.round((t9 - Date.now()) / 60000), 'Tomorrow at 9 AM'], [7 * 1440, 'Next week']];
+  modal(`<h2>${icon('clock')}Remind me later</h2><p class="t2">We’ll send this alert again as a reminder.</p>
+    <div style="display:grid;gap:8px;margin-top:12px">${opts.map(([m, l]) => `<button class="btn" data-snzm="${m}">${l}</button>`).join('')}</div>
+    <div class="acts"><button class="btn quiet" id="snzNo">Cancel</button></div>`, w => {
+    $('#snzNo', w).onclick = closeModal;
+    $$('[data-snzm]', w).forEach(x => x.onclick = async () => {
+      try { await api('/api/alerts/snooze', { body: { id, minutes: +x.dataset.snzm } }); closeModal(); toast({ title: 'Reminder set', body: x.textContent + '.', level: 'info' }); const a = ALERTS.find(a => a.id === id); if (a) a.read = 1; if (route === 'alerts') paintAlerts(); }
+      catch (er) { toast({ title: 'Could not set reminder', body: er.message, level: 'high' }); }
+    });
+  });
+}, true);

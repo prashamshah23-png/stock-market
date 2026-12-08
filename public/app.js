@@ -274,6 +274,7 @@ function startApp() {
         <div style="display:flex;gap:6px">
           <button class="btn quiet sm" id="themeBtn" style="flex:1"></button>
           <button class="btn quiet sm icon" id="soundBtn"></button>
+          <button class="btn quiet sm icon" id="textBtn" title="Bigger text" aria-label="Bigger text"><b style="font-size:13px">A</b><b style="font-size:17px">A</b></button>
         </div>
         <button class="me" id="meBtn"><span class="avatar" id="avatar"></span><span style="min-width:0"><div class="n" id="meName"></div><div class="e" id="meEmail"></div></span></button>
       </div>
@@ -284,6 +285,7 @@ function startApp() {
   $('#meBtn').onclick = () => go('account');
   $('#soundBtn').onclick = () => { soundOn = !soundOn; store.set('sp_sound', soundOn ? '1' : '0'); paintChrome(); if (soundOn) beep('info'); };
   $('#themeBtn').onclick = () => { const nx = (document.documentElement.dataset.theme || 'dark') === 'dark' ? 'light' : 'dark'; store.set('sp_theme', nx); document.documentElement.dataset.theme = nx; paintChrome(); if (openSym) drawChart(); };
+  $('#textBtn').onclick = () => { const on = document.documentElement.dataset.size !== 'big'; store.set('sp_size', on ? 'big' : ''); applySize(); toast({ title: on ? 'Bigger text on' : 'Normal text size', level: 'info' }); };
   paintChrome();
   connect(); loadAlerts();
   onRoute();
@@ -392,6 +394,7 @@ function paintStatus() {
   d.className = 'dot ' + (m.open ? 'live' : '');
   const when = m.next_change ? new Date(m.next_change * 1000).toLocaleString([], m.open ? { hour: 'numeric', minute: '2-digit' } : { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
   $('#mlabel').textContent = `${m.label}${when ? (m.open ? ' · closes ' : ' · opens ') + when : ''}`;
+  if (window.paintDelayed) { paintDelayed(); paintAnnounce(); }
   $$('[data-unread]').forEach(c => { c.textContent = S.unread > 99 ? '99+' : S.unread; c.classList.toggle('hidden', !S.unread); });
   document.title = (S.unread ? `(${S.unread}) ` : '') + 'StockPulse';
 }
@@ -435,7 +438,9 @@ function watchlistShell() {
     </header>
     ${guestBanner()}
     ${notif ? `<div class="banner" id="notifBanner">${icon('bell')}<span style="flex:1">Turn on browser notifications to get pop-ups while this tab is in the background.</span><button class="btn primary sm" id="notifOn">Turn on</button><button class="btn quiet sm icon" id="notifX" aria-label="Dismiss">${icon('x')}</button></div>` : ''}
+    <div id="annSlot"></div>
     <div id="brief"></div>
+    <div id="wotd"></div>
     <div class="indexes" id="idx"></div>
     <div class="home-grid">
       <div class="home-main">
@@ -707,7 +712,7 @@ function alertItem(a) {
   return `<div class="alert ${a.level} ${a.read ? '' : 'unread'}${a.link ? ' has-link' : ''}" data-sym="${esc(a.symbol)}"${a.link ? ` data-link="${esc(a.link)}" data-kind="${esc(a.kind)}"` : ''}>
     <span class="ic">${icon(KIND_ICON[a.kind] || 'bell')}</span>
     <div style="min-width:0"><div class="tt">${esc(a.title)}</div><div class="bb">${esc(a.body)}</div>${a.link ? `<div class="readmore">${icon('news')}Read the story</div>` : ''}</div>
-    <div class="ww"><span title="${new Date(a.ts * 1000).toLocaleString()}">${ago(a.ts)}</span>${a.read ? '' : '<span class="udot" aria-label="Unread"></span>'}</div></div>`;
+    <div class="ww"><span title="${new Date(a.ts * 1000).toLocaleString()}">${ago(a.ts)}</span>${a.read ? '' : '<span class="udot" aria-label="Unread"></span>'}${a.kind === 'test' || a.symbol === 'DIGEST' ? '' : `<button class="btn quiet sm icon snz" data-snz="${esc(a.id)}" title="Remind me later" aria-label="Remind me later">${icon('clock')}</button>`}</div></div>`;
 }
 function alertsShell() {
   return `<div class="top"><div><h1>Alerts</h1><div class="sub" id="alertSub"></div></div><div class="spacer"></div>
@@ -829,6 +834,7 @@ function settingsView() {
         ${p === 'granted' ? `<label class="switch"><input type="checkbox" id="devNotif" ${deviceNotif ? 'checked' : ''} aria-label="Pop-ups on this device"><i></i></label>` : `<button class="btn sm ${p === 'default' ? 'primary' : ''}" id="bnBtn" ${p === 'denied' || p === 'unsupported' ? 'disabled' : ''}>Turn on</button>`}</div>
       <div class="set"><div><div class="t">Sound</div><div class="h">A short beep when an alert arrives while StockPulse is open.</div></div>
         <label class="switch"><input type="checkbox" id="devSound" ${soundOn ? 'checked' : ''} aria-label="Sound"><i></i></label></div>
+      ${quietRow()}
       ${installRow}
       ${CFG.desktop_toasts ? SW('desktop_toast', 'Windows pop-ups', 'Work even with the browser closed, as long as StockPulse is running.') : ''}
     </div>` : ''}

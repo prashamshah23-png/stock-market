@@ -55,6 +55,7 @@ DEFAULT_SETTINGS = {
     "smart_digest": True,           # bundle small alerts into one notification
     "notify_level": "off",          # off | important | all - pop-ups, sounds and phone alerts (alerts are always saved)
     "ipo_alerts": True, "ipo_sme": False, "dividend_alerts": True,
+    "quiet_from": -1, "quiet_to": 7, "tz_min": 0,   # quiet hours (local hour, -1 = off); tz_min = browser's getTimezoneOffset()
     "portfolio_drop_pct": 3.0,      # alert when the whole portfolio falls this much in a day (0 = off)
     "weekly_report": True, "deal_alerts": True,
 }
@@ -1159,7 +1160,7 @@ def ntfy_push(topic, title, body, level):
         log_error(f"Phone push failed: {e}")
 
 
-URGENT_KINDS = {"target", "rule", "position", "ipo", "test", "portfolio", "econ", "security"}
+URGENT_KINDS = {"target", "rule", "position", "ipo", "test", "portfolio", "econ", "security", "reminder"}
 digest_pending = {}   # uid -> [alerts waiting to be bundled]
 digest_lock = threading.Lock()
 
@@ -1189,6 +1190,8 @@ def deliver(uid, a, s, urgent):
     """Send one alert (or a digest) to the user's outside channels: push, ntfy, email, Windows toast."""
     level = s.get("notify_level", "off")
     if s.get("quiet") or level == "off" or (level == "important" and not urgent):
+        return
+    if not urgent and extras.in_quiet_hours(s):   # night time: small alerts wait on the Alerts page
         return
     if s.get("desktop_toast") and TOASTS_AVAILABLE:
         desktop_toast(a["title"], a["body"])
@@ -1746,6 +1749,7 @@ def public_state(uid):
             "world": {s: {k: state["indexes"][s].get(k) for k in ("price", "change_pct", "name")} for s in ("SPY", "QQQ", "^NSEI", "^BSESN", "BTC-USD", "GC=F", "INR=X") if s in state["indexes"]},
             "market": state["markets"][mk], "last_poll": state["last_poll"], "last_scan": state["last_scan"],
             "unread": unread, "errors": state["errors"][-5:], "rule_metrics": RULE_METRICS,
+            "announce": extras.get_announce(), "now": time.time(),
         }
 
 
@@ -2093,11 +2097,15 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json(extras.admin_paper())
                 if path == "/api/admin/paper/gifts":
                     return self.send_json(extras.admin_gifts_log())
+                if path == "/api/admin/paper/announce":
+                    return self.send_json(extras.get_announce() or {})
                 who = path.rsplit("/", 1)[1]
                 d = extras.admin_paper_user(int(who)) if who.isdigit() else None
                 return self.send_json(d) if d else self.send_json({"error": "Not found"}, 404)
             if path == "/api/state":
                 return self.send_json(public_state(uid))
+            if path == "/api/word":
+                return self.send_json(extras.word_of_day())
             if path == "/api/alerts":
                 return self.send_json(q("SELECT id, ts, symbol, kind, title, body, level, read, link FROM alerts WHERE user_id=? "
                                         "ORDER BY ts DESC LIMIT 300", (uid,)))
@@ -2444,6 +2452,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(body, code)
         if path in ("/api/mf", "/api/mf/delete"):
             body, code = mf_post(uid, path, data)
+            return self.send_json(body, code)
+        if path == "/api/admin/announce":
+            if not is_admin(u):
+                return self.send_json({"error": "Only the site owner can do this"}, 403)
+            body, code = extras.set_announce(data)
+            return self.send_json(body, code)
+        if path == "/api/alerts/snooze":
+            body, code = extras.snooze_alert(uid, data)
             return self.send_json(body, code)
         if path == "/api/admin/paper/gift":
             if not is_admin(u):

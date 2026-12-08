@@ -1690,6 +1690,7 @@ def extras_engine():
         if now - last["pf"] > 300:
             last["pf"] = now; S["_safe"](check_portfolios)
         S["_safe"](check_econ_reminders)
+        S["_safe"](check_snoozes)
         S["_safe"](send_weekly)
         S["_safe"](S["flush_digests"])
         time.sleep(30)
@@ -1983,7 +1984,33 @@ def admin_paper_money(data):
 
 
 def admin_paper_gift(data):
-    """A gift from the founder: adds practice money and shows the person a 'the founder gifted you' message with a note."""
+    """A gift from the founder: adds practice money and shows the person a 'the founder gifted you' message with a note.
+    to = one | all | top10 sends the same gift (or take) to many people at once."""
+    to = data.get("to") or "one"
+    if to in ("all", "top10"):
+        if data.get("kind") == "reset":
+            return {"error": "Reset works on one person at a time"}, 400
+        cur = data.get("account")
+        if cur not in PAPER_START:
+            return {"error": "Pick the account"}, 400
+        if to == "all":
+            emails = [r["email"] for r in S["q"]("SELECT email FROM users")]
+        else:
+            ids = [b["uid"] for b in paper_leaderboard().get(cur, [])[:10]]
+            emails = [r["email"] for i in ids for r in S["q"]("SELECT email FROM users WHERE id=?", (i,))]
+        if not emails:
+            return {"error": "Nobody to send to yet" if to == "all" else "Nobody is on the leaderboard yet"}, 400
+        ok, fails = 0, []
+        for em in emails[:5000]:
+            b, c = admin_paper_gift({**data, "to": "one", "email": em, "_bulk": True})
+            if c == 200:
+                ok += 1
+            else:
+                fails.append(f"{em}: {b.get('error')}")
+        _log_gift({"email": "everyone" if to == "all" else "top 10", "name": f"{'Everyone' if to == 'all' else 'Top 10'} ({ok} people)",
+                   "kind": data.get("kind") or "gift", "amount": float(data.get("amount") or 0), "currency": cur,
+                   "note": re.sub(r"\s+", " ", str(data.get("note") or "")).strip()[:300], "ts": time.time()})
+        return {"ok": True, "name": f"{ok} people", "count": ok, "failed": fails[:10], "cash": 0, "currency": cur}, 200
     note = re.sub(r"\s+", " ", str(data.get("note") or "")).strip()[:300]
     kind = data.get("kind") or "gift"
     if kind not in ("gift", "take", "reset"):
@@ -2026,14 +2053,106 @@ def admin_paper_gift(data):
              "reset": f"The founder reset your {cur} practice account to {S['fmt'](amt, cur)}"}[kind]
     S["_quiet"](S["fire"], uid, f"paper|gift|{gid}", "PAPER", "paper", title,
                 (f'"{note}" ' if note else "") + "Open Practice trading to see it.", "info", True)
+    if not data.get("_bulk"):
+        _log_gift({"email": email, "name": body.get("name"), "kind": kind, "amount": amt, "currency": cur, "note": note, "ts": time.time()})
+    S["sec_event"]("admin_paper_gift", email)
+    return {**body, "gift": gid}, 200
+
+
+def _log_gift(entry):
     try:
         log = json.loads(S["kv_get"]("gifts_log") or "[]")
     except Exception:
         log = []
-    log.insert(0, {"email": email, "name": body.get("name"), "kind": kind, "amount": amt, "currency": cur, "note": note, "ts": time.time()})
+    log.insert(0, entry)
     S["kv_set"]("gifts_log", json.dumps(log[:50]))
-    S["sec_event"]("admin_paper_gift", email)
-    return {**body, "gift": gid}, 200
+
+
+# ------------------------------------------------------------------ quiet hours, snooze, announcements, word of the day
+def in_quiet_hours(s):
+    try:
+        a, b = int(s.get("quiet_from", -1)), int(s.get("quiet_to", 7))
+    except (TypeError, ValueError):
+        return False
+    if a < 0 or a == b:
+        return False
+    h = datetime.fromtimestamp(time.time() - int(s.get("tz_min") or 0) * 60, timezone.utc).hour
+    return (a <= h < b) if a < b else (h >= a or h < b)
+
+
+snooze_lock = threading.Lock()
+
+
+def snooze_alert(uid, data):
+    try:
+        mins = max(5, min(int(data.get("minutes") or 60), 7 * 1440))
+    except (TypeError, ValueError):
+        return {"error": "Pick a time"}, 400
+    r = S["q"]("SELECT id, symbol, kind, title, body FROM alerts WHERE user_id=? AND id=?", (uid, str(data.get("id") or "")))
+    if not r:
+        return {"error": "That alert is gone"}, 404
+    a = r[0]
+    with snooze_lock:
+        try:
+            lst = json.loads(S["kv_get"]("snoozes") or "[]")
+        except Exception:
+            lst = []
+        lst = [z for z in lst if not (z["uid"] == uid and z["aid"] == a["id"])]
+        lst.append({"uid": uid, "aid": a["id"], "due": time.time() + mins * 60, "symbol": a["symbol"], "title": a["title"], "body": a["body"]})
+        S["kv_set"]("snoozes", json.dumps(lst[-5000:]))
+    S["x"]("UPDATE alerts SET read=1 WHERE user_id=? AND id=?", (uid, a["id"]))
+    S["send_to_user"](uid, "state", S["public_state"](uid))
+    return {"ok": True, "due": time.time() + mins * 60}, 200
+
+
+def check_snoozes():
+    now = time.time()
+    with snooze_lock:
+        try:
+            lst = json.loads(S["kv_get"]("snoozes") or "[]")
+        except Exception:
+            return
+        due = [z for z in lst if z["due"] <= now]
+        if not due:
+            return
+        S["kv_set"]("snoozes", json.dumps([z for z in lst if z["due"] > now]))
+    for z in due:
+        S["_quiet"](S["fire"], z["uid"], f"snooze|{z['aid']}|{int(z['due'])}", z["symbol"], "reminder",
+                    "Reminder: " + z["title"], z["body"], "info")
+
+
+ANN = {"v": None, "t": 0}
+
+
+def get_announce():
+    if time.time() - ANN["t"] > 30:
+        try:
+            ANN["v"] = json.loads(S["kv_get"]("announce") or "null")
+        except Exception:
+            ANN["v"] = None
+        ANN["t"] = time.time()
+    return ANN["v"]
+
+
+def set_announce(data):
+    text = re.sub(r"\s+", " ", str(data.get("text") or "")).strip()[:280]
+    level = data.get("level") if data.get("level") in ("info", "warn", "good") else "info"
+    v = {"id": secrets.token_hex(4), "text": text, "level": level, "ts": time.time()} if text else None
+    S["kv_set"]("announce", json.dumps(v))
+    ANN["v"], ANN["t"] = v, time.time()
+    for r in S["q"]("SELECT id FROM users"):
+        S["_quiet"](S["send_to_user"], r["id"], "announce", v or {})
+    return {"ok": True, "announce": v}, 200
+
+
+def word_of_day():
+    import assistant
+    g = assistant.GLOSSARY
+    day = int(time.time() // 86400)
+    keys, text = g[(day * 7) % len(g)]
+    m = re.search(r"\*\*(.+?)\*\*", text)
+    word = m.group(1) if m else (keys[0].upper() if len(keys[0]) <= 4 else keys[0].title())
+    return {"word": word[:1].upper() + word[1:], "text": re.sub(r"\s*Ask me [^.]*\.?\s*$", "", text), "day": day}
 
 
 def admin_gifts_log():
