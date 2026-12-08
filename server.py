@@ -2029,6 +2029,15 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"error": "Only the site owner can see this"}, 403)
                 return self.send_json({"/api/admin/growth": social.admin_growth, "/api/admin/comments": social.admin_comments,
                                        "/api/admin/bans": social.admin_bans, "/api/admin/features": social.admin_features}[path]())
+            if path == "/api/paper/options/chain":
+                sym_o = (qs.get("symbol") or [""])[0].upper().strip()
+                if not SYMBOL_RE.match(sym_o):
+                    return self.send_json({"error": "Type a US stock symbol, like AAPL"}, 400)
+                try:
+                    r_ = options.chain(sym_o, (qs.get("exp") or [None])[0])
+                except ValueError as e:
+                    return self.send_json({"error": str(e)}, 400)
+                return self.send_json(r_, 400 if "error" in r_ else 200)
             if path == "/api/paper":
                 return self.send_json(paper_state(uid))
             if path == "/api/paper/report":
@@ -2403,6 +2412,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"error": social.OFF_MSG["paper"]}, 503)
         if path.startswith("/api/paper/league/") and not social.feature_on("leagues"):
             return self.send_json({"error": social.OFF_MSG["leagues"]}, 503)
+        if path == "/api/paper/options/order":
+            body, code = options.order(uid, data)
+            return self.send_json(body, code)
         if path == "/api/account":
             name = str(data.get("name", "")).strip()[:60]
             if not name:
@@ -2874,6 +2886,8 @@ from extras import (ex_fundamentals, ex_portfolio, ex_portfolio_post, ex_screene
 ex_cfg_lock = extras.cfg_lock
 import social
 social.setup(globals())
+import options
+options.setup(globals())
 
 
 def main():

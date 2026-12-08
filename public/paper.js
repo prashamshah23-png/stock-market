@@ -90,7 +90,7 @@ function renderAuth(step, ticket) {
 
 /* ---------------------------------------------------------------- shell */
 let P = null, ACCT = store.get('pp_acct', 'USD'), page = 'home', tradeSym = null, timer = 0;
-const PAGES = [['home', 'Dashboard', 'home'], ['trade', 'Trade', 'trade'], ['orders', 'Orders', 'clock'], ['leaders', 'Challenges', 'trophy'], ['replay', 'Replay', 'rewind'], ['journal', 'Journal', 'book'], ['report', 'Report', 'chart'], ['history', 'History', 'list'], ['how', 'Help', 'help']];
+const PAGES = [['home', 'Dashboard', 'home'], ['trade', 'Trade', 'trade'], ['options', 'Options', 'layers'], ['orders', 'Orders', 'clock'], ['leaders', 'Challenges', 'trophy'], ['replay', 'Replay', 'rewind'], ['journal', 'Journal', 'book'], ['report', 'Report', 'chart'], ['history', 'History', 'list'], ['how', 'Help', 'help']];
 function shell() {
   root.innerHTML = `<header class="pp-top"><a class="pp-brand" href="#/home">${icon('logo')}StockPulse <span>Paper</span></a>
       <span class="pp-badge">Practice money</span>
@@ -131,6 +131,7 @@ function render(full) {
   else if (page === 'journal') { if (full) journal(v); }
   else if (page === 'report') { if (full) report(v); }
   else if (page === 'orders') ordersPage(v);
+  else if (page === 'options') { if (full || !$('#opView')) optionsPage(v); else paintOptPositions(); }
   else if (page === 'replay') { if (full || !$('#rpView')) replay(v); }
   if (page === 'home' || full) checkNewBadges();
   checkGifts();
@@ -600,7 +601,7 @@ function ordersPage(v) {
 
 /* ---------------------------------------------------------------- icons used by the new pages */
 Object.assign(I, { dots: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
-  rewind: '<path d="M11 18 3 12l8-6zM21 18l-8-6 8-6z"/>', share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>', users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6 6 0 0 1 3.5 6"/>',
+layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>', rewind: '<path d="M11 18 3 12l8-6zM21 18l-8-6 8-6z"/>', share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>', users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6 6 0 0 1 3.5 6"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>' });
 
 /* ---------------------------------------------------------------- real-life costs (same formula as the server) */
@@ -1020,3 +1021,90 @@ function goLeagues(tries = 0) {
   if (box && box.innerHTML.trim()) { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => { inp && inp.focus({ preventScroll: true }); box.classList.add('pp-flash'); setTimeout(() => box.classList.remove('pp-flash'), 1600); }, 450); return; }
   if (tries < 40) setTimeout(() => goLeagues(tries + 1), 150);
 }
+
+
+/* ---------------------------------------------------------------- practice options (US account) */
+let OPT = { sym: store.get('pp_opt_sym', 'AAPL'), exp: null, chain: null };
+function optionsPage(v) {
+  v.innerHTML = `<div id="opView"><div class="pp-head"><div><h1>Options</h1><p class="t2">Practise calls and puts with pretend money. US stocks and funds, paid from your US account.</p></div></div>
+    <details class="panel pp-optintro" ${store.get('pp_opt_seen', '') ? '' : 'open'}><summary><b>New to options? Read this first</b></summary><div class="panel-b">
+      <p>An <b>option</b> is a contract that lets you bet on a stock’s price without buying the stock. One contract covers <b>100 shares</b>.</p>
+      <p>A <b>call</b> gains value when the price goes <b class="up">up</b>. A <b>put</b> gains value when the price goes <b class="down">down</b>.</p>
+      <p>You pay a <b>premium</b> up front. That’s the most you can lose. Each option has a <b>strike</b> price and an <b>expiry</b> date. At expiry, a call is worth (stock price − strike) if that’s positive, otherwise nothing. A put is worth (strike − stock price) if positive.</p>
+      <p>Options lose a little value every day as expiry gets closer, so the price has to move <b>enough</b> and <b>soon enough</b>. Most options bought by beginners expire worthless: that’s why practising first is smart.</p>
+      <p class="t3 small">Prices here are calculated from the stock’s real recent price swings (the Black-Scholes formula), with a small gap between the buy and sell price like a real market. Real option prices differ.</p></div></details>
+    <section class="panel" style="margin-top:16px"><div class="panel-h pp-opth"><form id="opSym" class="pp-optsym"><input class="input mono" name="s" value="${esc(OPT.sym)}" maxlength="12" aria-label="Stock symbol" placeholder="e.g. AAPL"><button class="btn sm">Show</button></form><div id="opExp" class="seg"></div><div class="spacer"></div><span class="t3 small" id="opInfo"></span></div>
+      <div id="opChain"><div class="empty">Loading prices…</div></div></section>
+    <section class="panel" style="margin-top:20px"><div class="panel-h"><h2>Your options</h2><span class="t3 small" id="opCash"></span></div><div id="opPos"></div></section></div>`;
+  $('.pp-optintro').addEventListener('toggle', () => store.set('pp_opt_seen', '1'));
+  $('#opSym').onsubmit = e => { e.preventDefault(); const x = e.target.s.value.trim().toUpperCase(); if (!x) return; OPT.sym = x; OPT.exp = null; store.set('pp_opt_sym', x); loadChain(); };
+  loadChain(); paintOptPositions();
+}
+async function loadChain() {
+  const box = $('#opChain'); if (!box) return;
+  box.innerHTML = '<div class="empty">Loading prices…</div>';
+  try { OPT.chain = await api('/api/paper/options/chain?symbol=' + encodeURIComponent(OPT.sym) + (OPT.exp ? '&exp=' + OPT.exp : '')); }
+  catch (e) { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; $('#opExp').innerHTML = ''; $('#opInfo').textContent = ''; return; }
+  const c = OPT.chain; OPT.exp = c.exp;
+  $('#opExp').innerHTML = c.expiries.map(x => `<button type="button" data-ex="${x}" class="${x === c.exp ? 'on' : ''}">${new Date(x + 'T12:00:00Z').toLocaleDateString([], { day: 'numeric', month: 'short' })}</button>`).join('');
+  $$('[data-ex]').forEach(b => b.onclick = () => { OPT.exp = b.dataset.ex; loadChain(); });
+  $('#opInfo').textContent = `${c.name} ${money(c.price)} · expires in ${c.days} day${c.days === 1 ? '' : 's'} · swings ${c.vol}% a year`;
+  const atm = c.rows.reduce((b, r) => Math.abs(r.strike - c.price) < Math.abs(b.strike - c.price) ? r : b, c.rows[0]);
+  box.innerHTML = `<div class="scroll-x"><table class="pp-chain"><thead><tr><th class="label r">Call price</th><th class="label"></th><th class="label c">Strike</th><th class="label"></th><th class="label r">Put price</th></tr></thead><tbody>
+    ${c.rows.map(r => `<tr class="${r === atm ? 'atm' : ''}"><td class="r num ${r.strike < c.price ? 'itm' : ''}">${money(r.call.ask)}<div class="t3 small">${money(r.call.ask * 100, 'USD', 0)} a contract</div></td>
+      <td><button class="btn sm" data-buy="call|${r.strike}">Buy call</button></td><td class="c num"><b>${money(r.strike)}</b>${r === atm ? '<div class="t3 small">near today’s price</div>' : ''}</td>
+      <td><button class="btn sm" data-buy="put|${r.strike}">Buy put</button></td><td class="r num ${r.strike > c.price ? 'itm' : ''}">${money(r.put.ask)}<div class="t3 small">${money(r.put.ask * 100, 'USD', 0)} a contract</div></td></tr>`).join('')}</tbody></table></div>
+    <p class="t3 small" style="padding:0 16px 12px">Prices shown are what you pay per share; one contract is 100 shares. Shaded = already “in the money”.</p>`;
+  $$('[data-buy]').forEach(b => b.onclick = () => { const [t, k] = b.dataset.buy.split('|'); buyOptDialog(t, +k); });
+}
+function buyOptDialog(type, k) {
+  const c = OPT.chain, r = c.rows.find(x => x.strike === k), q = r[type], call = type === 'call';
+  const be = call ? k + q.ask : k - q.ask;
+  ppDialog(`<h2>Buy a ${call ? 'call' : 'put'}: ${esc(c.symbol)} ${money(k)}</h2>
+    <p class="t2" style="margin-top:0">You’re betting ${esc(c.symbol)} ${call ? 'rises above' : 'falls below'} <b>${money(be)}</b> (the break-even) by ${new Date(c.exp + 'T12:00:00Z').toLocaleDateString([], { day: 'numeric', month: 'long' })}.</p>
+    <label class="field"><span>Contracts (each = 100 shares)</span><input class="input num" id="ocQ" type="number" min="1" max="100" step="1" value="1"></label>
+    <div class="pp-optsum" id="ocSum"></div>
+    <div class="acts"><button class="btn quiet" id="ocX">Cancel</button><button class="btn primary" id="ocGo">Buy</button></div>`, w => {
+    const sum = () => { const n = Math.max(1, Math.floor(+$('#ocQ', w).value || 1)), cost = q.ask * 100 * n;
+      $('#ocSum', w).innerHTML = `<div><span>You pay</span><b>${money(cost)}</b></div><div><span>Most you can lose</span><b class="down">${money(cost)}</b></div><div><span>Break-even at expiry</span><b>${money(be)}</b></div><div><span>Cash available</span><b>${money(P.accounts.USD.free_cash ?? P.accounts.USD.cash)}</b></div>`; };
+    sum(); $('#ocQ', w).oninput = sum;
+    $('#ocX', w).onclick = ppDialogClose;
+    $('#ocGo', w).onclick = async () => { const b = $('#ocGo', w); b.disabled = true;
+      try { await api('/api/paper/options/order', { body: { symbol: c.symbol, type, strike: k, exp: c.exp, qty: Math.floor(+$('#ocQ', w).value || 1), side: 'buy' } });
+        ppDialogClose(); toast('Option bought', `${c.symbol} ${money(k)} ${call ? 'call' : 'put'}. Track it under Your options.`); await refresh(); paintOptPositions(); }
+      catch (e) { toast('Could not buy', e.message, 'high'); b.disabled = false; } };
+  });
+}
+function paintOptPositions() {
+  const box = $('#opPos'); if (!box || !P) return;
+  const a = P.accounts.USD, list = a.options || [];
+  $('#opCash').textContent = `US cash ${money(a.free_cash ?? a.cash)}`;
+  box.innerHTML = list.length ? `<div class="scroll-x"><table><thead><tr><th class="label">Contract</th><th class="label r">Qty</th><th class="label r">Paid</th><th class="label r">Now</th><th class="label r">Profit / loss</th><th class="label r">Expires</th><th></th></tr></thead><tbody>
+    ${list.map(o => `<tr><td><span class="chip ${o.type === 'call' ? 'up' : 'down'}">${o.type === 'call' ? 'Call' : 'Put'}</span> <b class="mono">${esc(o.symbol)}</b> ${money(o.strike)}</td><td class="r num">${o.qty}</td><td class="r num">${money(o.cost)}</td><td class="r num">${money(o.value)}</td>
+      <td class="r num ${dir(o.pl)}">${smoney(o.pl, 'USD')} <span class="t3 small">(${pct(o.pl_pct)})</span></td><td class="r small t2">${o.days < 1 ? 'today' : Math.round(o.days) + ' days'}</td><td class="r"><button class="btn sm" data-osell="${esc(o.id)}">Sell</button></td></tr>`).join('')}</tbody></table></div>
+    <p class="t3 small" style="padding:0 16px 12px">Anything you still hold at expiry is settled automatically: you get its value in cash, or nothing if it finished out of the money.</p>`
+    : '<div class="empty">No options yet. Pick a strike above and press Buy call or Buy put.</div>';
+  $$('[data-osell]', box).forEach(b => b.onclick = async () => {
+    const o = list.find(x => x.id === b.dataset.osell); const n = o.qty > 1 ? prompt(`Sell how many of your ${o.qty} contracts?`, o.qty) : 1; if (!n) return;
+    const [sym, t, k, exp] = o.id.split('|');
+    try { await api('/api/paper/options/order', { body: { symbol: sym, type: t === 'C' ? 'call' : 'put', strike: +k, exp, qty: Math.floor(+n), side: 'sell' } }); toast('Sold', `${o.label}`); await refresh(); paintOptPositions(); }
+    catch (e) { toast('Could not sell', e.message, 'high'); }
+  });
+}
+
+/* ---------------------------------------------------------------- offline mode notice */
+function paintOffline() {
+  let b = document.getElementById('offBar');
+  if (navigator.onLine) { if (b) { b.remove(); toastOnline(); } return; }
+  if (b) return;
+  b = document.createElement('div'); b.id = 'offBar'; b.className = 'offbar'; b.setAttribute('role', 'status');
+  b.textContent = 'You’re offline. Showing what was saved on this device; prices aren’t updating. It reconnects by itself.';
+  document.body.prepend(b);
+}
+let _wasOff = !navigator.onLine;
+function toastOnline() { _wasOff = false; }
+addEventListener('offline', () => { _wasOff = true; paintOffline(); });
+addEventListener('online', paintOffline);
+paintOffline();
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});

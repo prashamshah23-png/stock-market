@@ -566,7 +566,7 @@ def paper_post(uid, path, data):
     if path == "/api/paper/whatif":
         with cfg_lock:
             p = _paper(S["get_cfg"](uid))
-        syms = list({t["symbol"] for _, a in _accts(p) for t in a["trades"][:60] if t["side"] in ("sell", "cover")})[:40]
+        syms = list({t["symbol"] for _, a in _accts(p) for t in a["trades"][:60] if t["side"] in ("sell", "cover") and not t.get("opt")})[:40]
         return {"prices": {s: v["price"] for s, v in live_quotes(syms).items()}}, 200
     if path in ("/api/paper/recurring", "/api/paper/recurring/delete"):
         return recurring_post(uid, path, data)
@@ -835,8 +835,13 @@ def paper_corporate_actions():
             S["_quiet"](S["fire"], uid, f"paper|{k}", s, "paper", title, txt + " Practice money only.", "info", True)
 
 
+def _optval(a):
+    """Practice options held, at their latest price (1 contract = 100 shares)."""
+    return sum(o.get("last", o["avg"]) * 100 * o["qty"] for o in (a.get("opts") or {}).values())
+
+
 def _value(a, qs):
-    return a["cash"] + sum(p["qty"] * (qs.get(s, {}).get("price") or p.get("last") or p["avg"]) for s, p in a["pos"].items())
+    return a["cash"] + sum(p["qty"] * (qs.get(s, {}).get("price") or p.get("last") or p["avg"]) for s, p in a["pos"].items()) + _optval(a)
 
 
 def _despike(pts, tol=0.005):
@@ -869,7 +874,7 @@ def paper_state(uid):
             pos.append({"symbol": s, "name": qq.get("name") or ps.get("name") or s, "qty": ps["qty"], "avg": ps["avg"], "price": px, "short": ps["qty"] < 0,
                         "value": px * ps["qty"], "pl": (px - ps["avg"]) * ps["qty"], "pl_pct": (px / ps["avg"] - 1) * 100 * (1 if ps["qty"] >= 0 else -1),
                         "change_pct": qq.get("change_pct"), "day_pl": _day_pl(a, s, ps["qty"], px, qq.get("prev_close"))})
-        val = a["cash"] + sum(x_["value"] for x_ in pos)
+        val = a["cash"] + sum(x_["value"] for x_ in pos) + _optval(a)
         sells = [t for t in a["trades"] if t["side"] in ("sell", "cover") and t.get("pl") is not None]
         peak, peak_ts = a.get("peak", a["start"]), a.get("peak_ts") or a["created"]
         for d, v in a["equity"]:
@@ -888,6 +893,10 @@ def paper_state(uid):
                                 "realized": sum(t["pl"] for t in sells),
                                 "peak": peak, "peak_ts": peak_ts, "from_peak_pct": (val / peak - 1) * 100 if peak else 0,
                                 "fees": round(sum(t.get("fees") or 0 for t in a["trades"]), 2)}
+        if a.get("opts"):
+            import options as _opt
+            out["accounts"][cur]["options"] = _opt.positions(a)
+            out["accounts"][cur]["invested"] = val - a["cash"]
     return out
 
 
@@ -1059,6 +1068,8 @@ def paper_engine():
 
 
 def _paper_engine_tail():
+    import options as _opt
+    S["_safe"](_opt.tick)
     S["_safe"](_crown_weekly_winners)
     S["_safe"](_crown_monthly_champion)
 
@@ -1469,7 +1480,7 @@ def paper_leaderboard():
                 a = p.get(cur)
                 if not a or not a.get("trades"):
                     continue
-                v = a.get("last_value") or a["cash"] + sum(x_["qty"] * x_["avg"] for x_ in a.get("pos", {}).values())
+                v = a.get("last_value") or a["cash"] + sum(x_["qty"] * x_["avg"] for x_ in a.get("pos", {}).values()) + _optval(a)
                 nm = "Guest" if r["email"].endswith(S["GUEST_DOMAIN"]) else r["name"].split(" ")[0][:16]
                 wk = a.get("week") or {}
                 mo = a.get("month") or {}

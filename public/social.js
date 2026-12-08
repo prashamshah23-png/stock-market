@@ -143,3 +143,21 @@ async function paintAdminComments() {
       $('h3', box).insertAdjacentHTML('afterend', `<div class="adm-eq">${miniChart(eq, { color: up ? 'var(--up)' : 'var(--down)', h: 80 })}<div class="t3 small">${daily ? `${eq.length} days of value history` : 'Value over the last few days'}</div></div>`);
     });
   }; }
+
+/* ---------------------------------------------------------------- offline mode notice */
+function paintOffline() {
+  let b = document.getElementById('offBar');
+  if (navigator.onLine) { if (b) { b.remove(); toastOnline(); } return; }
+  if (b) return;
+  b = document.createElement('div'); b.id = 'offBar'; b.className = 'offbar'; b.setAttribute('role', 'status');
+  b.textContent = 'You’re offline. Showing what was saved on this device; prices aren’t updating. It reconnects by itself.';
+  document.body.prepend(b);
+}
+let _wasOff = !navigator.onLine;
+function toastOnline() { _wasOff = false; }
+addEventListener('offline', () => { _wasOff = true; paintOffline(); });
+addEventListener('online', paintOffline);
+paintOffline();
+
+// signing out: also clear what this device saved for offline use
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-logout], #logout, .logout'); if (t && navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage('clear-data'); }, true);
