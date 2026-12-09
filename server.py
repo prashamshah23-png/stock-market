@@ -1911,6 +1911,7 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("inde
           "/pro.js": ("pro.js", "text/javascript; charset=utf-8"),
           "/money.js": ("money.js", "text/javascript; charset=utf-8"),
           "/grow.js": ("grow.js", "text/javascript; charset=utf-8"),
+          "/a11y.js": ("a11y.js", "text/javascript; charset=utf-8"),
           "/site.css": ("site.css", "text/css; charset=utf-8"), "/site.js": ("site.js", "text/javascript; charset=utf-8"),
           "/about": ("about.html", HTML), "/privacy": ("privacy.html", HTML), "/terms": ("terms.html", HTML),
           "/disclaimer": ("disclaimer.html", HTML), "/login": ("index.html", HTML), "/signup": ("index.html", HTML),

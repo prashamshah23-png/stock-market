@@ -1,7 +1,7 @@
 /* StockPulse service worker: push notifications, plus offline mode.
    Pages and data always come from the network first; the saved copy is only used when you're offline. */
 const SHELL = 'sp-shell-v6', DATA = 'sp-data-v1';
-const SHELL_FILES = ['/index.html', '/app.js', '/learn.js', '/more.js', '/more2.js', '/coach.js', '/social.js', '/friends.js', '/pro.js', '/money.js', '/grow.js', '/i18n.js', '/theme.js', '/styles.css',
+const SHELL_FILES = ['/index.html', '/app.js', '/learn.js', '/more.js', '/more2.js', '/coach.js', '/social.js', '/friends.js', '/pro.js', '/money.js', '/grow.js', '/a11y.js', '/i18n.js', '/theme.js', '/styles.css',
   '/paper', '/icon-192.png', '/icon.svg', '/manifest.json', '/guide-suit.webp'];
 const DATA_PATHS = ['/api/state', '/api/auth/me', '/api/auth/config', '/api/paper', '/api/alerts', '/api/word', '/api/today', '/api/paper/leaderboard'];
 self.addEventListener('install', e => {

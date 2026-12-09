@@ -1270,3 +1270,8 @@ html[data-size="big"] #modal .box,html[data-size="big"] .modal-box{font-size:17p
   .fbar{flex-wrap:wrap}.fbar .seg{display:flex;width:100%}.fbar .seg button{flex:1 1 0;min-width:0;padding:0 4px;white-space:nowrap;font-size:12.5px}}
 /* contrast: hint text in boxes uses the theme's faint text colour (the browser default grey was too faint on dark) */
 ::placeholder{color:var(--text-3);opacity:1}
+/* keyboard: skip link (first Tab on every page), and no ring on headings that only receive focus to announce a new page */
+.skip-link{position:fixed;left:12px;top:-64px;z-index:2000;padding:10px 16px;border-radius:var(--r-ctl);background:var(--primary);color:var(--on-primary);font-weight:600;text-decoration:none;box-shadow:var(--shadow)}
+.skip-link:focus{top:12px}
+main h1[tabindex="-1"]:focus,main[tabindex="-1"]:focus,.modal[tabindex="-1"]:focus{outline:none}
+[role=button][tabindex="0"]:focus-visible,.alert[tabindex="0"]:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
