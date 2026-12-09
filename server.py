@@ -34,7 +34,10 @@ CLOUD = HOST not in ("127.0.0.1", "localhost") or bool(PUBLIC_URL)
 SITE_URL = (PUBLIC_URL or os.environ.get("RENDER_EXTERNAL_URL", "") or f"http://localhost:{_arg('--port') or os.environ.get('PORT', '8765')}").rstrip("/")
 # Email (optional): any SMTP provider, e.g. Brevo (free 300/day) or Gmail with an app password.
 SMTP = {k: os.environ.get("SMTP_" + k.upper(), "").strip() for k in ("host", "port", "user", "password", "from")}
-EMAIL_ON = bool(SMTP["host"] and SMTP["from"])
+# Or a web email service (works on hosts that block SMTP, like Render's free plan): BREVO_API_KEY + EMAIL_FROM.
+BREVO_KEY = os.environ.get("BREVO_API_KEY", "").strip()
+EMAIL_FROM = (os.environ.get("EMAIL_FROM", "") or SMTP["from"]).strip()
+EMAIL_ON = bool(EMAIL_FROM and (BREVO_KEY or SMTP["host"]))
 ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
 STARTED = time.time()
 TOASTS_AVAILABLE = os.name == "nt" and not CLOUD
@@ -274,6 +277,18 @@ def _run(sql, args, fetch, returning_id=False):
 
 def q(sql, args=()):
     return _run(sql, args, True)
+
+
+def db_tx(fn):
+    """Run several statements as one all-or-nothing change: fn(cursor, placeholder, is_postgres)."""
+    with db_lock:
+        cur = db.cursor()
+        try:
+            fn(cur, "%s" if PG else "?", PG)
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
 
 
 def x(sql, args=(), returning_id=False):
@@ -695,7 +710,7 @@ def fetch_market(sym):
         "chg_5d": ind.get("chg_5d"), "chg_1m": ind.get("chg_1m"),
         "spark": [round(b["c"], 4) for b in ib],
         "session": {"start": s0, "end": s1, "open": bool(s0 and s1 and s0 <= now < s1)},
-        "updated": now, "error": None,
+        "updated": now, "error": None, "ptime": meta.get("regularMarketTime"),
         "_cross": ind.get("cross"), "_ib": ib, "dividend": div_info,
         "_divs": daily.get("dividends", [])[-3:], "_splits": daily.get("splits", [])[-2:],
         "_day": datetime.fromtimestamp(ib[-1]["t"] if ib else now, timezone.utc).strftime("%Y-%m-%d"),
@@ -1052,14 +1067,34 @@ email_queue = {}      # uid -> [alerts]
 email_last = {}       # uid -> last send time
 
 
-def send_email(to, subject, text, html_body=None):
+def send_email(to, subject, text, html_body=None, attachments=None):
+    if BREVO_KEY:
+        import base64
+        import email.utils
+        name, addr = email.utils.parseaddr(EMAIL_FROM)
+        payload = {"sender": {"name": name or "StockPulse", "email": addr or EMAIL_FROM}, "to": [{"email": to}],
+                   "subject": subject, "textContent": text}
+        if html_body:
+            payload["htmlContent"] = html_body
+        if attachments:
+            payload["attachment"] = [{"name": n, "content": base64.b64encode(b).decode()} for n, b in attachments]
+        req = urllib.request.Request("https://api.brevo.com/v3/smtp/email", data=json.dumps(payload).encode(), method="POST",
+                                     headers={"api-key": BREVO_KEY, "Content-Type": "application/json", "Accept": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                r.read()
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(f"Brevo {e.code}: {e.read()[:200].decode('utf-8', 'replace')}")
+        return
     import smtplib, ssl
     from email.message import EmailMessage
     msg = EmailMessage()
-    msg["From"], msg["To"], msg["Subject"] = SMTP["from"], to, subject
+    msg["From"], msg["To"], msg["Subject"] = EMAIL_FROM, to, subject
     msg.set_content(text)
     if html_body:
         msg.add_alternative(html_body, subtype="html")
+    for n, b in attachments or []:
+        msg.add_attachment(b, maintype="application", subtype="gzip", filename=n)
     port = int(SMTP["port"] or 587)
     ctx = ssl.create_default_context()
     if port == 465:
@@ -1073,6 +1108,22 @@ def send_email(to, subject, text, html_body=None):
         s.send_message(msg)
     finally:
         s.quit()
+
+
+def send_welcome(to, name):
+    first = (name or "").split(" ")[0][:30] or "there"
+    inner = (f"<p>Hi {html_escape(first)}, welcome to StockPulse.</p>"
+             "<p>Three things to try first:</p><ol style='padding-left:18px;line-height:1.6'>"
+             "<li>Add a few stocks to your watchlist.</li><li>Set a price alert so we can tell you when it moves.</li>"
+             "<li>Try practice trading with pretend money, and invite friends to a league.</li></ol>"
+             f'<p><a href="{SITE_URL}" style="display:inline-block;background:#2F6FDB;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Open StockPulse</a></p>')
+    send_email(to, "Welcome to StockPulse", f"Hi {first}, welcome to StockPulse.\n\nAdd a few stocks, set a price alert, and try practice trading.\n{SITE_URL}",
+               email_shell("Welcome to StockPulse", inner))
+
+
+def html_escape(s):
+    import html as H
+    return H.escape(str(s))
 
 
 def email_shell(title, inner):
@@ -1227,7 +1278,9 @@ def deliver(uid, a, s, urgent):
     if s.get("ntfy_topic"):
         threading.Thread(target=ntfy_push, args=(s["ntfy_topic"], a["title"], a["body"], a["level"]), daemon=True).start()
     tg_notify(uid, a["title"], a["body"])
-    push_user(uid, a["title"], a["body"], url="/" if a.get("symbol") in (None, "", "TEST", "DIGEST", "PORTFOLIO", "WEEKLY", "ECON") else "/?open=" + urllib.parse.quote(a["symbol"]),
+    push_user(uid, a["title"], a["body"], url="/" if a.get("symbol") in (None, "", "TEST", "DIGEST", "PORTFOLIO", "WEEKLY", "ECON", "SECURITY", "SYSTEM")
+              else "/#/friends" if a.get("symbol") == "PAPER" and re.search(r"gift|invited you|league|as a friend", str(a.get("title", "")), re.I)
+              else "/paper" if a.get("symbol") == "PAPER" else "/?open=" + urllib.parse.quote(a["symbol"]),
               tag=a.get("kind"), urgent=urgent)
     mode = s.get("email_alerts", "urgent")
     if EMAIL_ON and a.get("kind") != "test" and (mode == "all" or (mode == "urgent" and urgent)):
@@ -1852,7 +1905,8 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("inde
           "/more.js": ("more.js", "text/javascript; charset=utf-8"), "/more2.js": ("more2.js", "text/javascript; charset=utf-8"),
           "/coach.js": ("coach.js", "text/javascript; charset=utf-8"),
           "/social.js": ("social.js", "text/javascript; charset=utf-8"),
-          "/friends.js": ("friends.js", "text/javascript; charset=utf-8")}
+          "/friends.js": ("friends.js", "text/javascript; charset=utf-8"),
+          "/pro.js": ("pro.js", "text/javascript; charset=utf-8")}
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
        "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://s.yimg.com; connect-src 'self'; worker-src 'self'; "
        "manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://accounts.google.com; object-src 'none'")
@@ -1922,9 +1976,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def body(self):
+    def body(self, limit=100_000):
         n = int(self.headers.get("Content-Length") or 0)
-        if not n or n > 100_000:
+        if not n or n > limit:
             return {}
         try:
             return json.loads(self.rfile.read(n))
@@ -2154,6 +2208,24 @@ class Handler(BaseHTTPRequestHandler):
                 if not is_admin(u):
                     return self.send_json({"error": "Only the site owner can see this"}, 403)
                 return self.send_json(admin_stats())
+            if path in ("/api/admin/backup", "/api/admin/backup/status", "/api/admin/log"):
+                if not is_admin(u):
+                    return self.send_json({"error": "Only the site owner can see this"}, 403)
+                if path == "/api/admin/log":
+                    return self.send_json(ops.admin_log())
+                if path == "/api/admin/backup/status":
+                    return self.send_json(ops.backup_status())
+                raw = ops.make_backup(secrets_too=True)
+                ops.log_admin(u, path, extra="Downloaded a full backup")
+                kv_set("backup_last", json.dumps({"ts": time.time(), "size": len(raw), "how": "download"}))
+                self.send_response(200)
+                self.send_header("Content-Type", "application/gzip")
+                self.send_header("Content-Disposition", f'attachment; filename="{ops.backup_name()}"')
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(raw)
+                return
             if path == "/api/admin/paper" or path.startswith("/api/admin/paper/"):
                 if not is_admin(u):
                     return self.send_json({"error": "Only the site owner can see this"}, 403)
@@ -2233,6 +2305,21 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"error": "Bad request"}, 403)
         if self.limited():
             return
+        if path == "/api/admin/restore":   # big upload: check it's the owner before reading it
+            u = self.user()
+            if not is_admin(u):
+                return self.send_json({"error": "Only the site owner can do this"}, 403)
+            data = self.body(60_000_000)
+            try:
+                body, code = ops.restore(data)
+            except Exception as e:
+                traceback.print_exc()
+                return self.send_json({"error": f"Restore failed, nothing was changed: {str(e)[:160]}"}, 500)
+            if code == 200:
+                ops.log_admin(u, path, extra=f"Restored the site from a backup ({body['users']} accounts)")
+                if CLOUD:   # start fresh so nothing old stays in memory; Render brings the site back in a few seconds
+                    threading.Timer(3, lambda: os._exit(3)).start()
+            return self.send_json(body, code)
         data = self.body()
         try:
             if path.startswith("/api/auth/"):
@@ -2288,6 +2375,8 @@ class Handler(BaseHTTPRequestHandler):
                 migrate_legacy(uid)
             token, age = new_session(uid, self.headers.get("User-Agent"), True)
             wake.set()
+            if EMAIL_ON:
+                threading.Thread(target=lambda: _safe(lambda: send_welcome(email, name)), daemon=True).start()
             return self.send_json({"user": me_payload(user_from_token(token))}, cookie=self.cookie(token, age))
         if path == "/api/auth/login":
             email = str(data.get("email", "")).strip().lower()
@@ -2410,11 +2499,22 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(body, code)
         if path.startswith("/api/comments/"):
             body, code = social.comments_post(u, path, data)
+            if code == 200 and path in ("/api/comments/delete", "/api/comments/approve") and is_admin(u):
+                ops.log_admin(u, path, data)
             return self.send_json(body, code)
         if path in ("/api/admin/ban", "/api/admin/feature"):
             if not is_admin(u):
                 return self.send_json({"error": "Only the site owner can do this"}, 403)
             body, code = social.admin_ban(u, data) if path == "/api/admin/ban" else social.admin_set_feature(data)
+            if code == 200:
+                ops.log_admin(u, path, data)
+            return self.send_json(body, code)
+        if path in ("/api/admin/backup/email", "/api/admin/email/test"):
+            if not is_admin(u):
+                return self.send_json({"error": "Only the site owner can do this"}, 403)
+            body, code = ops.email_backup(force=True) if path == "/api/admin/backup/email" else ops.send_test(u)
+            if code == 200:
+                ops.log_admin(u, path, extra="Emailed a backup to the owner" if path == "/api/admin/backup/email" else "Sent a test email")
             return self.send_json(body, code)
         if path.startswith("/api/paper/") and not social.feature_on("paper"):
             return self.send_json({"error": social.OFF_MSG["paper"]}, 503)
@@ -2559,6 +2659,8 @@ class Handler(BaseHTTPRequestHandler):
             if not is_admin(u):
                 return self.send_json({"error": "Only the site owner can do this"}, 403)
             body, code = extras.set_announce(data)
+            if code == 200:
+                ops.log_admin(u, path, data)
             return self.send_json(body, code)
         if path == "/api/alerts/snooze":
             body, code = extras.snooze_alert(uid, data)
@@ -2567,11 +2669,15 @@ class Handler(BaseHTTPRequestHandler):
             if not is_admin(u):
                 return self.send_json({"error": "Only the site owner can do this"}, 403)
             body, code = extras.admin_paper_gift(data)
+            if code == 200:
+                ops.log_admin(u, path, data)
             return self.send_json(body, code)
         if path == "/api/admin/paper/money":
             if not is_admin(u):
                 return self.send_json({"error": "Only the site owner can do this"}, 403)
             body, code = extras.admin_paper_money(data)
+            if code == 200:
+                ops.log_admin(u, path, data)
             return self.send_json(body, code)
         if path.startswith("/api/paper/"):
             body, code = paper_post(uid, path, data)
@@ -2898,6 +3004,8 @@ import options
 options.setup(globals())
 import friends
 friends.setup(globals())
+import ops
+ops.setup(globals())
 
 
 def main():

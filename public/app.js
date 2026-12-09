@@ -367,6 +367,15 @@ function connect() {
     try { const r = await fetch('/api/auth/me'); if (r.status === 401) { closeStream(); signedOut(); } } catch {}
   };
 }
+/* where an alert goes when clicked: stock alerts open the stock, the rest open their page */
+function alertGo(sym, text) {
+  if (!sym || ['TEST', 'DIGEST'].includes(sym)) return;
+  const t = String(text || '');
+  if (sym === 'PAPER') { if (/gift|invited you|league|as a friend/i.test(t)) go('friends'); else location.href = '/paper'; return; }
+  const page = { SECURITY: 'account', SYSTEM: null, PORTFOLIO: 'portfolio', WEEKLY: 'tools', ECON: 'markets/econ' };
+  if (sym in page) { if (sym === 'SYSTEM') location.href = '/admin'; else location.hash = '#/' + page[sym]; return; }
+  openDrawer(sym);
+}
 function closeStream() { if (es) { es.close(); es = null; } }
 
 /* ================================================================ VIEWS */
@@ -542,7 +551,7 @@ function paintWatchlist() {
 let wlBound = false;
 function bindWatchlist() {
   $$('[data-open]').forEach(el => { el.onclick = () => openDrawer(el.dataset.open); el.onkeydown = e => { if (e.key === 'Enter') openDrawer(el.dataset.open); }; });
-  $$('#railAlerts .alert').forEach(el => el.onclick = () => !['TEST', 'DIGEST'].includes(el.dataset.sym) && openDrawer(el.dataset.sym));
+  $$('#railAlerts .alert').forEach(el => el.onclick = () => alertGo(el.dataset.sym, el.textContent));
   $$('.thead [data-sort]').forEach(h => h.onclick = () => { if (sortKey === h.dataset.sort) sortDir *= -1; else { sortKey = h.dataset.sort; sortDir = h.dataset.sort === 'sym' ? 1 : -1; } store.set('sp_sort', sortKey); paintWatchlist(); });
   const rb = $('#refreshBtn'); if (rb) rb.onclick = () => { api('/api/refresh', { body: {} }); toast({ title: 'Refreshing prices…', level: 'info' }); };
   const sb = $('#shareBtn'); if (sb) sb.onclick = shareList;
@@ -732,7 +741,7 @@ function paintAlerts() {
   const list = ALERTS.filter(a => alertFilter === 'all' || a.level === alertFilter || a.kind === alertFilter);
   $('#alertSub').textContent = `Everything StockPulse noticed about your stocks · ${ALERTS.length} saved · ${S.unread} unread`;
   $('#alertList').innerHTML = list.length ? list.map(alertItem).join('') : `<div class="empty">${icon('bell', 'style="width:28px;height:28px;color:var(--text-3)"')}<h3>No alerts here yet</h3>They show up here, and as notifications, the moment something happens.</div>`;
-  $$('#alertList .alert').forEach(el => el.onclick = () => !['TEST', 'DIGEST'].includes(el.dataset.sym) && openDrawer(el.dataset.sym));
+  $$('#alertList .alert').forEach(el => el.onclick = e => { if (!e.target.closest('button,a')) alertGo(el.dataset.sym, el.textContent); });
 }
 async function loadAlerts() { try { ALERTS = await api('/api/alerts'); } catch {} if (route === 'alerts') paintAlerts(); else if (route === 'watchlist' && $('#railAlerts')) paintWatchlist(); }
 function onAlert(a) {
@@ -749,7 +758,7 @@ function notifyHere(a) {
   if (soundOn) beep(a.level);
   // with background push on, the service worker already shows the system notification
   if (!PUSH_SUB && deviceNotif && 'Notification' in window && Notification.permission === 'granted' && document.hidden) {
-    try { const n = new Notification(a.title, { body: a.body, icon: '/icon-192.png', tag: a.id }); n.onclick = () => { focus(); if (!['TEST', 'DIGEST'].includes(a.symbol)) openDrawer(a.symbol); }; } catch {}
+    try { const n = new Notification(a.title, { body: a.body, icon: '/icon-192.png', tag: a.id }); n.onclick = () => { focus(); alertGo(a.symbol, a.title); }; } catch {}
   }
 }
 
@@ -1617,6 +1626,8 @@ async function renderStatus() {
 setInterval(() => { if (S && route === 'watchlist' && $('#upd')) $('#upd').textContent = `Prices updated ${ago(S.last_poll)}`; }, 15000);
 (async () => {
   if (location.pathname === '/status') { renderStatus(); setInterval(renderStatus, 30000); return; }
+  // wait until every script on the page has loaded, so their add-ons are in place before the first screen is drawn
+  if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
   try { CFG = { ...CFG, ...(await (await fetch('/api/auth/config')).json()) }; } catch {}
   const reset = PARAMS.get('reset');
   if (reset) return renderReset(reset);

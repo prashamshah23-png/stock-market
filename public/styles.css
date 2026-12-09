@@ -1078,3 +1078,13 @@ html[data-size="big"] #modal .box,html[data-size="big"] .modal-box{font-size:17p
 .tabs .count{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--signal);color:#1A1205;font-size:11px;font-weight:700;display:inline-grid;place-items:center}
 .tabs .count.hidden{display:none}
 #gKind button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px}#gKind svg.i{width:15px;height:15px}
+
+/* ---------- owner tools: backups, email, activity */
+.bk-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.bk-acts{display:flex;gap:8px;flex-wrap:wrap}
+.alog{display:flex;flex-direction:column}
+.alog-i{display:grid;grid-template-columns:130px 1fr auto;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:14px;align-items:baseline}
+.alog-i:first-child{border-top:none}
+.dsrc{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;line-height:1.5}
+.dsrc svg.i{width:14px;height:14px;flex:none}
+@media (max-width:700px){.bk-grid{grid-template-columns:1fr}.alog-i{grid-template-columns:1fr}.alog-i span:last-child{display:none}}
