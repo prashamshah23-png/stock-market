@@ -1129,3 +1129,39 @@ html[data-size="big"] #modal .box,html[data-size="big"] .modal-box{font-size:17p
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media (prefers-reduced-motion:reduce){.skel{animation:none}}
 @media (max-width:600px){.start{padding:14px}.start-l{grid-template-columns:1fr}}
+
+/* buy ratings */
+.rbadge{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap;letter-spacing:.01em}
+.rbadge svg.i{width:13px;height:13px;stroke-width:2.6}
+.rbadge.sb{background:var(--up);color:var(--on-primary)}
+.rbadge.b{background:var(--up-fill);color:var(--up);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--up) 45%,transparent)}
+.rbadge.w{background:var(--signal-fill);color:var(--signal)}
+.pick-top .rbadge{margin-right:2px}
+
+/* invite links, seasons, past winners, trophy cabinet */
+.flink{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.flink .input{flex:1 1 100%;min-width:0;font-size:13px;height:36px}
+.flink-wrap{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.fseason{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.fseason svg.i{width:16px;height:16px;flex:none}
+.fhist{border-top:1px solid var(--line);padding:0 16px}
+.fhist summary{cursor:pointer;padding:12px 0;font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px;list-style:none}
+.fhist summary::-webkit-details-marker{display:none}
+.fhist summary svg.i{width:16px;height:16px}
+.fh-row{display:grid;grid-template-columns:170px 1fr;gap:12px;padding:8px 0;border-top:1px solid var(--line);align-items:center}
+.fh-pod{display:flex;flex-wrap:wrap;gap:6px 16px}
+.fh-p{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.medal{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none}
+.medal svg.i{width:18px;height:18px}
+.medal.sm{width:20px;height:20px;font-size:11px;font-weight:700}
+.medal.gold{background:#F5C542;color:#3A2A00}
+.medal.silver{background:#C9D1DA;color:#1E2530}
+.medal.bronze{background:#D69462;color:#2A1405}
+.tcab{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:16px}
+.tcount{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
+.tcount b{font-size:22px;line-height:1}
+.tlist{display:flex;flex-direction:column}
+.titem{display:flex;align-items:center;gap:14px;padding:12px 16px;border-top:1px solid var(--line)}
+.titem:first-child{border-top:none}
+.tmain{flex:1;min-width:0}
+@media (max-width:600px){.fh-row{grid-template-columns:1fr;gap:4px}.tcab{grid-template-columns:repeat(3,1fr);gap:8px;padding:12px}.tcount{flex-direction:column;text-align:center;gap:6px;padding:10px}}

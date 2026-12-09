@@ -208,7 +208,7 @@ def friends_post(u, path, data):
             S["set_cfg"](uid, a)
             S["set_cfg"](fid, b)
         S["fire"](fid, f"friend|{uid}", "PAPER", "paper", f"{_first(u['name'])} added you as a friend",
-                  "You can now see each other's practice-trading results under Challenges.", "info")
+                  "You can now send each other practice gifts and compete in leagues on the Friends page.", "info")
         return friends_get(uid), 200
     if path == "/api/friends/remove":
         try:

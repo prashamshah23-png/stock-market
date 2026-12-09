@@ -362,28 +362,30 @@ async function loadAdminPaperUser(id) {
 /* ================================================================ Ideas → Top 10 picks */
 let ideasTab = store.get('sp_ideas_tab', 'picks'), PICKS = {}, picksBusy = {};
 const riskLabel = r => r <= 3 ? ['Low risk', 'up'] : r <= 6 ? ['Medium risk', 'signal'] : ['High risk', 'down'];
-const scoreLabel = s => s >= 8 ? 'Strong signals' : s >= 6.5 ? 'Mostly positive' : s >= 5 ? 'Mixed' : 'Weak';
+const pickRating = p => p.rating || (p.score >= 8.5 && p.risk <= 6 ? 'Strong buy' : p.score >= 6.5 ? 'Buy' : 'Watch');
+const rateBadge = r => `<span class="rbadge ${r === 'Strong buy' ? 'sb' : r === 'Buy' ? 'b' : 'w'}">${r === 'Watch' ? '' : icon('up')}${esc(r)}</span>`;
 function picksHtml() {
   const mk = S.market_code, d = PICKS[mk];
   if (mk === 'FX') return `<div class="empty">Top picks cover stocks, crypto and commodities. Switch market above.</div>`;
   if (!d) return `<div class="empty">Loading…</div>`;
-  if (!d.building && !d.picks.length) return `<div class="empty"><h3>Nothing scores well in ${esc(S.market_name)} right now</h3><p>None of the ${d.checked} checked reach 5 out of 10, so there's no list until things improve. Checked ${ago(d.built)}.</p></div>`;
+  if (!d.building && !d.picks.length) return `<div class="empty"><h3>No buy ratings in ${esc(S.market_name)} right now</h3><p>None of the ${d.checked} checked reach 5 out of 10, so there's nothing to rate until things improve. Checked ${ago(d.built)}.</p></div>`;
   if (d.building) return `<div class="empty"><h3>Analysing ${esc(S.market_name)}…</h3><p>Checking a year of prices, trends, risk and recent news for every stock. This takes a minute or two the first time.</p></div>`;
   const inWl = new Set(S.watchlist.map(w => w.symbol));
-  return `<div class="picks-head"><div><b>Top 10 for ${esc(S.market_name)}</b><span class="t3 small">Updated ${ago(d.built)} · ${d.open === false ? 'market closed · next update after it opens' : 'next update ' + new Date(d.next * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${d.checked} checked</span></div>
-      <button class="linkbtn small" id="howScore">How the score works</button></div>
+  const nb = d.picks.filter(p => pickRating(p) !== 'Watch').length;
+  return `<div class="picks-head"><div><b>${nb ? `${nb} buy rating${nb > 1 ? 's' : ''} in ${esc(S.market_name)}` : `Best rated in ${esc(S.market_name)}`}</b><span class="t3 small">Updated ${ago(d.built)} · ${d.open === false ? 'market closed · next update after it opens' : 'next update ' + new Date(d.next * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${d.checked} checked</span></div>
+      <button class="linkbtn small" id="howScore">How ratings work</button></div>
     ${d.picks.length < 10 ? `<p class="t2 small" style="margin-top:0">Only ${d.picks.length} of ${d.checked} score 5 or more out of 10 right now, so the list is shorter than 10.</p>` : ''}<div class="picks">${d.picks.map(p => { const [rl, rc] = riskLabel(p.risk);
       const mv = p.prev_rank == null ? '<span class="chip up">New</span>' : p.prev_rank > p.rank ? `<span class="up small">▲ ${p.prev_rank - p.rank}</span>` : p.prev_rank < p.rank ? `<span class="down small">▼ ${p.rank - p.prev_rank}</span>` : '';
       return `<article class="pick"><div class="pick-rank">${p.rank}</div>
-        <div class="pick-main"><div class="pick-top"><button class="linkbtn" data-open="${esc(p.symbol)}"><b class="mono">${esc(label(p.symbol))}</b></button><span class="t3 small">${esc(p.name)}</span>${mv}</div>
+        <div class="pick-main"><div class="pick-top">${rateBadge(pickRating(p))}<button class="linkbtn" data-open="${esc(p.symbol)}"><b class="mono">${esc(label(p.symbol))}</b></button><span class="t3 small">${esc(p.name)}</span>${mv}</div>
           <div class="pick-nums"><span class="num">${money(p.price, 2, p.currency)}</span><span class="${dir(p.r1y)} small">1 yr ${pct(p.r1y)}</span><span class="${dir(p.r1m)} small">1 mo ${pct(p.r1m)}</span></div>
           <ul class="pick-why">${p.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>
           <div class="pick-inv">${icon('briefcase')}<span>${esc(p.invest.note)}</span></div></div>
-        <div class="pick-scores"><div class="pscore" style="--p:${p.score * 10}%"><b class="num">${p.score.toFixed(1)}</b><span>/10</span></div><div class="small t2">${scoreLabel(p.score)}</div>
+        <div class="pick-scores"><div class="pscore" style="--p:${p.score * 10}%"><b class="num">${p.score.toFixed(1)}</b><span>/10</span></div><div class="small t2">${pickRating(p)}</div>
           <div class="prisk ${rc}"><span>${rl}</span><b class="num">${p.risk}/10</b></div>
           <div class="pick-acts">${inWl.has(p.symbol) ? '<span class="t3 small">Watching</span>' : `<button class="btn sm" data-add="${esc(p.symbol)}">${icon('plus')}Watch</button>`}${S.market_code !== 'COMMOD' ? `<a class="btn sm quiet" href="/paper#/trade/${encodeURIComponent(p.symbol)}">Practice</a>` : ''}</div></div></article>`; }).join('')}</div>
     ${d.dropped && d.dropped.length ? `<p class="note">Dropped out since last time: ${d.dropped.map(s => esc(label(s))).join(', ')}.</p>` : ''}
-    <p class="note"><b>Not financial advice.</b> These lists are made automatically by a fixed scoring formula from past prices, trends, risk and headlines. Past performance doesn't predict the future, and any of these can fall. Do your own research, and consider practising first in Practice trading.</p>`;
+    <p class="note"><b>Automated rating, not personal advice.</b> Ratings come from a fixed formula applied to past prices, trends, risk and headlines, the same for everyone. They can be wrong and any stock can fall, so check the risk score and invest only what you can afford to lose. StockPulse isn't a SEBI-registered adviser. <a href="/disclaimer">Disclaimer</a></p>`;
 }
 async function loadPicks(force) {
   const mk = S.market_code; if (mk === 'FX' || picksBusy[mk]) return;
@@ -395,21 +397,22 @@ async function loadPicks(force) {
   if (PICKS[mk] && PICKS[mk].building) setTimeout(() => route === 'opportunities' && loadPicks(true), 20000);
 }
 function scoreHelp() {
-  modal(`<h2>How the Top 10 is chosen</h2><p class="t2">Every hour while the market is open, StockPulse re-checks every big stock in the market against the same rules, using the latest prices and headlines:</p>
+  modal(`<h2>How buy ratings work</h2><p class="t2">Every hour while the market is open, StockPulse re-checks every big stock in the market against the same rules, using the latest prices and headlines, and gives each a score out of 10:</p>
     <ul class="t2" style="line-height:1.7;padding-left:18px"><li><b>Trend (up to 3 points):</b> is the price above its 50- and 200-day averages?</li><li><b>Growth (up to 2.5):</b> how much it rose over 6 months and a year.</li>
     <li><b>Steadiness (up to 1.5):</b> growth compared with how much the price swings.</li><li><b>Entry point (±1):</b> a calm dip in an uptrend scores higher; a very fast rise scores lower.</li>
     <li><b>News (±1):</b> positive vs negative recent headlines.</li><li><b>Extras:</b> analysts' average view (+0.5), very high P/E or losses (−0.5), very jumpy or big recent falls (down to −1.5).</li></ul>
-    <p class="t2"><b>Risk (1–10)</b> comes from how much the price swung and how far it fell from a peak over the past year. 1–3 is low, 4–6 medium, 7–10 high.</p>
-    <p class="t3 small">It's a formula, not a person, and it can't see the future. Use it to find stocks worth researching, not as a reason to buy.</p>
+    <p class="t2"><b>Rating:</b> ${rateBadge('Strong buy')} 8.5 or more with a risk of 6 or less · ${rateBadge('Buy')} 6.5 or more · ${rateBadge('Watch')} 5 to 6.4. Stocks below 5 aren't listed.</p>
+    <p class="t2"><b>Risk (1–10)</b> comes from how much the price swung and how far it fell from a peak over the past year. 1–3 is low, 4–6 medium, 7–10 high. A Strong buy with high risk can still swing a lot.</p>
+    <p class="t3 small">It's a formula, not a person, and it can't see the future or your situation. Automated rating, not personal advice.</p>
     <div class="acts"><button class="btn primary" data-act="close">Got it</button></div>`);
 }
 { const _ov = window.opportunitiesView, _bo = window.bindOpps;
   window.opportunitiesView = function () {
     const base = _ov(), mk = S.market_code;
     const closed = S.market && !S.market.open ? `<div class="banner">${icon('calendar')}<span>The ${esc(S.market_name)} market is closed${S.market.next_change ? ` until ${new Date(S.market.next_change * 1000).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}, so prices and patterns won't change until it opens. Patterns use daily closing prices, so they mostly change once a day.</span></div>` : '';
-    const tabs = `<div class="tabs" id="iTabs"><button data-it="picks" class="${ideasTab === 'picks' ? 'on' : ''}">${icon('target')}Top 10 picks</button><button data-it="patterns" class="${ideasTab === 'patterns' ? 'on' : ''}">${icon('activity')}Today's patterns</button></div>`;
+    const tabs = `<div class="tabs" id="iTabs"><button data-it="picks" class="${ideasTab === 'picks' ? 'on' : ''}">${icon('target')}Buy ratings</button><button data-it="patterns" class="${ideasTab === 'patterns' ? 'on' : ''}">${icon('activity')}Today's buy signals</button></div>`;
     if (ideasTab === 'picks') {
-      const head = base.split('<section class="panel">')[0];
+      const head = base.split('<section class="panel">')[0].replace(/<div class="sub">[\s\S]*?<\/div><\/div>/, `<div class="sub">The stocks StockPulse rates as a buy right now, scored out of 10 every hour. Automated rating, not personal advice.</div></div>`);
       return head + tabs + picksHtml();
     }
     return base.replace('<section class="panel">', tabs + closed + '<section class="panel">');

@@ -20,6 +20,8 @@ GIFTS_PER_DAY = 10
 
 def setup(g):
     S.update(g)
+    import threading
+    threading.Thread(target=_recap_loop, daemon=True, name="recaps").start()
 
 
 def _name(uid):
@@ -138,7 +140,8 @@ def league_view(lg, uid):
         boards[cur] = {"rows": rows, "champs": champs}
     n = len(lg["members"])
     return {"code": lg["code"], "name": lg["name"], "mine": lg["owner"] == uid, "members": n, "active": n >= MIN_LEAGUE,
-            "need": max(0, MIN_LEAGUE - n), "cur": lg.get("cur") or "USD", "boards": boards,
+            "need": max(0, MIN_LEAGUE - n), "cur": lg.get("cur") or "USD", "boards": boards, "season": season_info(),
+            "hist": [h for h in _hist(lg["code"]) if h.get("podium")][:12],
             "invited": [{"id": i, "name": _name(i)} for i in (lg.get("invited") or [])[:30]]}
 
 
@@ -162,7 +165,7 @@ def hub(uid):
             "cash": {cur: round(extras._free_cash(p[cur]), 2) for cur in extras.PAPER_START},
             "holdings": {cur: [{"symbol": s, "qty": ps["qty"], "name": ps.get("name") or s} for s, ps in p[cur]["pos"].items() if ps["qty"] > 0]
                          for cur in extras.PAPER_START},
-            "max_gift": {cur: extras.PAPER_START[cur] * MAX_GIFT_SHARE for cur in extras.PAPER_START}}
+            "max_gift": {cur: extras.PAPER_START[cur] * MAX_GIFT_SHARE for cur in extras.PAPER_START}, "trophies": trophies(uid)}
 
 
 def unread(uid):
@@ -457,3 +460,260 @@ def _leave(u, data):
     if code != 200:
         return body, code
     return "You left the league."
+
+
+# ------------------------------------------------------------------ invite links (/join/FRIENDCODE or /join/FRIENDCODE/LEAGUECODE)
+def _clean(code, n):
+    return re.sub(r"[^A-Z0-9]", "", str(code or "").upper())[:n]
+
+
+def join_info(fcode, lcode=""):
+    fcode, lcode = _clean(fcode, 6), _clean(lcode, 8)
+    fid = S["kv_get"](f"fcode_r|{fcode}") if len(fcode) == 6 else None
+    if not fid:
+        return None
+    fid = int(fid)
+    out = {"code": fcode, "name": _name(fid)}
+    lg = _league(lcode) if lcode else None
+    if lg and fid in lg["members"]:
+        out["league"] = {"code": lg["code"], "name": lg["name"], "members": len(lg["members"])}
+    return out
+
+
+def join_page(path):
+    """The app page, with a link preview that says who sent the invite."""
+    import html as _html
+    import os as _os
+    parts = [p for p in path.split("/") if p][1:3]
+    info = join_info(*(parts + ["", ""])[:2]) if parts else None
+    with open(_os.path.join(S["PUBLIC"], "index.html"), encoding="utf-8") as f:
+        page = f.read().replace("%SITE_URL%", S["SITE_URL"])
+    if info:
+        lg = info.get("league")
+        title = f"{info['name']} invited you to {'the league ' + lg['name'] + ' on ' if lg else ''}StockPulse"
+        desc = ("Join their practice-trading league and see who grows their pretend money the most each week. Free."
+                if lg else "Become friends on StockPulse: stock alerts, practice trading with pretend money, and leagues with friends. Free.")
+        t, d = _html.escape(title, quote=True), _html.escape(desc, quote=True)
+        page = re.sub(r'(<meta property="og:title" content=")[^"]*', lambda m: m.group(1) + t, page, count=1)
+        page = re.sub(r'(<meta property="og:description" content=")[^"]*', lambda m: m.group(1) + d, page, count=1)
+        page = re.sub(r"<title>[^<]*</title>", lambda m: f"<title>{t}</title>", page, count=1)
+    return page.replace("<head>", '<head>\n<meta name="robots" content="noindex">', 1)
+
+
+def join_accept(u, data):
+    info = join_info(data.get("code"), data.get("league"))
+    if not info:
+        return {"error": "That invite link isn't valid any more. Ask your friend for a new one."}, 404
+    uid, fid = u["id"], int(S["kv_get"](f"fcode_r|{info['code']}"))
+    if fid == uid:
+        return {"own": True, "name": info["name"]}, 200
+    out = {"name": info["name"]}
+    if _are_friends(uid, fid):
+        out["already"] = True
+    else:
+        body, code = social.friends_post(u, "/api/friends/add", {"code": info["code"]})
+        if code == 200:
+            out["added"] = True
+        else:
+            out["friend_error"] = body.get("error")
+    lgi = info.get("league")
+    if lgi:
+        lg = _league(lgi["code"])
+        if lg and uid in lg["members"]:
+            out["league"] = lgi["name"]
+        else:
+            body, code = extras.league_post(uid, "/api/paper/league/join", {"code": lgi["code"]})
+            if code == 200:
+                out["league"] = lgi["name"]
+                lg = _league(lgi["code"])
+                if lg:
+                    if uid in (lg.get("invited") or []):
+                        lg["invited"].remove(uid)
+                        _save_league(lg)
+                    S["fire"](fid, f"ljoin|{lg['code']}|{uid}", "PAPER", "paper", f"{_name(uid)} joined your league {lg['name']}",
+                              f"They used your invite link. {lg['name']} now has {len(lg['members'])} people"
+                              + (", so the competition is on." if len(lg["members"]) >= MIN_LEAGUE else "."), "info")
+            else:
+                out["league_error"] = body.get("error")
+    return out, 200
+
+
+# ------------------------------------------------------------------ seasons, Monday recaps and the trophy cabinet
+PLACE = {1: "Gold", 2: "Silver", 3: "Bronze"}
+
+
+def _ord(n):
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def period_label(kind, pid):
+    try:
+        if kind == "week":
+            y, w = pid.split("-W")
+            d = datetime.fromisocalendar(int(y), int(w), 1)
+            return f"the week of {d.day} {d.strftime('%b')}"
+        if kind == "month":
+            return datetime.strptime(pid, "%Y-%m").strftime("%B %Y")
+    except Exception:
+        pass
+    return str(pid)
+
+
+def _period_ret(a, kind, pid):
+    last = a.get("last_" + kind) or {}
+    if last.get("id") == pid:
+        return last.get("ret")
+    cur = a.get(kind) or {}   # this account hasn't rolled over to the new period yet
+    if cur.get("id") == pid and cur.get("start") and a.get("last_value"):
+        return round((a["last_value"] / cur["start"] - 1) * 100, 2)
+    return None
+
+
+def _ranking(lg, kind, pid):
+    cur = lg.get("cur") or "USD"
+    rows = []
+    for mid in lg["members"][:50]:
+        r = (S["q"]("SELECT config FROM users WHERE id=?", (mid,)) or [None])[0]
+        if not r:
+            continue
+        try:
+            a = (json.loads(r["config"]).get("paper") or {}).get(cur) or {}
+        except Exception:
+            continue
+        if not a.get("trades"):
+            continue   # only people who have made at least one practice trade are ranked
+        ret = _period_ret(a, kind, pid)
+        if ret is not None:
+            rows.append({"id": mid, "name": _name(mid), "ret": ret})
+    rows.sort(key=lambda x: -x["ret"])
+    return rows, cur
+
+
+def _hist(code):
+    try:
+        return json.loads(S["kv_get"]("league_hist|" + code) or "[]")
+    except Exception:
+        return []
+
+
+def add_trophy(uid, t):
+    with extras.cfg_lock:
+        try:
+            items = json.loads(S["kv_get"](f"trophies|{uid}") or "[]")
+        except Exception:
+            items = []
+        if any(x.get("kind") == t["kind"] and x.get("period") == t["period"] and x.get("league") == t.get("league") for x in items):
+            return
+        items.insert(0, t)
+        S["kv_set"](f"trophies|{uid}", json.dumps(items[:200]))
+
+
+def trophies(uid):
+    try:
+        items = json.loads(S["kv_get"](f"trophies|{uid}") or "[]")
+    except Exception:
+        items = []
+    p = extras._paper(S["get_cfg"](uid))
+    for aw in p.get("awards") or []:   # the everyone-vs-everyone challenge winners
+        kind = "week" if aw.get("id") == "weekly_winner" else "month" if aw.get("id") == "monthly_champion" else None
+        pid = aw.get("week") if kind == "week" else aw.get("month")
+        if kind and pid:
+            items.append({"kind": kind, "place": 1, "league": None, "league_name": "Everyone's challenge", "period": pid,
+                          "label": period_label(kind, pid), "ret": aw.get("ret"), "cur": aw.get("account") or "USD", "global": True})
+    for t in items:
+        t.setdefault("label", period_label(t["kind"], t["period"]))
+    items.sort(key=lambda t: str(t.get("period")), reverse=True)
+    counts = {k: sum(1 for t in items if t.get("place") == n) for n, k in ((1, "gold"), (2, "silver"), (3, "bronze"))}
+    return {"items": items[:100], "counts": counts}
+
+
+def _close_period(lg, kind, pid):
+    hist = _hist(lg["code"])
+    if any(h.get("kind") == kind and h.get("period") == pid for h in hist):
+        return False
+    rows, cur = _ranking(lg, kind, pid)
+    if len(rows) < MIN_LEAGUE:
+        return False
+    label, pod, win = period_label(kind, pid), rows[:min(3, len(rows) - 1)], rows[0]   # last place never gets a medal
+    hist.insert(0, {"kind": kind, "period": pid, "label": label, "cur": cur, "n": len(rows), "ts": time.time(),
+                    "podium": [{"id": p["id"], "name": p["name"], "ret": p["ret"]} for p in pod]})
+    S["kv_set"]("league_hist|" + lg["code"], json.dumps(hist[:80]))
+    for i, p in enumerate(pod):
+        add_trophy(p["id"], {"kind": kind, "place": i + 1, "league": lg["code"], "league_name": lg["name"], "period": pid,
+                             "label": label, "ret": p["ret"], "cur": cur, "n": len(rows), "ts": time.time()})
+    nxt = {"week": " A new week has started. Good luck!", "month": " A new season has started.", "year": " A new year has started."}[kind]
+    ranked = set()
+    for i, p in enumerate(rows):
+        place = i + 1
+        ranked.add(p["id"])
+        if place == 1:
+            title, body = (f"League results: you won {lg['name']} for {label}!",
+                           f"Your practice money grew {p['ret']:+.2f}%, the best of {len(rows)}. A gold trophy is in your cabinet.")
+        elif place <= 3 and place < len(rows):
+            title, body = (f"League results: {PLACE[place].lower()} in {lg['name']} for {label}",
+                           f"You finished {_ord(place)} of {len(rows)} with {p['ret']:+.2f}%. {win['name']} won with {win['ret']:+.2f}%. "
+                           f"A {PLACE[place].lower()} trophy is in your cabinet.")
+        else:
+            title, body = (f"League results: {win['name']} won {lg['name']} for {label}",
+                           f"{win['name']} grew their practice money {win['ret']:+.2f}%. You finished {_ord(place)} of {len(rows)} with {p['ret']:+.2f}%.")
+        S["fire"](p["id"], f"recap|{lg['code']}|{kind}|{pid}", "PAPER", "paper", title, body + nxt, "info")
+    for mid in lg["members"]:
+        if mid not in ranked:
+            S["fire"](mid, f"recap|{lg['code']}|{kind}|{pid}", "PAPER", "paper", f"League results: {win['name']} won {lg['name']} for {label}",
+                      f"{win['name']} grew their practice money {win['ret']:+.2f}%. Make a practice trade to be ranked next time.", "info")
+    return True
+
+
+def _all_leagues():
+    out = []
+    for r in S["q"]("SELECT v FROM kv WHERE k LIKE ?", ("league|%",)):
+        try:
+            out.append(json.loads(r["v"]))
+        except Exception:
+            pass
+    return out
+
+
+def run_recaps(now=None, force=False):
+    """After a week, month or year ends, rank every league, give out trophies and tell each member how they did."""
+    now = now or time.time()
+    dt = datetime.fromtimestamp(now, timezone.utc)
+    if not force and (dt.hour, dt.minute) < (2, 30):   # 8 am in India; every account has rolled over by then
+        return 0
+    first = dt.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    todo = [("week", extras._week_id(now - 7 * 86400)), ("month", extras._month_id(first.timestamp() - 86400)), ("year", str(dt.year - 1))]
+    done = 0
+    leagues = None
+    for kind, pid in todo:
+        mark = S["kv_get"]("recap_done|" + kind)
+        if mark == pid:
+            continue
+        if mark is None and not force:   # first run after this feature arrived: start counting from the next period
+            S["kv_set"]("recap_done|" + kind, pid)
+            continue
+        leagues = leagues if leagues is not None else _all_leagues()
+        for lg in leagues:
+            if len(lg.get("members") or []) >= MIN_LEAGUE:
+                try:
+                    done += _close_period(lg, kind, pid)
+                except Exception as e:
+                    print("recap failed", lg.get("code"), kind, e)
+        S["kv_set"]("recap_done|" + kind, pid)
+    return done
+
+
+def _recap_loop():
+    time.sleep(150)
+    while True:
+        try:
+            run_recaps()
+        except Exception as e:
+            print("recap loop", e)
+        time.sleep(900)
+
+
+def season_info():
+    from datetime import timedelta
+    now = datetime.now(timezone.utc)
+    nxt = (now.replace(day=28) + timedelta(days=4)).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    return {"label": now.strftime("%B %Y"), "ends": nxt.timestamp()}

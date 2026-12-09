@@ -12,7 +12,8 @@ function friendsView(v) {
     <div class="tabs" id="fTabs" role="tablist">
       <button data-ft="inbox">${icon('inbox')}Inbox<span class="count hidden" id="fInboxN" style="margin-left:4px"></span></button>
       <button data-ft="leagues">${icon('trophy')}Leagues</button>
-      <button data-ft="people">${icon('users')}My friends</button></div>
+      <button data-ft="people">${icon('users')}My friends</button>
+      <button data-ft="trophies">${icon('award')}Trophies</button></div>
     <div id="fBody"><div class="empty">Loading…</div></div></div>`;
   $$('#fTabs [data-ft]').forEach(b => b.onclick = () => { fTab = b.dataset.ft; paintFriends(); if (fTab === 'inbox') markRead(); });
   loadHub(true);
@@ -43,7 +44,7 @@ function paintFriends() {
   const b = $('#fBody'); if (!b || !FH) return;
   $$('#fTabs [data-ft]').forEach(x => x.classList.toggle('on', x.dataset.ft === fTab));
   paintFBadge(FH.unread);
-  b.innerHTML = fTab === 'inbox' ? inboxHtml() : fTab === 'leagues' ? leaguesHtml() : peopleHtml();
+  b.innerHTML = fTab === 'inbox' ? inboxHtml() : fTab === 'leagues' ? leaguesHtml() : fTab === 'trophies' ? trophiesHtml() : peopleHtml();
   bindFriends(b);
 }
 
@@ -84,11 +85,12 @@ function leaguesHtml() {
       <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"><div class="seg" data-lcur="${lg.code}">${['USD', 'INR'].map(c => `<button data-c="${c}" class="${c === cur ? 'on' : ''}">${c === 'USD' ? 'US $' : 'India ₹'}</button>`).join('')}</div>
       <button class="btn sm" data-linv="${lg.code}">${icon('plus')}Invite</button><button class="btn quiet sm" data-lleave="${lg.code}">Leave</button></div></div>
       ${!lg.active ? `<div class="fwait">${icon('users')}<span>A league needs at least ${FH.min_league} people. Invite ${lg.need} more friend${lg.need > 1 ? 's' : ''} to start the competition.${lg.invited.length ? ` Waiting on: ${lg.invited.map(x => esc(x.name)).join(', ')}.` : ''}</span></div>` : ''}
+      ${lg.season ? `<div class="fseason t3 small">${icon('calendar')}<span>Season: <b>${esc(lg.season.label)}</b> · ends in ${seasonLeft(lg.season.ends)}. Weekly results arrive every Monday morning.</span></div>` : ''}
       ${champs ? `<div class="fchamps">${champs}</div>` : ''}
       <table class="ftable"><thead><tr><th>#</th><th>Name</th><th class="r">Gained</th><th class="r">Return</th></tr></thead><tbody>
       ${rows.map((r, i) => `<tr class="${r.me ? 'fme' : ''}"><td>${lg.active ? (i === 0 && r[k][1] > 0 ? icon('trophy') : i + 1) : '–'}</td><td>${esc(r.name)}${r.me ? ' <span class="t3">(you)</span>' : ''}${r.owner ? ' <span class="chip">Owner</span>' : ''}</td>
         <td class="r num ${r[k][0] >= 0 ? 'up' : 'down'}">${r[k][0] >= 0 ? '+' : '−'}${money(Math.abs(r[k][0]), 2, cur)}</td><td class="r num ${r[k][1] >= 0 ? 'up' : 'down'}">${r[k][1] >= 0 ? '+' : ''}${r[k][1].toFixed(2)}%</td></tr>`).join('')}
-      </tbody></table><div class="t3 small fnote2">Ranked by % return, so gifts and starting amounts don't decide the winner. Code to join from the practice site: <b class="mono">${lg.code}</b></div></section>`;
+      </tbody></table>${histHtml(lg)}<div class="t3 small fnote2">Ranked by % return, so gifts and starting amounts don't decide the winner. Code to join from the practice site: <b class="mono">${lg.code}</b></div></section>`;
   }).join('');
 }
 
@@ -96,7 +98,9 @@ function leaguesHtml() {
 function peopleHtml() {
   return `<div class="grid2 fgrid"><section class="panel"><div class="panel-h"><h2>Your friend code</h2></div><div class="fpad">
       <div class="fcode mono">${esc(FH.code)}</div><p class="t3 small">Share this code. When a friend enters it, you're both added.</p>
-      <button class="btn sm" id="fCopy">${icon('copy')}Copy code</button></div></section>
+      <button class="btn sm" id="fCopy">${icon('copy')}Copy code</button>
+      <p class="t3 small" style="margin:16px 0 6px">Friend not on StockPulse yet? Send them your invite link. When they sign up, you're friends straight away.</p>
+      ${linkBox(joinUrl(), `Join me on StockPulse: stock alerts and practice trading with friends. ${joinUrl()}`)}</div></section>
     <section class="panel"><div class="panel-h"><h2>Add a friend</h2></div><form class="fpad" id="fAdd"><label class="t3 small" for="fAddCode">Their friend code</label>
       <div style="display:flex;gap:8px;margin-top:6px"><input id="fAddCode" name="code" maxlength="6" autocomplete="off" placeholder="6 letters or numbers" style="flex:1;min-width:0"><button class="btn primary">${icon('plus')}Add</button></div></form></section></div>
     <section class="panel" style="margin-top:16px"><div class="panel-h"><h2>My friends</h2><span class="chip">${FH.friends.length}</span></div>
@@ -156,8 +160,12 @@ function newLeagueDialog() {
 
 function inviteDialog(code) {
   const lg = FH.leagues.find(l => l.code === code); if (!lg) return;
+  const url = joinUrl(lg.code);
   modal(`<h2>Invite to ${esc(lg.name)}</h2><p class="t3 small" style="margin-top:-4px">They'll get an invite in their Friends inbox.</p><form id="iForm">${pickFriends(lg)}
-    <div class="acts"><button type="button" class="btn quiet" id="iNo">Cancel</button><button class="btn primary" id="iGo">${icon('mail')}Send invites</button></div></form>`, w => {
+    <div class="acts"><button type="button" class="btn quiet" id="iNo">Cancel</button><button class="btn primary" id="iGo">${icon('mail')}Send invites</button></div></form>
+    <div class="flink-wrap"><p class="t3 small" style="margin:0 0 6px">Or send a link, even to people who aren't on StockPulse yet. It makes you friends and puts them in this league.</p>
+    ${linkBox(url, `Join my practice-trading league "${lg.name}" on StockPulse and let's see who grows their pretend money the most: ${url}`)}</div>`, w => {
+    bindLinks(w);
     $('#iNo', w).onclick = closeModal;
     $('#iForm', w).onsubmit = e => { e.preventDefault(); fAct('/api/friends/league/invite', { code, to: $$('[name=inv]:checked', w).map(x => +x.value) }, $('#iGo', w)); };
   });
@@ -175,6 +183,82 @@ function bindFriends(b) {
   $$('[data-lleave]', b).forEach(x => x.onclick = () => { if (confirm('Leave this league?')) fAct('/api/friends/league/leave', { code: x.dataset.lleave }, x); });
   const nl = $('#fNewL', b); if (nl) nl.onclick = newLeagueDialog;
   const cp = $('#fCopy', b); if (cp) cp.onclick = () => { navigator.clipboard?.writeText(FH.code); toast({ title: 'Friend code copied', level: 'ok' }); };
+  bindLinks(b);
   const fa = $('#fAdd', b); if (fa) fa.onsubmit = async e => { e.preventDefault(); const c = fa.code.value.trim(); if (!c) return;
     try { await api('/api/friends/add', { body: { code: c } }); toast({ title: 'Friend added', level: 'ok' }); loadHub(); } catch (er) { toast({ title: er.message, level: 'warn' }); } };
+}
+
+/* ---------- invite links: /join/FRIENDCODE or /join/FRIENDCODE/LEAGUECODE */
+IC.calendar = IC.calendar || '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>';
+IC.share = IC.share || '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/>';
+const joinUrl = lcode => `${location.origin}/join/${FH.code}${lcode ? '/' + lcode : ''}`;
+function linkBox(url, msg) {
+  return `<div class="flink"><input class="input mono" readonly value="${esc(url)}" aria-label="Invite link">
+    <button type="button" class="btn sm" data-copylink="${esc(url)}">${icon('copy')}Copy link</button>
+    ${navigator.share ? `<button type="button" class="btn sm" data-sharelink="${esc(url)}" data-msg="${esc(msg)}">${icon('share')}Share</button>` : ''}
+    <a class="btn sm" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener noreferrer">WhatsApp</a></div>`;
+}
+function bindLinks(root) {
+  $$('[data-copylink]', root).forEach(x => x.onclick = async () => { try { await navigator.clipboard.writeText(x.dataset.copylink); toast({ title: 'Invite link copied', body: 'Paste it in a message to your friend.', level: 'ok' }); } catch { const i = x.parentElement.querySelector('input'); i.select(); toast({ title: 'Press Ctrl+C to copy the link' }); } });
+  $$('[data-sharelink]', root).forEach(x => x.onclick = () => navigator.share({ title: 'StockPulse', text: x.dataset.msg }).catch(() => {}));
+  $$('.flink input', root).forEach(i => i.onfocus = () => i.select());
+}
+(function () {
+  const m = location.pathname.match(/^\/join\/([A-Za-z0-9]{6})(?:\/([A-Za-z0-9]{4,8}))?\/?$/);
+  if (m) store.set('sp_join', JSON.stringify({ code: m[1].toUpperCase(), league: (m[2] || '').toUpperCase(), at: Date.now() }));
+})();
+function pendingJoin() { try { const j = JSON.parse(store.get('sp_join', '') || 'null'); return j && Date.now() - j.at < 7 * 86400e3 ? j : null; } catch { return null; } }
+let JOIN_INFO = null;
+async function joinInfo(j) {
+  if (JOIN_INFO && JOIN_INFO.code === j.code) return JOIN_INFO;
+  try { const r = await fetch(`/api/join/${j.code}${j.league ? '/' + j.league : ''}`); JOIN_INFO = r.ok ? await r.json() : null; } catch { JOIN_INFO = null; }
+  return JOIN_INFO;
+}
+{ const _ra = window.renderAuth;
+  window.renderAuth = function (mode) {
+    const r = _ra.apply(this, arguments);
+    const j = pendingJoin();
+    if (j) joinInfo(j).then(info => {
+      const f = $('#authForm'); if (!f || $('#joinBanner', f)) return;
+      if (!info) { store.set('sp_join', ''); return; }
+      (($('.lead', f)) || $('h1', f)).insertAdjacentHTML('afterend', `<div class="banner" id="joinBanner" style="margin-bottom:14px">${icon('users')}<span style="flex:1"><b>${esc(info.name)}</b> invited you${info.league ? ` to their league <b>${esc(info.league.name)}</b>` : ''}. ${mode === 'signup' ? 'Create a free account' : 'Sign in'} and you'll be friends straight away.</span></div>`);
+    });
+    return r;
+  }; }
+{ const _sa = window.startApp;
+  window.startApp = function () {
+    const r = _sa.apply(this, arguments);
+    const j = pendingJoin();
+    if (j) { store.set('sp_join', ''); setTimeout(() => acceptJoin(j), 300); }
+    return r;
+  }; }
+async function acceptJoin(j) {
+  let r; try { r = await api('/api/join/accept', { body: { code: j.code, league: j.league } }); }
+  catch (e) { toast({ title: e.message, level: 'warn' }); return; }
+  if (r.own) { toast({ title: "That's your own invite link", body: 'Send it to a friend so they can join you.' }); return; }
+  const lines = [];
+  if (r.added) lines.push(`You and ${r.name} are now friends.`); else if (r.already) lines.push(`You and ${r.name} are already friends.`);
+  if (r.league) lines.push(`You're in the league ${r.league}.`);
+  const errs = [r.friend_error, r.league_error].filter(Boolean);
+  toast({ title: lines[0] || errs[0] || 'Invite opened', body: lines.slice(1).concat(lines.length ? errs : errs.slice(1)).join(' '), level: errs.length ? 'warn' : 'ok' });
+  fTab = r.league ? 'leagues' : 'people'; go('friends');
+}
+
+/* ---------- seasons, past winners and the trophy cabinet */
+const MEDAL = ['', 'gold', 'silver', 'bronze'], PLACE_NAME = ['', 'Gold', 'Silver', 'Bronze'];
+function seasonLeft(ends) { const d = Math.ceil((ends - Date.now() / 1000) / 86400); return d <= 1 ? 'less than a day' : `${d} days`; }
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+function histHtml(lg) {
+  if (!lg.hist || !lg.hist.length) return '';
+  return `<details class="fhist"><summary>${icon('award')}Past winners</summary>${lg.hist.map(h => `<div class="fh-row"><span class="t3 small fh-when">${h.kind === 'month' ? 'Season ' + esc(h.label) : h.kind === 'year' ? 'Year ' + esc(h.label) : esc(cap(h.label))}</span>
+    <span class="fh-pod">${h.podium.map((p, i) => `<span class="fh-p"><span class="medal sm ${MEDAL[i + 1]}" aria-label="${PLACE_NAME[i + 1]}">${i + 1}</span>${esc(p.name)} <span class="${p.ret >= 0 ? 'up' : 'down'} small num">${p.ret >= 0 ? '+' : ''}${(+p.ret).toFixed(2)}%</span></span>`).join('')}</span></div>`).join('')}</details>`;
+}
+function trophiesHtml() {
+  const t = FH.trophies || { items: [], counts: {} }, c = t.counts || {};
+  const head = `<section class="panel"><div class="tcab">${[1, 2, 3].map(n => `<div class="tcount"><span class="medal ${MEDAL[n]}">${icon('award')}</span><div><b class="num">${c[MEDAL[n]] || 0}</b><div class="t3 small">${PLACE_NAME[n]}</div></div></div>`).join('')}</div></section>`;
+  if (!t.items.length) return head + `<section class="panel" style="margin-top:16px"><div class="empty">${icon('award')}<h3>Your trophy cabinet is empty</h3>Finish in the top 3 of a league for a week, a month (a season) or a year to win gold, silver or bronze. League results are worked out every Monday morning and at the start of each month.</div></section>`;
+  return head + `<section class="panel" style="margin-top:16px"><div class="panel-h"><h2>${icon('award')}Your trophies</h2><span class="chip">${t.items.length}</span></div><div class="tlist">${t.items.map(x => `<div class="titem">
+    <span class="medal ${MEDAL[x.place] || 'gold'}" aria-hidden="true">${icon('award')}</span>
+    <div class="tmain"><b>${PLACE_NAME[x.place] || 'Gold'} · ${esc(x.league_name || 'League')}</b><div class="t3 small">${x.kind === 'month' ? 'Season ' + esc(x.label) : x.kind === 'year' ? 'Year ' + esc(x.label) : esc(cap(x.label))}${x.n ? ` · ${x.n} people` : ''}${x.cur === 'INR' ? ' · India account' : ''}</div></div>
+    ${x.ret != null ? `<span class="num ${x.ret >= 0 ? 'up' : 'down'}">${x.ret >= 0 ? '+' : ''}${(+x.ret).toFixed(2)}%</span>` : ''}</div>`).join('')}</div></section>`;
 }

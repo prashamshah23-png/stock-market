@@ -1951,6 +1951,35 @@ def _score(m, news, extra):
     return round(score, 1), risk, why[:4]
 
 
+RATING_RANK = {"Watch": 1, "Buy": 2, "Strong buy": 3}
+
+
+def pick_rating(score, risk=5):
+    """Strong buy needs a high score and no more than medium-high risk; very jumpy stocks top out at Buy."""
+    return "Strong buy" if score >= 8.5 and risk <= 6 else "Buy" if score >= 6.5 else "Watch"
+
+
+def _rating_alerts(mk, top, old):
+    """Tell people who watch a stock when it's newly rated Buy or Strong buy (at most once a day per stock and rating)."""
+    olds = (old or {}).get("picks") or []
+    if olds and not any("rating" in p for p in olds):
+        return   # first build with ratings: everything would look new
+    before = {p["symbol"]: p.get("rating") or pick_rating(p["score"], p.get("risk", 5)) for p in olds}
+    ups = [p for p in top if RATING_RANK[p["rating"]] >= 2 and RATING_RANK[p["rating"]] > RATING_RANK.get(before.get(p["symbol"]), 0)]
+    if not ups:
+        return
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    for uid in S["all_users"]():
+        cfg = S["get_cfg"](uid)
+        mine = {w["symbol"] for w in cfg["watchlist"]}
+        for p in ups:
+            if p["symbol"] in mine:
+                S["fire"](uid, f"{p['symbol']}|rating|{p['rating']}|{day}", p["symbol"], "opportunity",
+                          f"New {p['rating'].lower()} rating: {p['symbol']}",
+                          f"Scored {p['score']:.1f} out of 10. {p['why'][0] if p['why'] else ''} Automated rating, not personal advice.".strip(),
+                          "opportunity", settings=cfg["settings"])
+
+
 def _min_invest(mk, m):
     p, cur = m["price"], m["currency"]
     if mk == "CRYPTO":
@@ -1982,6 +2011,8 @@ def build_picks(mk):
                      "invest": _min_invest(mk, m), "headlines": [{"title": n["title"], "link": n["link"], "tone": n["tone"]} for n in nw[:3]]})
     rows.sort(key=lambda r: (-r["score"], r["risk"]))
     top = [r for r in rows if r["score"] >= 5][:10]   # only list stocks whose signals are at least mixed-to-positive
+    for r in top:
+        r["rating"] = pick_rating(r["score"], r["risk"])
     old = _picks_load(mk)
     prev_rank = {p["symbol"]: i for i, p in enumerate((old or {}).get("picks", []))}
     for i, p in enumerate(top):
@@ -1992,6 +2023,10 @@ def build_picks(mk):
     data = {"market": mk, "built": time.time(), "next": nxt, "open": bool(st.get("open")), "checked": len(ms), "picks": top,
             "dropped": [p["symbol"] for p in (old or {}).get("picks", []) if p["symbol"] not in {t["symbol"] for t in top}]}
     S["kv_set"]("picks|" + mk, json.dumps(data))
+    try:
+        _rating_alerts(mk, top, old)
+    except Exception:
+        pass
     return data
 
 

@@ -264,7 +264,7 @@ let NAV = NAV_BASE;
 
 function startApp() {
   NAV = NAV_BASE;
-  if (/^\/(login|signup)$/.test(location.pathname)) history.replaceState(null, '', '/' + (location.hash || '#/watchlist'));
+  if (/^\/(login|signup|join\/.*)$/.test(location.pathname)) history.replaceState(null, '', '/' + (location.hash || '#/watchlist'));
   const tabs = ['watchlist', 'portfolio', 'markets', 'alerts', 'more'].map(k => NAV.find(n => n[0] === k));   // phone tab bar; the rest sit under More
   root.innerHTML = `<div class="app">
     <aside class="side">
@@ -696,19 +696,19 @@ function drawIpos() {
 /* ---------- opportunities */
 function opportunitiesView() {
   const inWl = new Set(S.watchlist.map(w => w.symbol));
-  return `<div class="top"><div><h1>Ideas</h1><div class="sub">Stocks showing a pattern worth a closer look. ${S.last_scan ? `Checked ~${S.universe_size} big ${esc(S.market_name)} stocks ${ago(S.last_scan)}; ${S.opportunities.length} found.` : 'First check is running (about a minute)…'} These are not buy tips.</div></div>
+  return `<div class="top"><div><h1>Buy ideas</h1><div class="sub">Buy signals from price patterns. ${S.last_scan ? `Checked ~${S.universe_size} big ${esc(S.market_name)} stocks ${ago(S.last_scan)}; ${S.opportunities.length} found.` : 'First check is running (about a minute)…'} Automated, not personal advice.</div></div>
     <div class="spacer"></div>${mktToggle()}<button class="btn" id="scanBtn">${icon('refresh')}Scan now</button></div>
     <section class="panel"><div class="scroll-x"><table>
-      <thead><tr><th class="label">Score</th><th class="label">Stock</th><th class="label r">Price</th><th class="label r">Today</th><th class="label r">1 month</th><th class="label r">RSI</th><th class="label">Why it showed up</th><th></th></tr></thead>
+      <thead><tr><th class="label">Rating</th><th class="label">Stock</th><th class="label r">Price</th><th class="label r">Today</th><th class="label r">1 month</th><th class="label r">RSI</th><th class="label">Why it showed up</th><th></th></tr></thead>
       <tbody>${S.opportunities.length ? S.opportunities.map(o => `<tr>
-        <td><span class="score">${o.score}</span></td>
+        <td>${rateBadge(o.rating || (o.trend === 'up' && o.score >= 5 ? 'Strong buy' : o.trend === 'up' && o.score >= 2 ? 'Buy' : 'Watch'))}<div class="t3 small" style="margin-top:4px">score ${o.score}</div></td>
         <td><div class="mono" style="font-weight:600">${esc(o.symbol)}</div><div class="t3" style="font-size:12px">${esc(o.name)}</div></td>
         <td class="r num">${money(o.price)}</td><td class="r num ${dir(o.day_chg)}">${arrow(o.day_chg)}${pct(o.day_chg)}</td>
         <td class="r num ${dir(o.chg_1m)}">${pct(o.chg_1m)}</td><td class="r num">${o.rsi != null ? o.rsi.toFixed(0) : '—'}</td>
         <td><div class="why">${o.setups.map(s => `<span>${esc(s)}</span>`).join('')}</div><span class="chip" style="margin-top:6px">${o.trend === 'up' ? 'Above' : 'Below'} 200-day</span></td>
         <td class="r">${inWl.has(o.symbol) ? `<button class="btn sm quiet" data-open="${esc(o.symbol)}">View</button>` : `<button class="btn sm" data-add="${esc(o.symbol)}">${icon('plus')}Watch</button>`}</td></tr>`).join('')
       : `<tr><td colspan="8"><div class="empty">${S.last_scan ? 'No setups right now. The scanner checks again every 15 minutes while the market is open.' : 'Scanning…'}</div></td></tr>`}</tbody></table></div></section>
-    <p class="note">The score adds up technical patterns: oversold dips in an uptrend, golden crosses, breakouts and pullbacks to the 50-day average. These are pattern flags to research further, not buy recommendations.</p>`;
+    <p class="note"><b>How these signals work:</b> the score adds up price patterns such as oversold dips in an uptrend, golden crosses, breakouts and pullbacks to the 50-day average. In a long-term uptrend, 5 or more is a strong buy signal and 2 or more a buy signal; anything below its 200-day average is marked Watch, because buying a falling stock is riskier. Automated signals, the same for everyone, not personal advice. <a href="/disclaimer">Disclaimer</a></p>`;
 }
 function bindOpps() {
   $('#scanBtn').onclick = () => { api('/api/scan', { body: {} }); toast({ title: 'Scanning…', body: 'Results appear in about a minute.', level: 'info' }); };
@@ -1633,5 +1633,5 @@ setInterval(() => { if (S && route === 'watchlist' && $('#upd')) $('#upd').textC
   const reset = PARAMS.get('reset');
   if (reset) return renderReset(reset);
   try { const r = await fetch('/api/auth/me'); if (r.ok) { ME = (await r.json()).user; if (location.pathname === '/admin') renderAdminPage(); else startApp(); return; } } catch {}
-  renderAuth(location.pathname === '/signup' || location.hash === '#/signup' || PARAMS.has('invite') || PENDING_LIST ? 'signup' : 'login');
+  renderAuth(location.pathname === '/signup' || location.pathname.startsWith('/join/') || location.hash === '#/signup' || PARAMS.has('invite') || PENDING_LIST ? 'signup' : 'login');
 })();

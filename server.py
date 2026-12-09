@@ -1613,8 +1613,9 @@ def scan_symbol(sym):
         score -= 2
     if not setups:
         return None
+    rating = "Strong buy" if up and score >= 5 else "Buy" if up and score >= 2 else "Watch"
     return {"symbol": sym, "name": meta.get("shortName") or sym, "price": price, "day_chg": day_chg, "rsi": r,
-            "market": market_of(sym), "currency": meta.get("currency") or "USD",
+            "market": market_of(sym), "currency": meta.get("currency") or "USD", "rating": rating,
             "trend": "up" if up else "down", "chg_1m": ind["chg_1m"], "setups": setups, "score": score, "ts": time.time()}
 
 
@@ -1638,7 +1639,7 @@ def run_scanner():
             for o in found:
                 if o["score"] >= int(s.get("min_scanner_score", 3)) and o["market"] == s.get("market", "US"):
                     fire(uid, f"{o['symbol']}|scan|{'|'.join(o['setups'])}|{day}", o["symbol"], "opportunity",
-                         f"New setup: {o['symbol']}, {o['setups'][0].lower()}",
+                         f"{ {'Strong buy': 'Strong buy signal', 'Buy': 'Buy signal'}.get(o.get('rating'), 'Worth watching') }: {o['symbol']}, {o['setups'][0].lower()}",
                          f"{fmt(o['price'], o['currency'])} ({o['day_chg']:+.1f}% today), RSI {(o['rsi'] or 0):.0f}, score {o['score']}",
                          "opportunity", settings=s)
         send_to_user(uid, "state", public_state(uid))
@@ -2017,6 +2018,15 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/" and not qs and not self.user():   # visitors who aren't signed in see the home page
                 return self.static("home.html", HTML)
+            if path.startswith("/join/"):   # invite link: the app, with a preview naming who sent it
+                body = friends.join_page(path).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", HTML)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if path == "/sitemap.xml":
                 urls = "".join(f"<url><loc>{SITE_URL}{p}</loc></url>" for p in ("/", "/about", "/privacy", "/terms", "/disclaimer", "/signup"))
                 body = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'.encode()
@@ -2045,6 +2055,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"user": me_payload(u)}) if u else self.send_json({"user": None}, 401)
             if path == "/api/status":
                 return self.send_json(status_payload())
+            if path.startswith("/api/join/"):
+                parts = path.split("/")[3:5]
+                info = friends.join_info(*(parts + ["", ""])[:2])
+                return self.send_json(info or {"error": "That invite link isn't valid any more."}, 200 if info else 404)
             if path.startswith("/api/shared/"):
                 sid = path.rsplit("/", 1)[1][:24]
                 rows = q("SELECT s.title, s.symbols, s.created, u.name FROM shares s JOIN users u ON u.id=s.user_id WHERE s.id=?", (sid,))
@@ -2533,6 +2547,13 @@ class Handler(BaseHTTPRequestHandler):
             if code == 200:
                 ops.log_admin(u, path, data)
             return self.send_json(body, code)
+        if path == "/api/join/accept":
+            body, code = friends.join_accept(u, data)
+            return self.send_json(body, code)
+        if path == "/api/admin/recaps/run":
+            if not is_admin(u):
+                return self.send_json({"error": "Only the site owner can do this"}, 403)
+            return self.send_json({"closed": friends.run_recaps(force=True)})
         if path == "/api/start/hide":
             return self.send_json(ops.start_hide(u["id"]))
         if path == "/api/admin/messages/done":
