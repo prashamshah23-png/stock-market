@@ -1,7 +1,7 @@
 /* StockPulse service worker: push notifications, plus offline mode.
    Pages and data always come from the network first; the saved copy is only used when you're offline. */
-const SHELL = 'sp-shell-v3', DATA = 'sp-data-v1';
-const SHELL_FILES = ['/', '/app.js', '/learn.js', '/more.js', '/more2.js', '/coach.js', '/social.js', '/friends.js', '/pro.js', '/i18n.js', '/theme.js', '/styles.css',
+const SHELL = 'sp-shell-v4', DATA = 'sp-data-v1';
+const SHELL_FILES = ['/index.html', '/app.js', '/learn.js', '/more.js', '/more2.js', '/coach.js', '/social.js', '/friends.js', '/pro.js', '/i18n.js', '/theme.js', '/styles.css',
   '/paper', '/icon-192.png', '/icon.svg', '/manifest.json', '/guide-suit.webp'];
 const DATA_PATHS = ['/api/state', '/api/auth/me', '/api/auth/config', '/api/paper', '/api/alerts', '/api/word', '/api/today', '/api/paper/leaderboard'];
 self.addEventListener('install', e => {
@@ -31,7 +31,7 @@ self.addEventListener('fetch', e => {
       if (res.ok && res.type === 'basic') { const copy = res.clone(); caches.open(isData ? DATA : SHELL).then(c => c.put(req, copy)).catch(() => {}); }
       return res;
     } catch (err) {
-      const hit = await caches.match(req, { ignoreSearch: isShell && !url.pathname.startsWith('/paper.') }) || (req.mode === 'navigate' ? await caches.match(url.pathname.startsWith('/paper') ? '/paper' : '/') : null);
+      const hit = await caches.match(req, { ignoreSearch: isShell && !url.pathname.startsWith('/paper.') }) || (req.mode === 'navigate' ? await caches.match(url.pathname.startsWith('/paper') ? '/paper' : '/index.html') : null);
       if (hit) return hit;
       if (isData) return new Response(JSON.stringify({ error: "You're offline" }), { status: 503, headers: { 'Content-Type': 'application/json' } });
       throw err;

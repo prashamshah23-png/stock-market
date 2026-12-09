@@ -238,6 +238,8 @@ function moreView() {
     ${L('/paper', 'gauge', 'Practice trading', 'Buy and sell with pretend money. A separate site.')}
     ${L('#/settings', 'sliders', 'Settings', 'Notifications, Telegram, language')}
     ${L('#/account', 'user', 'Account', 'Profile, password, two-step sign-in, downloads')}
+    ${L('/about', 'book', 'About and contact', 'Where our data comes from, how ratings work, send us a message')}
+    ${L('/privacy', 'shield', 'Privacy, terms and disclaimer', 'How your data is used and the rules for using StockPulse')}
     ${L('/status', 'activity', 'Service status', 'Is everything working?', true)}</div></div>`;
 }
 

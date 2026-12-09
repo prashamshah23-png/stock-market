@@ -72,7 +72,7 @@ function renderAuth(step, ticket) {
       <button class="btn primary wide">Sign in</button>
       <button type="button" class="btn wide" id="guest" style="margin-top:10px">Try it as a guest</button>
       ${CFG.google ? '<a class="btn wide" style="margin-top:10px" href="/auth/google">Continue with Google</a>' : ''}
-      <p class="t2 small" style="text-align:center;margin-top:16px">No account? <a href="/#/signup">Create a free StockPulse account</a></p>`}
+      <p class="t2 small" style="text-align:center;margin-top:16px">No account? <a href="/signup">Create a free StockPulse account</a></p>`}
     </form></div>`;
   const f = $('#aForm');
   const err = m => { $('#aErr').textContent = m; $('#aErr').classList.remove('hidden'); };
@@ -387,7 +387,7 @@ async function submit(e) {
   } catch (x) { toast('Order not placed', x.message, 'high'); go.disabled = false; }
 }
 
-const links = () => `<footer class="pp-links"><span>Also in StockPulse:</span><a href="/">Price alerts</a><a href="/#/portfolio">Real portfolio</a><a href="/#/tools/screener">Stock finder</a><a href="/#/markets/ipos">IPOs</a><a href="/#/markets/econ">Economic calendar</a><a href="/#/tools/learn">Lessons</a><a href="/#/tools/calc">SIP calculator</a></footer>`;
+const links = () => `<footer class="pp-links"><span>Also in StockPulse:</span><a href="/">Price alerts</a><a href="/#/portfolio">Real portfolio</a><a href="/#/tools/screener">Stock finder</a><a href="/#/markets/ipos">IPOs</a><a href="/#/markets/econ">Economic calendar</a><a href="/#/tools/learn">Lessons</a><a href="/#/tools/calc">SIP calculator</a><a href="/about">About</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/disclaimer">Disclaimer</a></footer>`;
 /* ---------------------------------------------------------------- history, leaderboard, help */
 function history_(v) {
   const a = A(), c = ACCT;

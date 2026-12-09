@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>About · StockPulse</title>
+<meta name="description" content="What StockPulse is, where its data comes from, and how to contact us.">
+<link rel="canonical" href="%SITE_URL%/about">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="StockPulse">
+<meta property="og:title" content="About · StockPulse">
+<meta property="og:description" content="What StockPulse is, where its data comes from, and how to contact us.">
+<meta property="og:url" content="%SITE_URL%/about">
+<meta property="og:image" content="%SITE_URL%/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0B0E13">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/site.css">
+<script src="/theme.js"></script>
+</head>
+<body class="site">
+<a class="s-skip" href="#main">Skip to content</a>
+<header class="s-head"><div class="s-wrap">
+  <a class="s-brand" href="/"><img src="/icon.svg" alt="">StockPulse</a>
+  <nav class="s-nav" aria-label="Pages"><a href="/#features">Features</a><a href="/about">About</a><a href="/about#contact">Contact</a></nav>
+  <div class="s-cta"><a class="s-btn ghost sm" href="/login">Sign in</a><a class="s-btn pri sm" href="/signup"><span class="s-lg">Get started free</span><span class="s-sm">Sign up</span></a></div>
+</div></header>
+<main id="main" class="s-doc"><div class="s-wrap">
+<h1>About StockPulse</h1>
+<p class="upd">A calm way to keep an eye on the market</p>
+<div class="s-toc"><a href="#what">What it is</a><a href="#data">Our data</a><a href="#ratings">Buy ratings</a><a href="#contact">Contact us</a></div>
+<h2 id="what">What StockPulse is</h2>
+<p>StockPulse watches the stocks, funds, crypto and gold you care about, in India and the US, and sends one clear alert when something you asked about happens. It also has a practice site where you can trade with pretend money at real prices, and leagues where you can compete with friends.</p>
+<p>It's built and run by an independent developer. It is free, has no ads, and never sells your data.</p>
+<div class="s-box"><strong>StockPulse never trades for you.</strong> It doesn't connect to your broker or bank and never asks for those details. You decide what to do, with your own broker.</div>
+<h2 id="data">Where our data comes from</h2>
+<ul>
+<li><strong>Stock, index, crypto, currency and commodity prices:</strong> Yahoo Finance's public data. US prices are close to live during market hours; some exchanges, including NSE and BSE, can be delayed by about 15 minutes. Each stock shows the time of its last price.</li>
+<li><strong>Mutual fund prices (NAV):</strong> AMFI (Association of Mutual Funds in India), updated once a day.</li>
+<li><strong>Company details, results dates and dividends:</strong> Yahoo Finance.</li>
+<li><strong>News:</strong> headlines from the publishers' own public feeds, linked to the original article.</li>
+<li><strong>IPOs and the economic calendar:</strong> public exchange and calendar listings.</li>
+</ul>
+<p>Data can be late, missing or wrong, and sources sometimes go down. When prices stop updating, StockPulse shows a “Prices delayed” label. Always check the price with your broker before you trade.</p>
+<h2 id="ratings">How the buy ratings work</h2>
+<p>Every day StockPulse scores stocks with a fixed formula that looks at trend (is the price above its 50-day and 200-day averages), momentum (RSI and recent returns), how close the price is to its 1-year high and low, and value where it's available. The highest scores get a <strong>Strong buy</strong> or <strong>Buy</strong> rating, with the main reasons in one line.</p>
+<p>The ratings are the same for everyone and don't know your situation, goals or how much risk you can take. They can be wrong, and past patterns don't guarantee future returns. Read the <a href="/disclaimer">disclaimer</a> before using them.</p>
+<h2 id="contact">Contact us</h2>
+<p>Found a bug, have an idea, or need help with your account? Send a message and we'll reply by email.</p>
+<form class="s-form" id="contactForm" novalidate>
+  <div class="s-row"><label for="cName">Your name<input id="cName" name="name" maxlength="60" autocomplete="name" required></label>
+  <label for="cEmail">Your email<input id="cEmail" name="email" type="email" maxlength="200" autocomplete="email" required></label></div>
+  <label for="cTopic">What's it about?<select id="cTopic" name="topic"><option value="help">I need help</option><option value="bug">Something isn't working</option><option value="idea">An idea or feedback</option><option value="data">My data or privacy</option><option value="other">Something else</option></select></label>
+  <label for="cText">Message<textarea id="cText" name="text" maxlength="3000" required></textarea></label>
+  <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+  <div id="contactMsg" role="status" aria-live="polite"></div>
+  <div><button class="s-btn pri" id="contactBtn">Send message</button></div>
+</form>
+</div></main>
+<footer class="s-foot"><div class="s-wrap">
+  <div><a class="s-brand" href="/"><img src="/icon.svg" alt="">StockPulse</a>
+    <p>Stock alerts, practice trading and friends leagues. StockPulse watches prices and sends alerts; it never trades. Ratings and signals are automated and are not personal financial advice.</p></div>
+  <nav aria-label="Product"><b>Product</b><a href="/signup">Create an account</a><a href="/login">Sign in</a><a href="/paper">Practice trading</a><a href="/status">Service status</a></nav>
+  <nav aria-label="Company"><b>Company</b><a href="/about">About</a><a href="/about#contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/disclaimer">Disclaimer</a></nav>
+</div></footer>
+<script src="/site.js"></script>
+</body>
+</html>

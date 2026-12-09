@@ -1891,6 +1891,7 @@ def status_payload():
 
 
 # =============================================================== http
+HTML = "text/html; charset=utf-8"
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("index.html", "text/html; charset=utf-8"),
           "/status": ("index.html", "text/html; charset=utf-8"),
           "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/styles.css": ("styles.css", "text/css; charset=utf-8"),
@@ -1906,7 +1907,11 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("inde
           "/coach.js": ("coach.js", "text/javascript; charset=utf-8"),
           "/social.js": ("social.js", "text/javascript; charset=utf-8"),
           "/friends.js": ("friends.js", "text/javascript; charset=utf-8"),
-          "/pro.js": ("pro.js", "text/javascript; charset=utf-8")}
+          "/pro.js": ("pro.js", "text/javascript; charset=utf-8"),
+          "/site.css": ("site.css", "text/css; charset=utf-8"), "/site.js": ("site.js", "text/javascript; charset=utf-8"),
+          "/about": ("about.html", HTML), "/privacy": ("privacy.html", HTML), "/terms": ("terms.html", HTML),
+          "/disclaimer": ("disclaimer.html", HTML), "/login": ("index.html", HTML), "/signup": ("index.html", HTML),
+          "/og.png": ("og.png", "image/png")}
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
        "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://s.yimg.com; connect-src 'self'; worker-src 'self'; "
        "manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://accounts.google.com; object-src 'none'")
@@ -2010,6 +2015,17 @@ class Handler(BaseHTTPRequestHandler):
         p = urllib.parse.urlparse(self.path)
         path, qs = p.path, urllib.parse.parse_qs(p.query)
         try:
+            if path == "/" and not qs and not self.user():   # visitors who aren't signed in see the home page
+                return self.static("home.html", HTML)
+            if path == "/sitemap.xml":
+                urls = "".join(f"<url><loc>{SITE_URL}{p}</loc></url>" for p in ("/", "/about", "/privacy", "/terms", "/disclaimer", "/signup"))
+                body = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'.encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/xml")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if path in STATIC:
                 return self.static(*STATIC[path])
             if path.startswith("/auth/google"):
@@ -2041,6 +2057,8 @@ class Handler(BaseHTTPRequestHandler):
             if not u:
                 return self.send_json({"error": "Please sign in"}, 401)
             uid = u["id"]
+            if path == "/api/start":
+                return self.send_json(ops.start_status(u))
             sym_in = urllib.parse.unquote(path.rsplit("/", 1)[1]).upper() if path.count("/") >= 3 else ""
             if path.startswith(("/api/backtest/", "/api/history/", "/api/news/", "/api/levels/", "/api/journal/")) and not SYMBOL_RE.match(sym_in):
                 return self.send_json({"error": "Invalid symbol"}, 400)
@@ -2208,9 +2226,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not is_admin(u):
                     return self.send_json({"error": "Only the site owner can see this"}, 403)
                 return self.send_json(admin_stats())
-            if path in ("/api/admin/backup", "/api/admin/backup/status", "/api/admin/log"):
+            if path in ("/api/admin/backup", "/api/admin/backup/status", "/api/admin/log", "/api/admin/messages"):
                 if not is_admin(u):
                     return self.send_json({"error": "Only the site owner can see this"}, 403)
+                if path == "/api/admin/messages":
+                    return self.send_json(ops.messages())
                 if path == "/api/admin/log":
                     return self.send_json(ops.admin_log())
                 if path == "/api/admin/backup/status":
@@ -2305,6 +2325,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"error": "Bad request"}, 403)
         if self.limited():
             return
+        if path == "/api/contact":   # the contact form works without an account
+            data = self.body()
+            body, code = ops.contact(data, self.client_ip(), self.user())
+            return self.send_json(body, code)
         if path == "/api/admin/restore":   # big upload: check it's the owner before reading it
             u = self.user()
             if not is_admin(u):
@@ -2508,6 +2532,13 @@ class Handler(BaseHTTPRequestHandler):
             body, code = social.admin_ban(u, data) if path == "/api/admin/ban" else social.admin_set_feature(data)
             if code == 200:
                 ops.log_admin(u, path, data)
+            return self.send_json(body, code)
+        if path == "/api/start/hide":
+            return self.send_json(ops.start_hide(u["id"]))
+        if path == "/api/admin/messages/done":
+            if not is_admin(u):
+                return self.send_json({"error": "Only the site owner can do this"}, 403)
+            body, code = ops.message_done(data)
             return self.send_json(body, code)
         if path in ("/api/admin/backup/email", "/api/admin/email/test"):
             if not is_admin(u):
@@ -2945,6 +2976,8 @@ class Handler(BaseHTTPRequestHandler):
     def static(self, name, ctype):
         with open(os.path.join(PUBLIC, name), "rb") as f:
             body = f.read()
+        if name.endswith(".html") or name == "robots.txt":
+            body = body.replace(b"%SITE_URL%", SITE_URL.encode())
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))

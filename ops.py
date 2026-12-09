@@ -243,3 +243,87 @@ def _loop():
         except Exception as e:
             S["log_error"](f"ops loop: {str(e)[:120]}")
         time.sleep(300)
+
+
+# ------------------------------------------------------------------ contact form messages
+TOPICS = {"help": "Needs help", "bug": "Something isn't working", "idea": "Idea or feedback", "data": "Data or privacy", "other": "Something else"}
+
+
+def contact(data, ip, u=None):
+    if str(data.get("website", "")).strip() or not S["form_token_ok"](data.get("ft")):
+        return {"error": "Please reload the page and try again."}, 400
+    key = f"{ip}|contact"
+    if S["rate_limited"](key, limit=5, window=3600):
+        return {"error": "You've sent a few messages already. Please try again in an hour."}, 429
+    name = re.sub(r"\s+", " ", str(data.get("name") or "")).strip()[:60]
+    email = str(data.get("email") or "").strip().lower()[:200]
+    text = str(data.get("text") or "").strip()[:3000]
+    topic = data.get("topic") if data.get("topic") in TOPICS else "other"
+    if not name or not S["EMAIL_RE"].match(email) or len(text) < 5:
+        return {"error": "Please fill in your name, a valid email and a message."}, 400
+    S["login_failures"].setdefault(key, []).append(time.time())
+    item = {"id": os.urandom(5).hex(), "ts": time.time(), "name": name, "email": email, "topic": topic, "text": text,
+            "uid": u["id"] if u else None, "done": False}
+    with _lock:
+        items = json.loads(S["kv_get"]("contact_msgs") or "[]")
+        items.insert(0, item)
+        S["kv_set"]("contact_msgs", json.dumps(items[:300]))
+    tell_owners(f"sys|contact|{item['id']}", f"New message: {TOPICS[topic]}", f"From {name} ({email}): {text[:200]}")
+    return {"ok": True}, 200
+
+
+def messages():
+    try:
+        items = json.loads(S["kv_get"]("contact_msgs") or "[]")
+    except Exception:
+        items = []
+    return {"items": items[:100], "open": sum(1 for i in items if not i.get("done")), "topics": TOPICS}
+
+
+def message_done(data):
+    mid = str(data.get("id") or "")
+    with _lock:
+        items = json.loads(S["kv_get"]("contact_msgs") or "[]")
+        for i in items:
+            if i["id"] == mid:
+                i["done"] = bool(data.get("done", True))
+        S["kv_set"]("contact_msgs", json.dumps(items))
+    return messages(), 200
+
+
+# ------------------------------------------------------------------ getting-started checklist
+def start_status(u):
+    uid = u["id"]
+    cfg = S["get_cfg"](uid)
+    wl = [w for w in cfg["watchlist"] if not str(w.get("symbol", "")).startswith("^")]
+    paper = cfg.get("paper") or {}
+    traded = any(isinstance(a, dict) and a.get("trades") for a in paper.values())
+    try:
+        push = S["q"]("SELECT COUNT(*) n FROM push_subs WHERE user_id=?", (uid,))[0]["n"] > 0
+    except Exception:
+        push = False
+    guest = S["is_guest"](u)
+    steps = []
+    if guest:
+        steps.append({"key": "save", "title": "Save your account", "text": "Add an email and password so you don't lose your watchlist.", "done": False})
+    steps += [
+        {"key": "watch", "title": "Add 3 stocks you care about", "text": f"{min(len(wl), 3)} of 3 added. Search by name or ticker.", "done": len(wl) >= 3},
+        {"key": "alert", "title": "Set your first price alert", "text": "Open a stock and pick a price you want to hear about.",
+         "done": any(w.get("above") or w.get("below") or w.get("rules") for w in cfg["watchlist"])},
+        {"key": "notify", "title": "Get alerts on your phone", "text": "Turn on notifications, Telegram or email alerts.",
+         "done": push or bool(cfg.get("telegram_chat")) or (not guest and cfg["settings"].get("email_alerts", "off") != "off")},
+        {"key": "paper", "title": "Make a practice trade", "text": "Buy a stock with pretend money to see how it works.", "done": traded},
+        {"key": "friend", "title": "Add a friend", "text": "Compete in a league and send each other gifts.", "done": bool(cfg.get("friends"))},
+    ]
+    done = sum(1 for s in steps if s["done"])
+    new = time.time() - float(u.get("created") or 0) < 30 * 86400
+    show = not cfg.get("start_hidden") and done < len(steps) and (new or done < 3)
+    return {"steps": steps, "done": done, "total": len(steps), "show": show}
+
+
+def start_hide(uid):
+    with S["extras"].cfg_lock:
+        cfg = S["get_cfg"](uid)
+        cfg["start_hidden"] = True
+        S["set_cfg"](uid, cfg)
+    return {"ok": True}

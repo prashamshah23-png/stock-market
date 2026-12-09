@@ -216,7 +216,7 @@ function renderAuth(mode = 'login', prefill = {}) {
         <button type="button" class="btn" id="guestBtn" style="width:100%;height:44px;margin-top:10px">${icon('user')}Continue as guest</button>
         ${CFG.google ? `<div class="or"><span>or</span></div><a class="btn" style="width:100%;height:44px;justify-content:center" href="/auth/google">${icon('google')}Continue with Google</a>` : ''}
         <p class="switchline">${signup ? 'Already have an account?' : 'New to StockPulse?'} <button type="button" class="linkbtn" id="authSwitch">${signup ? 'Sign in' : 'Create an account'}</button></p>
-        <p class="legal">Your password is stored as a salted PBKDF2 hash${CFG.cloud ? '' : ' on this computer'}. StockPulse only watches prices and sends alerts. It never buys or sells anything, and its signals are not financial advice.</p>
+        <p class="legal">${signup ? 'By creating an account you agree to the <a href="/terms">Terms</a> and <a href="/privacy">Privacy policy</a>. ' : ''}Your password is stored as a salted PBKDF2 hash${CFG.cloud ? '' : ' on this computer'}. StockPulse only watches prices and sends alerts. It never buys or sells anything, and its ratings are automated, not personal financial advice. <a href="/disclaimer">Disclaimer</a> · <a href="/about">About</a></p>
       </form>
     </main>
   </div>`;
@@ -264,6 +264,7 @@ let NAV = NAV_BASE;
 
 function startApp() {
   NAV = NAV_BASE;
+  if (/^\/(login|signup)$/.test(location.pathname)) history.replaceState(null, '', '/' + (location.hash || '#/watchlist'));
   const tabs = ['watchlist', 'portfolio', 'markets', 'alerts', 'more'].map(k => NAV.find(n => n[0] === k));   // phone tab bar; the rest sit under More
   root.innerHTML = `<div class="app">
     <aside class="side">
@@ -448,7 +449,7 @@ function watchlistShell() {
     </header>
     ${guestBanner()}
     ${notif ? `<div class="banner" id="notifBanner">${icon('bell')}<span style="flex:1">Turn on browser notifications to get pop-ups while this tab is in the background.</span><button class="btn primary sm" id="notifOn">Turn on</button><button class="btn quiet sm icon" id="notifX" aria-label="Dismiss">${icon('x')}</button></div>` : ''}
-    <div id="annSlot"></div>
+    <div id="annSlot"></div><div id="startSlot"></div>
     <div id="brief"></div>
     <div id="wotd"></div>
     <div class="indexes" id="idx"></div>
@@ -522,7 +523,7 @@ function paintWatchlist() {
   $('#wl').innerHTML = S.quotes.length ? sorted().filter(qq => typeof inFolder !== 'function' || inFolder(qq)).map(qq => {
     const w = wl[qq.symbol] || {};
     const delBtn = `<button class="wl-del" data-del-sym="${esc(qq.symbol)}" aria-label="Remove ${esc(qq.symbol)} from watchlist" title="Remove from watchlist">${icon('x')}</button>`;
-    if (qq.loading) return `<div class="row"><div><div class="sym">${esc(qq.symbol)}</div><div class="nm">Loading…</div></div>${delBtn}</div>`;
+    if (qq.loading) return `<div class="row" aria-busy="true"><div><div class="sym">${esc(qq.symbol)}</div><div class="nm"><i class="skel in" style="width:110px"></i><span class="sr-only">Loading</span></div></div><div class="skel-px"><i class="skel in" style="width:64px"></i><i class="skel in" style="width:44px"></i></div>${delBtn}</div>`;
     const prev = lastPx[qq.symbol]; const tick = prev != null && qq.price != null && prev !== qq.price ? (qq.price > prev ? 'tick-up' : 'tick-down') : '';
     const tg = [w.above ? `above ${money(w.above)}` : '', w.below ? `below ${money(w.below)}` : ''].filter(Boolean).join(' · ');
     const chips = (qq.signals || []).map(s => `<span class="chip ${s.c === 'neutral' ? '' : s.c}" title="${esc(chipHelp(s.t))}">${esc(s.t)}</span>`).join('');
@@ -1632,5 +1633,5 @@ setInterval(() => { if (S && route === 'watchlist' && $('#upd')) $('#upd').textC
   const reset = PARAMS.get('reset');
   if (reset) return renderReset(reset);
   try { const r = await fetch('/api/auth/me'); if (r.ok) { ME = (await r.json()).user; if (location.pathname === '/admin') renderAdminPage(); else startApp(); return; } } catch {}
-  renderAuth(location.hash === '#/signup' || PARAMS.has('invite') || PENDING_LIST ? 'signup' : 'login');
+  renderAuth(location.pathname === '/signup' || location.hash === '#/signup' || PARAMS.has('invite') || PENDING_LIST ? 'signup' : 'login');
 })();

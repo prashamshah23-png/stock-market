@@ -11,12 +11,30 @@ function fmtSize(b) { return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Ma
   window.loadAdmin = async function () {
     await _la2();
     const av = $('#adminView'); if (!av || $('#admBackup', av)) return;
-    const html = `<section class="panel" style="margin-top:16px" id="admBackup"><div class="panel-h"><h2>${icon('db')}Backups and email</h2><span class="t3 small">keep a copy of everything, and check email works</span></div><div class="panel-b"><div class="help">Loading…</div></div></section>
+    const html = `<section class="panel" style="margin-top:16px" id="admMsgs"><div class="panel-h"><h2>${icon('mail')}Messages</h2><span class="t3 small">from the contact form on the About page</span></div><div class="panel-b"><div class="help">Loading…</div></div></section>
+      <section class="panel" style="margin-top:16px" id="admBackup"><div class="panel-h"><h2>${icon('db')}Backups and email</h2><span class="t3 small">keep a copy of everything, and check email works</span></div><div class="panel-b"><div class="help">Loading…</div></div></section>
       <section class="panel" style="margin-top:16px" id="admLog"><div class="panel-h"><h2>${icon('history')}Owner activity</h2><span class="t3 small">every change made from this page</span></div><div class="panel-b"><div class="help">Loading…</div></div></section>`;
     const sec = [...$$('.panel', av)].find(p => /^Security/.test((($('.panel-h h2', p) || {}).textContent || '').trim()));
     if (sec) sec.insertAdjacentHTML('beforebegin', html); else av.insertAdjacentHTML('beforeend', html);
-    paintBackup(); paintAdminLog();
+    paintMessages(); paintBackup(); paintAdminLog();
   }; }
+
+let MSG_ALL = false;
+async function paintMessages() {
+  const box = $('#admMsgs .panel-b'); if (!box) return;
+  let r; try { r = await api('/api/admin/messages'); } catch (e) { box.innerHTML = `<div class="help">${esc(e.message)}</div>`; return; }
+  const h = $('#admMsgs .panel-h .t3'); if (h) h.textContent = r.open ? `${r.open} waiting for a reply` : 'from the contact form on the About page';
+  const list = r.items.filter(i => MSG_ALL || !i.done);
+  box.innerHTML = (list.length ? `<div class="cm-list">${list.slice(0, 30).map(i => `<article class="cm${i.done ? ' done' : ''}">
+      <div class="cm-h"><b>${esc(i.name)}</b><span class="chip">${esc(r.topics[i.topic] || i.topic)}</span>${i.uid ? `<span class="t3 small">account #${i.uid}</span>` : ''}<span class="t3 small num" style="margin-left:auto">${fmtWhen(i.ts)}</span></div>
+      <p class="cm-t">${esc(i.text)}</p>
+      <div class="cm-a"><a class="btn sm" href="mailto:${encodeURIComponent(i.email)}?subject=${encodeURIComponent('Re: your message to StockPulse')}">${icon('mail')}Reply to ${esc(i.email)}</a>
+        <button class="btn quiet sm" data-mdone="${esc(i.id)}" data-v="${i.done ? 0 : 1}">${i.done ? 'Mark as not done' : `${icon('check')}Mark as done`}</button></div></article>`).join('')}</div>`
+    : `<div class="help">${r.items.length ? 'No messages waiting. ' : 'No messages yet. '}When someone uses the contact form, it shows up here and you get an alert.</div>`)
+    + (r.items.some(i => i.done) ? `<button class="linkbtn" id="msgAll" style="margin-top:10px">${MSG_ALL ? 'Hide finished messages' : 'Show finished messages too'}</button>` : '');
+  $$('[data-mdone]', box).forEach(b => b.onclick = async () => { b.disabled = true; try { await api('/api/admin/messages/done', { body: { id: b.dataset.mdone, done: b.dataset.v === '1' } }); } catch (e) { toast({ title: e.message, level: 'high' }); } paintMessages(); });
+  const all = $('#msgAll', box); if (all) all.onclick = () => { MSG_ALL = !MSG_ALL; paintMessages(); };
+}
 
 async function paintBackup() {
   const box = $('#admBackup .panel-b'); if (!box) return;
@@ -78,3 +96,45 @@ async function paintAdminLog() {
     const t = q.ptime ? new Date(q.ptime * 1000).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : null;
     el.innerHTML = `${icon('clock')}${t ? `Last price ${t}` : 'Latest price'} · from Yahoo Finance · may be up to 15 minutes late · <a href="/about#data">About our data</a>`;
   }; }
+
+/* ---------------------------------------------------------------- getting-started checklist */
+const START_GO = {
+  save: () => typeof showUpgrade === 'function' && showUpgrade(),
+  watch: () => { const i = $('#addInput'); if (i) { i.scrollIntoView({ block: 'center', behavior: 'smooth' }); i.focus(); } },
+  alert: () => { const s = S && S.watchlist && S.watchlist.find(w => !w.symbol.startsWith('^')); if (s) openDrawer(s.symbol); else START_GO.watch(); },
+  notify: () => go('settings'),
+  paper: () => { location.href = '/paper'; },
+  friend: () => go('friends'),
+};
+const START_BTN = { save: 'Save account', watch: 'Add stocks', alert: 'Set an alert', notify: 'Turn on', paper: 'Try it', friend: 'Find friends' };
+async function paintStart(slot) {
+  let r; try { r = await api('/api/start'); } catch (e) { return; }
+  if (!r.show || !document.body.contains(slot)) { slot.innerHTML = ''; return; }
+  const next = r.steps.find(s => !s.done);
+  slot.innerHTML = `<section class="panel start" aria-labelledby="startH"><div class="start-h">
+      <div><h2 id="startH">Get started with StockPulse</h2><div class="t3 small">${r.done} of ${r.total} done</div></div>
+      <div class="start-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${r.total}" aria-valuenow="${r.done}" aria-label="Steps done"><i style="width:${Math.round(r.done / r.total * 100)}%"></i></div>
+      <button class="btn quiet sm" id="startHide">Hide</button></div>
+    <ol class="start-l">${r.steps.map(s => `<li class="${s.done ? 'done' : ''}${s === next ? ' next' : ''}">
+      <span class="start-c" aria-hidden="true">${s.done ? icon('check') : ''}</span>
+      <div class="start-t"><b>${esc(s.title)}</b>${s.done ? '<span class="sr-only"> (done)</span>' : `<span class="t3 small">${esc(s.text)}</span>
+        <button class="btn ${s === next ? 'primary' : ''} sm" data-start="${s.key}">${START_BTN[s.key] || 'Go'}</button>`}</div></li>`).join('')}</ol></section>`;
+  $$('[data-start]', slot).forEach(b => b.onclick = () => (START_GO[b.dataset.start] || (() => {}))());
+  $('#startHide', slot).onclick = async () => { slot.innerHTML = ''; try { await api('/api/start/hide', { body: {} }); } catch (e) {} toast({ title: 'Checklist hidden', body: 'Everything on it is still in the menu.' }); };
+}
+{ const _pw = window.paintWatchlist;
+  window.paintWatchlist = function () {
+    const r = _pw.apply(this, arguments);
+    const slot = $('#startSlot');
+    if (slot && !slot.dataset.on) { slot.dataset.on = '1'; paintStart(slot); }
+    return r;
+  }; }
+
+/* ---------------------------------------------------------------- loading shimmer instead of "Loading…" */
+const SKEL_HTML = n => `<div class="skel-list" aria-hidden="true">${Array.from({ length: n }, () => '<div class="skel-row"><i class="skel sk-a"></i><i class="skel sk-b"></i></div>').join('')}</div><span class="sr-only">Loading</span>`;
+function skelify(node) {
+  const els = node.matches && node.matches('.empty,.help') ? [node] : [];
+  if (node.querySelectorAll) els.push(...node.querySelectorAll('.empty,.help'));
+  for (const el of els) if (!el.childElementCount && el.textContent.trim() === 'Loading…') { el.classList.add('skel-host'); el.setAttribute('role', 'status'); el.innerHTML = SKEL_HTML(el.classList.contains('help') ? 2 : 3); }
+}
+new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) skelify(n); }).observe(document.documentElement, { childList: true, subtree: true });
