@@ -90,11 +90,11 @@ function renderAuth(step, ticket) {
 
 /* ---------------------------------------------------------------- shell */
 let P = null, ACCT = store.get('pp_acct', 'USD'), page = 'home', tradeSym = null, timer = 0;
-const PAGES = [['home', 'Dashboard', 'home'], ['trade', 'Trade', 'trade'], ['options', 'Options', 'layers'], ['orders', 'Orders', 'clock'], ['leaders', 'Challenges', 'trophy'], ['replay', 'Replay', 'rewind'], ['journal', 'Journal', 'book'], ['report', 'Report', 'chart'], ['history', 'History', 'list'], ['how', 'Help', 'help']];
+const PAGES = [['home', 'Dashboard', 'home'], ['trade', 'Trade', 'trade'], ['options', 'Options', 'layers'], ['orders', 'Orders', 'clock'], ['leaders', 'Challenges', 'trophy'], ['friends', 'Friends', 'users'], ['replay', 'Replay', 'rewind'], ['journal', 'Journal', 'book'], ['report', 'Report', 'chart'], ['history', 'History', 'list'], ['how', 'Help', 'help']];
 function shell() {
   root.innerHTML = `<header class="pp-top"><a class="pp-brand" href="#/home">${icon('logo')}StockPulse <span>Paper</span></a>
       <span class="pp-badge">Practice money</span>
-      <nav class="pp-nav">${PAGES.map(([k, l, i]) => `<a href="#/${k}" data-p="${k}">${icon(i)}<span>${l}</span></a>`).join('')}</nav>
+      <nav class="pp-nav">${PAGES.map(([k, l, i]) => `<a href="#/${k}" data-p="${k}">${icon(i)}<span>${l}</span>${k === 'friends' ? '<span class="count hidden" data-funread></span>' : ''}</a>`).join('')}</nav>
       <div class="spacer"></div>
       <a class="btn quiet sm pp-back" href="/">${icon('back')}<span>StockPulse alerts</span></a>
       <span class="pp-me" title="${esc(ME.email)}">${esc((ME.name || '?').slice(0, 1).toUpperCase())}</span></header>
@@ -102,7 +102,8 @@ function shell() {
     <div class="pp-annwrap" id="ppAnn"></div>
     <main class="pp-main" id="view"></main>
     <nav class="pp-tabbar">${PAGES.slice(0, 5).map(([k, l, i]) => `<a href="#/${k}" data-p="${k}">${icon(i)}<span>${l}</span></a>`).join('')}<button type="button" class="pp-moreb" id="ppMore" aria-expanded="false">${icon('dots')}<span>More</span></button></nav>
-    <div class="pp-moremenu hidden" id="ppMoreMenu">${PAGES.slice(5).map(([k, l, i]) => `<a href="#/${k}" data-p="${k}">${icon(i)}<span>${l}</span></a>`).join('')}</div>`;
+    <div class="pp-moremenu hidden" id="ppMoreMenu">${PAGES.slice(5).map(([k, l, i]) => `<a href="#/${k}" data-p="${k}">${icon(i)}<span>${l}</span>${k === 'friends' ? '<span class="count hidden" data-funread></span>' : ''}</a>`).join('')}</div>`;
+  $('.pp-nav').addEventListener('scroll', ppNavFade, { passive: true }); ppNavFade();
   $('#ppMore').onclick = e => { e.stopPropagation(); const m = $('#ppMoreMenu'); m.classList.toggle('hidden'); $('#ppMore').setAttribute('aria-expanded', !m.classList.contains('hidden')); };
   document.addEventListener('click', () => $('#ppMoreMenu')?.classList.add('hidden'));
 }
@@ -110,13 +111,20 @@ function onRoute() {
   const m = location.hash.match(/^#\/(\w+)(?:\/(.+))?/) || [];
   page = PAGES.some(p => p[0] === m[1]) ? m[1] : 'home';
   if (page === 'trade' && m[2]) tradeSym = decodeURIComponent(m[2]).toUpperCase();
-  if (page === 'leaders' && m[2] && m[2].startsWith('join/')) pendingJoin = m[2].slice(5).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (page === 'leaders' && m[2] && m[2].startsWith('join/')) {   // old league invite links: open Friends and offer to join
+    store.set('sp_lgjoin', m[2].slice(5).toUpperCase().replace(/[^A-Z0-9]/g, '')); store.set('sp_ftab', 'leagues');
+    history.replaceState(null, '', '#/friends'); page = 'friends';
+  }
   $$('[data-p]').forEach(a => a.classList.toggle('on', a.dataset.p === page));
   $('#ppMore')?.classList.toggle('on', PAGES.slice(5).some(p => p[0] === page)); $('#ppMoreMenu')?.classList.add('hidden');
+  const onA = $('.pp-nav a.on'); if (onA) { onA.scrollIntoView({ block: 'nearest', inline: 'nearest' }); ppNavFade(); }
   render(true);
   scrollTo(0, 0);
 }
 addEventListener('hashchange', () => ME && onRoute());
+// on in-between window sizes the top menu scrolls sideways; fade its right edge while there's more to see
+function ppNavFade() { const n = $('.pp-nav'); if (n) n.classList.toggle('more-r', n.scrollLeft + n.clientWidth < n.scrollWidth - 2); }
+addEventListener('resize', ppNavFade);
 async function refresh(full) {
   try { P = await api('/api/paper'); } catch { return; }
   render(!!full);
@@ -128,6 +136,7 @@ function render(full) {
   else if (page === 'trade') { if (full || !$('#tForm')) trade(v); else paintTradeQuote(); }
   else if (page === 'history') history_(v);
   else if (page === 'leaders') { if (full) leaders(v); }
+  else if (page === 'friends') { if (full || !$('#friendsView')) friendsView(v); }
   else if (page === 'how') how(v);
   else if (page === 'journal') { if (full) journal(v); }
   else if (page === 'report') { if (full) report(v); }
@@ -433,27 +442,6 @@ function tradeCard(t, c) {
     if ($('#tcShare', w)) $('#tcShare', w).onclick = async () => { const f = await file(); if (navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'My practice trade' }); } catch {} } else toast('Sharing pictures isn’t supported here', 'Use Download instead.'); };
   });
 }
-/* friends: add by code, see each other's practice results */
-let FR = null;
-async function loadFriends() {
-  const box = $('#friends'); if (!box) return;
-  try { FR = await api('/api/friends'); } catch (e) { box.innerHTML = ''; return; }
-  paintFriends();
-}
-function paintFriends() {
-  const box = $('#friends'); if (!box || !FR) return;
-  const v = f => { const a = f[ACCT]; return a ? (lbMode === 'week' ? a.week_pct : a.pl_pct) : null; };
-  const list = [...FR.friends].sort((a, b) => (v(b) ?? -1e9) - (v(a) ?? -1e9));
-  box.innerHTML = `<div class="pp-lhead"><h2>${icon('users')}Friends</h2><p class="t2">Add friends with their code to see how their practice money is doing next to yours.</p></div>
-    <section class="panel pp-friends"><div class="panel-h"><span class="t2 small">Your friend code</span><span class="pp-code mono">${esc(FR.code)}</span><button class="btn sm" id="frCopy">${icon('copy')}Copy</button><div class="spacer"></div>
-      <form id="frAdd" class="pp-fradd"><input class="input mono" name="code" maxlength="6" placeholder="Friend's code" autocapitalize="characters" aria-label="Friend's code" required><button class="btn primary sm">Add</button></form></div>
-    ${list.length ? `<table><tbody>${list.map(f => { const x = v(f); return `<tr><td><b>${esc(f.name)}</b></td><td class="t3 small">${f[ACCT] ? f[ACCT].trades + ' trades' : 'no trades in this account'}</td><td class="r num ${x == null ? '' : dir(x)}">${x == null ? '—' : `<b>${pct(x)}</b>`}</td><td class="r"><button class="btn sm quiet" data-frrm="${f.id}" aria-label="Remove ${esc(f.name)}">${icon('x')}</button></td></tr>`; }).join('')}</tbody></table>`
-      : `<div class="t3 small" style="padding:12px 16px">No friends added yet. Send your code to a friend, or type theirs above.</div>`}</section>`;
-  $('#frCopy').onclick = async () => { const t = `Add me on StockPulse practice trading. My friend code: ${FR.code}
-${location.origin}/paper#/leaders`; try { await navigator.clipboard.writeText(t); toast('Code copied', 'Send it to your friend.'); } catch { prompt('Copy your friend code:', FR.code); } };
-  $('#frAdd').onsubmit = async e => { e.preventDefault(); try { FR = await api('/api/friends/add', { body: { code: e.target.code.value } }); paintFriends(); toast('Friend added'); } catch (x) { toast('Could not add', x.message, 'high'); } };
-  $$('[data-frrm]', box).forEach(b => b.onclick = async () => { if (!confirm('Remove this friend? You can add them again later.')) return; FR = await api('/api/friends/remove', { body: { id: +b.dataset.frrm } }); paintFriends(); });
-}
 // coach: a plain-language review of how the user trades
 async function paintReview(c) {
   const box = $('#ppReview'); if (!box) return;
@@ -469,11 +457,11 @@ async function paintReview(c) {
 let lbMode = 'week';
 async function leaders(v) {
   v.innerHTML = `<div class="pp-head"><div><h1>Challenges</h1><p class="t2">Each week, whoever grows their practice money the most wins a badge. First names only. Want to compete with just your friends? <a href="#/leaders" id="toLeagues" role="button">Start a friends league</a>.</p></div>${acctSwitch()}</div><div id="lb"><div class="empty">Loading…</div></div>`;
-  $('#toLeagues').onclick = e => { e.preventDefault(); goLeagues(); };
+  $('#toLeagues').onclick = e => { e.preventDefault(); store.set('sp_ftab', 'leagues'); location.hash = '#/friends'; };
   bindAcct();
   let b; try { b = await api('/api/paper/leaderboard'); } catch { return; }
   const week = lbMode === 'week', month = lbMode === 'month', rows = (week ? b[ACCT + '_week'] : month ? b[ACCT + '_month'] : b[ACCT]) || [], lw = b[ACCT + '_last_winner'], lc = b[ACCT + '_last_champion'];
-  const per = r => week ? r.week_pct : month ? r.month_pct : r.pl_pct, cnt = r => week ? r.week_trades + ' trades this week' : month ? r.month_trades + ' trades this month' : r.trades + ' trades';
+  const per = r => week ? r.week_pct : month ? r.month_pct : r.pl_pct, trades = n => `${n} trade${n === 1 ? '' : 's'}`, cnt = r => week ? trades(r.week_trades) + ' this week' : month ? trades(r.month_trades) + ' this month' : trades(r.trades);
   const end = new Date(); end.setUTCDate(end.getUTCDate() + ((7 - end.getUTCDay()) % 7)); end.setUTCHours(23, 59, 0, 0);
   const left = Math.max(0, end - Date.now()), dLeft = Math.floor(left / 864e5), hLeft = Math.floor(left % 864e5 / 36e5);
   $('#lb').innerHTML = `<div class="pp-challenge"><div>${icon('trophy')}<span><b>This week's challenge</b><span class="t2 small">Best % return from Monday to Sunday${ACCT === 'INR' ? ' (India account)' : ' (US account)'}. Ends in ${dLeft ? dLeft + ' day' + (dLeft > 1 ? 's ' : ' ') : ''}${hLeft} h. Make at least one trade this week to enter.</span></span></div>
@@ -483,8 +471,8 @@ async function leaders(v) {
     <section class="panel">${rows.length ? `<table><tbody>${rows.map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td class="pp-rank"><b class="r${i + 1}">${i + 1}</b></td><td><b>${esc(r.name)}</b>${r.me ? ' <span class="chip">You</span>' : ''}</td><td class="t3 small">${cnt(r)}</td><td class="r num ${dir(per(r))}"><b>${pct(per(r))}</b></td></tr>`).join('')}</tbody></table>`
       : `<div class="empty">${week ? 'Nobody has traded this week yet. Make a trade to take the lead!' : month ? 'Nobody has traded this month yet. Make a trade to take the lead!' : 'Nobody has traded yet. Be the first!'}</div>`}</section>
     <div class="set" style="margin-top:16px"><div><div class="t">Show me on the leaderboard</div><div class="h">Only your first name and your % return are shown.</div></div><label class="switch"><input type="checkbox" id="pub" ${P.public ? 'checked' : ''}><i></i></label></div>
-    <div id="friends"></div><div id="leagues"></div>`;
-  loadLeagues(); loadFriends();
+    <a class="panel pp-fcard" href="#/friends" data-fcard>${icon('users')}<span><b>Compete with your friends</b><span class="t2 small">Make a league with 3 or more friends: weekly, monthly and yearly winners, trophies, and practice-money gifts. All on the Friends page.</span></span>${icon('back')}</a>`;
+  $('[data-fcard]').onclick = () => store.set('sp_ftab', 'leagues');
   $$('[data-lb]').forEach(x => x.onclick = () => { lbMode = x.dataset.lb; leaders(v); });
   $('#pub').onchange = async e => { P = await api('/api/paper/public', { body: { public: e.target.checked } }); toast(e.target.checked ? "You're on the leaderboard" : "You're hidden from the leaderboard"); };
 }
@@ -621,42 +609,6 @@ function presetBracket(force) {
   const dp = px >= 100 ? 2 : px >= 1 ? 2 : 6;
   if (force || !t.value) t.value = (px * 1.10).toFixed(dp);
   if (force || !s.value) s.value = (px * 0.95).toFixed(dp);
-}
-
-/* ---------------------------------------------------------------- friends leagues */
-let LG = null, pendingJoin = null;
-async function loadLeagues() {
-  try { LG = await api('/api/paper/leagues'); } catch { return; }
-  if (pendingJoin) {
-    const code = pendingJoin; pendingJoin = null; history.replaceState(null, '', '#/leaders');
-    if (!LG.some(l => l.code === code) && confirm(`Join the friends league with code ${code}?`)) {
-      try { const r = await api('/api/paper/league/join', { body: { code } }); LG = r.leagues; toast('You joined the league', 'Your practice returns now show on its leaderboard.'); }
-      catch (e) { toast('Could not join', e.message, 'high'); }
-    }
-  }
-  paintLeagues();
-}
-function paintLeagues() {
-  const box = $('#leagues'); if (!box || !LG) return;
-  const week = lbMode === 'week';
-  box.innerHTML = `<div class="pp-lhead"><h2>${icon('users')}Friends leagues</h2><p class="t2">A private leaderboard for you and the people you invite: classmates, family, the office. Share the code or the link; anyone with a StockPulse account can join. Scores use the ${ACCT === 'INR' ? 'India' : 'US'} account and the ${week ? 'This week' : 'All time'} view chosen above.</p></div>
-    ${LG.map(l => { const rows = l.board[ACCT] ? [...l.board[ACCT]].sort((a, b) => week ? b.week_pct - a.week_pct : b.pl_pct - a.pl_pct) : [];
-      return `<section class="panel pp-league"><div class="panel-h"><h2>${esc(l.name)}</h2><span class="t3 small">${l.members} ${l.members === 1 ? 'member' : 'members'}</span><div class="spacer"></div>
-        <span class="pp-code mono" title="Invite code">${esc(l.code)}</span><button class="btn sm" data-lcopy="${esc(l.code)}">${icon('copy')}Invite</button><button class="btn sm quiet" data-lleave="${esc(l.code)}">Leave</button></div>
-        <table><tbody>${rows.map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td class="pp-rank"><b class="r${i + 1}">${i + 1}</b></td><td><b>${esc(r.name)}</b>${r.me ? ' <span class="chip">You</span>' : ''}${r.owner ? ' <span class="t3 small">started it</span>' : ''}</td>
-          <td class="t3 small">${(week ? r.week_trades : r.trades) ? (week ? r.week_trades : r.trades) + ((week ? r.week_trades : r.trades) === 1 ? ' trade' : ' trades') + (week ? ' this week' : '') : 'no trades yet'}</td><td class="r num ${dir(week ? r.week_pct : r.pl_pct)}"><b>${pct(week ? r.week_pct : r.pl_pct)}</b></td></tr>`).join('')}</tbody></table>
-        ${l.members < 2 ? `<div class="t3 small" style="padding:12px 16px">Just you so far. Press <b>Invite</b> and send the link to your friends.</div>` : ''}</section>`; }).join('')}
-    <section class="panel"><div class="panel-b pp-lforms">
-      <form id="lgNew"><label class="field"><span>Start a league</span><input class="input" name="name" maxlength="40" placeholder="e.g. Class 10B, Office, Family" required></label><button class="btn primary">Create</button></form>
-      <form id="lgJoin"><label class="field"><span>Join with a code</span><input class="input mono" name="code" maxlength="8" placeholder="e.g. K7M2QX" autocapitalize="characters" required></label><button class="btn">Join</button></form></div></section>`;
-  $('#lgNew').onsubmit = async e => { e.preventDefault(); try { const r = await api('/api/paper/league/create', { body: { name: e.target.name.value } }); LG = r.leagues; paintLeagues(); toast('League created', `Invite code ${r.joined}. Press Invite to share the link.`); } catch (x) { toast('Not created', x.message, 'high'); } };
-  $('#lgJoin').onsubmit = async e => { e.preventDefault(); try { const r = await api('/api/paper/league/join', { body: { code: e.target.code.value } }); LG = r.leagues; paintLeagues(); toast('You joined the league'); } catch (x) { toast('Could not join', x.message, 'high'); } };
-  $$('[data-lleave]', box).forEach(b => b.onclick = async () => { if (!confirm('Leave this league? You can rejoin later with the code.')) return; const r = await api('/api/paper/league/leave', { body: { code: b.dataset.lleave } }); LG = r.leagues; paintLeagues(); });
-  $$('[data-lcopy]', box).forEach(b => b.onclick = async () => {
-    const l = LG.find(x => x.code === b.dataset.lcopy), url = `${location.origin}/paper#/leaders/join/${l.code}`, text = `Join my practice-trading league "${l.name}" on StockPulse (pretend money, real prices). Code: ${l.code}`;
-    if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title: 'StockPulse league', text, url }); return; } catch {} }
-    try { await navigator.clipboard.writeText(text + '\n' + url); toast('Invite link copied', 'Paste it into WhatsApp or anywhere.'); } catch { prompt('Copy this invite link:', url); }
-  });
 }
 
 /* ---------------------------------------------------------------- replay: practise on the past */
@@ -1015,12 +967,6 @@ async function paintWhatIf(a, c) {
       ? `If you’d stayed short: <span class="${dir(diff)}">${smoney(diff, c)}</span> ${diff > 0 ? 'more' : 'less'} by now`
       : `If you’d kept them: worth ${money(now * t.qty, c)} now, <span class="${dir(diff)}">${smoney(diff, c)}</span> ${diff > 0 ? '(sold too early)' : '(good sell)'}`;
   });
-}
-// "Start a friends league": scroll to the leagues box (waiting for it to load if needed) and put the cursor in the name box
-function goLeagues(tries = 0) {
-  const box = $('#leagues'), inp = $('#lgNew input');
-  if (box && box.innerHTML.trim()) { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => { inp && inp.focus({ preventScroll: true }); box.classList.add('pp-flash'); setTimeout(() => box.classList.remove('pp-flash'), 1600); }, 450); return; }
-  if (tries < 40) setTimeout(() => goLeagues(tries + 1), 150);
 }
 
 

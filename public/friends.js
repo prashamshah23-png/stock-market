@@ -1,27 +1,71 @@
-/* Friends: inbox, practice gifts, friends leagues with invites. Practice money only. */
-IC.users = '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>';
-IC.gift = '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>';
-IC.trophy = '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>';
-IC.inbox = '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>';
+/* Friends: inbox, practice gifts, friends leagues with invites. Practice money only.
+   The same page runs on StockPulse (#/friends) and on Practice trading (/paper#/friends). */
+(function () {
+const PAPER = location.pathname.startsWith('/paper');
+const ICONS = typeof IC !== 'undefined' ? IC : I;   // each site has its own icon set
+const ADD = {
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+  trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  award: '<circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 22l5-3 5 3-1.5-8"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
+  briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/>',
+};
+for (const k in ADD) ICONS[k] = ICONS[k] || ADD[k];
+// the two sites' helpers differ a little; these keep the code below the same for both
+const toast = a => PAPER ? window.toast(a.title, a.body || '', a.level === 'warn' ? 'high' : 'info') : window.toast(a);
+const closeModal = () => { const m = $('#modal'); if (m) m.remove(); };
+const modal = PAPER ? (html, onMount) => {
+  closeModal();
+  const w = document.createElement('div'); w.className = 'modal-wrap'; w.id = 'modal';
+  w.innerHTML = `<div class="modal" role="dialog" aria-modal="true">${html}</div>`;
+  w.onclick = e => { if (e.target === w) closeModal(); };
+  document.body.append(w);
+  if (onMount) onMount(w);
+  ($('input,button', w) || {}).focus?.();
+} : window.modal;
+if (PAPER) document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal')) closeModal(); });
+const money = (v, d, cur) => v == null || isNaN(v) ? '—' : (cur === 'INR' ? '₹' : '$') + Number(v).toLocaleString(cur === 'INR' ? 'en-IN' : 'en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fPct = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(+v).toFixed(2) + '%';
+const goFriends = () => { if (PAPER) location.hash = '#/friends'; else go('friends'); };
 
-let FH = null, fTab = 'inbox', fPer = 'week', fCur = {};
+let FH = null, fTab = store.get('sp_ftab', 'inbox'), fPer = 'week', fCur = {};
+if (!['inbox', 'leagues', 'people', 'trophies'].includes(fTab)) fTab = 'inbox';
 const F_PER = [['week', 'This week'], ['month', 'This month'], ['year', 'This year'], ['all', 'All time']];
 
 function friendsView(v) {
-  v.innerHTML = `<div id="friendsView"><div class="top"><div><h1>Friends</h1><div class="sub">Send practice gifts and compete with friends. Pretend money only.</div></div></div>
+  const head = PAPER ? `<div class="pp-head"><div><h1>Friends</h1><p class="t2">Send practice gifts and compete with friends in leagues. Pretend money only.</p></div></div>`
+    : `<div class="top"><div><h1>Friends</h1><div class="sub">Send practice gifts and compete with friends. Pretend money only. Also on <a href="/paper#/friends">Practice trading</a>.</div></div></div>`;
+  v.innerHTML = `<div id="friendsView">${head}
     <div class="tabs" id="fTabs" role="tablist">
       <button data-ft="inbox">${icon('inbox')}Inbox<span class="count hidden" id="fInboxN" style="margin-left:4px"></span></button>
       <button data-ft="leagues">${icon('trophy')}Leagues</button>
       <button data-ft="people">${icon('users')}My friends</button>
       <button data-ft="trophies">${icon('award')}Trophies</button></div>
     <div id="fBody"><div class="empty">Loading…</div></div></div>`;
-  $$('#fTabs [data-ft]').forEach(b => b.onclick = () => { fTab = b.dataset.ft; paintFriends(); if (fTab === 'inbox') markRead(); });
+  $$('#fTabs [data-ft]').forEach(b => b.onclick = () => { fTab = b.dataset.ft; store.set('sp_ftab', fTab); paintFriends(); if (fTab === 'inbox') markRead(); });
   loadHub(true);
 }
 
 async function loadHub(first) {
   try { FH = await api('/api/friends/hub'); }
   catch (e) { const b = $('#fBody'); if (b) b.innerHTML = `<div class="empty"><h3>Couldn't load</h3>${esc(e.message)}</div>`; return; }
+  const lj = store.get('sp_lgjoin', '');
+  if (first && lj) {
+    store.set('sp_lgjoin', '');
+    if (!FH.leagues.some(l => l.code === lj) && confirm(`Join the friends league with code ${lj}?`)) {
+      fTab = 'leagues'; store.set('sp_ftab', fTab);
+      try { await api('/api/paper/league/join', { body: { code: lj } }); toast({ title: 'You joined the league', body: 'Your practice returns now count on its leaderboard.', level: 'ok' }); return loadHub(); }
+      catch (e) { toast({ title: e.message, level: 'warn' }); }
+    }
+  }
   paintFriends(); paintFBadge(FH.unread);
   if (first && fTab === 'inbox' && FH.unread) setTimeout(markRead, 1500);
 }
@@ -35,7 +79,9 @@ setInterval(pollFBadge, 90000); setTimeout(pollFBadge, 2500);
 
 async function fAct(path, body, btn) {
   if (btn) btn.disabled = true;
-  try { FH = await api(path, { body }); if (FH.msg) toast({ title: FH.msg, level: 'ok' }); closeModal(); paintFriends(); paintFBadge(FH.unread); return true; }
+  try { FH = await api(path, { body }); if (FH.msg) toast({ title: FH.msg, level: 'ok' }); closeModal(); paintFriends(); paintFBadge(FH.unread);
+    if (PAPER && typeof refresh === 'function') refresh();
+    return true; }
   catch (e) { toast({ title: e.message, level: 'warn' }); return false; }
   finally { if (btn) btn.disabled = false; }
 }
@@ -73,12 +119,14 @@ function fAgo(ts) { const s = Date.now() / 1000 - ts; return s < 60 ? 'just now'
 function leaguesHtml() {
   const head = `<div class="fbar"><div class="seg" id="fPer">${F_PER.map(([k, l]) => `<button data-per="${k}" class="${k === fPer ? 'on' : ''}">${l}</button>`).join('')}</div>
     <button class="btn primary" id="fNewL">${icon('plus')}New league</button></div>`;
-  if (!FH.leagues.length) return head + `<div class="panel"><div class="empty">${icon('trophy')}<h3>No leagues yet</h3>Make a league and invite at least ${FH.min_league - 1} friends. Whoever grows their practice money the most wins the week, month and year.</div></div>`;
+  const join = `<form class="panel fjoin" id="fJoin"><label for="fJoinCode"><b>Got a league code?</b> <span class="t3 small">Join a friend's league with the code they sent you.</span></label>
+    <div class="fjoin-row"><input class="input mono" id="fJoinCode" name="code" maxlength="8" autocomplete="off" spellcheck="false" placeholder="League code"><button class="btn">Join</button></div></form>`;
+  if (!FH.leagues.length) return head + `<div class="panel"><div class="empty">${icon('trophy')}<h3>No leagues yet</h3>Make a league and invite at least ${FH.min_league - 1} friends. Whoever grows their practice money the most wins the week, month and year.</div></div>` + join;
   return head + FH.leagues.map(lg => {
     const cur = fCur[lg.code] || lg.cur, bd = lg.boards[cur], rows = bd.rows.slice();
     const k = fPer === 'all' ? 'all' : fPer;
     rows.sort((a, b) => b[k][1] - a[k][1]);
-    const champ = (per, l) => bd.champs[per] ? `<span class="fchamp">${icon('trophy')}${l}: <b>${esc(bd.champs[per].name)}</b> <span class="${bd.champs[per].ret >= 0 ? 'up' : 'down'}">${bd.champs[per].ret >= 0 ? '+' : ''}${bd.champs[per].ret.toFixed(2)}%</span></span>` : '';
+    const champ = (per, l) => bd.champs[per] ? `<span class="fchamp">${icon('trophy')}${l}: <b>${esc(bd.champs[per].name)}</b> <span class="${bd.champs[per].ret >= 0 ? 'up' : 'down'}">${fPct(bd.champs[per].ret)}</span></span>` : '';
     const champs = [champ('week', 'Last week'), champ('month', 'Last month'), champ('year', 'Last year')].join('');
     return `<section class="panel fleague"><div class="panel-h"><h2>${esc(lg.name)}</h2><span class="chip">${lg.members} ${lg.members === 1 ? 'person' : 'people'}</span>
       ${lg.active ? '<span class="chip up">Running</span>' : `<span class="chip">Needs ${lg.need} more</span>`}
@@ -89,9 +137,9 @@ function leaguesHtml() {
       ${champs ? `<div class="fchamps">${champs}</div>` : ''}
       <table class="ftable"><thead><tr><th>#</th><th>Name</th><th class="r">Gained</th><th class="r">Return</th></tr></thead><tbody>
       ${rows.map((r, i) => `<tr class="${r.me ? 'fme' : ''}"><td>${lg.active ? (i === 0 && r[k][1] > 0 ? icon('trophy') : i + 1) : '–'}</td><td>${esc(r.name)}${r.me ? ' <span class="t3">(you)</span>' : ''}${r.owner ? ' <span class="chip">Owner</span>' : ''}</td>
-        <td class="r num ${r[k][0] >= 0 ? 'up' : 'down'}">${r[k][0] >= 0 ? '+' : '−'}${money(Math.abs(r[k][0]), 2, cur)}</td><td class="r num ${r[k][1] >= 0 ? 'up' : 'down'}">${r[k][1] >= 0 ? '+' : ''}${r[k][1].toFixed(2)}%</td></tr>`).join('')}
-      </tbody></table>${histHtml(lg)}<div class="t3 small fnote2">Ranked by % return, so gifts and starting amounts don't decide the winner. Code to join from the practice site: <b class="mono">${lg.code}</b></div></section>`;
-  }).join('');
+        <td class="r num ${r[k][0] >= 0 ? 'up' : 'down'}">${r[k][0] >= 0 ? '+' : '−'}${money(Math.abs(r[k][0]), 2, cur)}</td><td class="r num ${r[k][1] >= 0 ? 'up' : 'down'}">${fPct(r[k][1])}</td></tr>`).join('')}
+      </tbody></table>${histHtml(lg)}<div class="t3 small fnote2">Ranked by % return, so gifts and starting amounts don't decide the winner. League code: <b class="mono">${lg.code}</b> (friends can join with it under Leagues).</div></section>`;
+  }).join('') + join;
 }
 
 /* ---------- people */
@@ -105,7 +153,7 @@ function peopleHtml() {
       <div style="display:flex;gap:8px;margin-top:6px"><input id="fAddCode" name="code" maxlength="6" autocomplete="off" placeholder="6 letters or numbers" style="flex:1;min-width:0"><button class="btn primary">${icon('plus')}Add</button></div></form></section></div>
     <section class="panel" style="margin-top:16px"><div class="panel-h"><h2>My friends</h2><span class="chip">${FH.friends.length}</span></div>
     ${FH.friends.length ? `<div class="flist">${FH.friends.map(f => `<div class="fitem"><span class="avatar">${esc((f.name || '?')[0].toUpperCase())}</span><div class="fmain"><b>${esc(f.name)}</b>
-      <div class="t3 small">${f.USD ? `Practice US: ${f.USD.pl_pct >= 0 ? '+' : ''}${f.USD.pl_pct.toFixed(2)}%` : 'No practice trades yet'}${f.INR ? ` · India: ${f.INR.pl_pct >= 0 ? '+' : ''}${f.INR.pl_pct.toFixed(2)}%` : ''}</div></div>
+      <div class="t3 small">${f.USD ? `Practice US: ${fPct(f.USD.pl_pct)}` : 'No practice trades yet'}${f.INR ? ` · India: ${fPct(f.INR.pl_pct)}` : ''}</div></div>
       <div class="facts"><button class="btn primary sm" data-gift="${f.id}">${icon('gift')}Send gift</button><button class="btn quiet sm" data-unf="${f.id}" title="Remove friend">${icon('x')}</button></div></div>`).join('')}</div>`
       : `<div class="empty">No friends yet. Add someone with their code, or share yours.</div>`}</section>`;
 }
@@ -182,6 +230,11 @@ function bindFriends(b) {
   $$('[data-linv]', b).forEach(x => x.onclick = () => inviteDialog(x.dataset.linv));
   $$('[data-lleave]', b).forEach(x => x.onclick = () => { if (confirm('Leave this league?')) fAct('/api/friends/league/leave', { code: x.dataset.lleave }, x); });
   const nl = $('#fNewL', b); if (nl) nl.onclick = newLeagueDialog;
+  const fj = $('#fJoin', b); if (fj) fj.onsubmit = async e => { e.preventDefault(); const code = fj.code.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!code) return;
+    const btn = $('button', fj); btn.disabled = true;
+    try { await api('/api/paper/league/join', { body: { code } }); toast({ title: 'You joined the league', body: 'Your practice returns now count on its leaderboard.', level: 'ok' }); loadHub(); }
+    catch (er) { toast({ title: er.message, level: 'warn' }); }
+    finally { btn.disabled = false; } };
   const cp = $('#fCopy', b); if (cp) cp.onclick = () => { navigator.clipboard?.writeText(FH.code); toast({ title: 'Friend code copied', level: 'ok' }); };
   bindLinks(b);
   const fa = $('#fAdd', b); if (fa) fa.onsubmit = async e => { e.preventDefault(); const c = fa.code.value.trim(); if (!c) return;
@@ -189,8 +242,6 @@ function bindFriends(b) {
 }
 
 /* ---------- invite links: /join/FRIENDCODE or /join/FRIENDCODE/LEAGUECODE */
-IC.calendar = IC.calendar || '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>';
-IC.share = IC.share || '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/>';
 const joinUrl = lcode => `${location.origin}/join/${FH.code}${lcode ? '/' + lcode : ''}`;
 function linkBox(url, msg) {
   return `<div class="flink"><input class="input mono" readonly value="${esc(url)}" aria-label="Invite link">
@@ -214,7 +265,7 @@ async function joinInfo(j) {
   try { const r = await fetch(`/api/join/${j.code}${j.league ? '/' + j.league : ''}`); JOIN_INFO = r.ok ? await r.json() : null; } catch { JOIN_INFO = null; }
   return JOIN_INFO;
 }
-{ const _ra = window.renderAuth;
+if (!PAPER) { const _ra = window.renderAuth;
   window.renderAuth = function (mode) {
     const r = _ra.apply(this, arguments);
     const j = pendingJoin();
@@ -225,7 +276,7 @@ async function joinInfo(j) {
     });
     return r;
   }; }
-{ const _sa = window.startApp;
+if (!PAPER) { const _sa = window.startApp;
   window.startApp = function () {
     const r = _sa.apply(this, arguments);
     const j = pendingJoin();
@@ -241,7 +292,7 @@ async function acceptJoin(j) {
   if (r.league) lines.push(`You're in the league ${r.league}.`);
   const errs = [r.friend_error, r.league_error].filter(Boolean);
   toast({ title: lines[0] || errs[0] || 'Invite opened', body: lines.slice(1).concat(lines.length ? errs : errs.slice(1)).join(' '), level: errs.length ? 'warn' : 'ok' });
-  fTab = r.league ? 'leagues' : 'people'; go('friends');
+  fTab = r.league ? 'leagues' : 'people'; store.set('sp_ftab', fTab); goFriends();
 }
 
 /* ---------- seasons, past winners and the trophy cabinet */
@@ -251,7 +302,7 @@ const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 function histHtml(lg) {
   if (!lg.hist || !lg.hist.length) return '';
   return `<details class="fhist"><summary>${icon('award')}Past winners</summary>${lg.hist.map(h => `<div class="fh-row"><span class="t3 small fh-when">${h.kind === 'month' ? 'Season ' + esc(h.label) : h.kind === 'year' ? 'Year ' + esc(h.label) : esc(cap(h.label))}</span>
-    <span class="fh-pod">${h.podium.map((p, i) => `<span class="fh-p"><span class="medal sm ${MEDAL[i + 1]}" aria-label="${PLACE_NAME[i + 1]}">${i + 1}</span>${esc(p.name)} <span class="${p.ret >= 0 ? 'up' : 'down'} small num">${p.ret >= 0 ? '+' : ''}${(+p.ret).toFixed(2)}%</span></span>`).join('')}</span></div>`).join('')}</details>`;
+    <span class="fh-pod">${h.podium.map((p, i) => `<span class="fh-p"><span class="medal sm ${MEDAL[i + 1]}" aria-label="${PLACE_NAME[i + 1]}">${i + 1}</span>${esc(p.name)} <span class="${p.ret >= 0 ? 'up' : 'down'} small num">${fPct(p.ret)}</span></span>`).join('')}</span></div>`).join('')}</details>`;
 }
 function trophiesHtml() {
   const t = FH.trophies || { items: [], counts: {} }, c = t.counts || {};
@@ -260,5 +311,8 @@ function trophiesHtml() {
   return head + `<section class="panel" style="margin-top:16px"><div class="panel-h"><h2>${icon('award')}Your trophies</h2><span class="chip">${t.items.length}</span></div><div class="tlist">${t.items.map(x => `<div class="titem">
     <span class="medal ${MEDAL[x.place] || 'gold'}" aria-hidden="true">${icon('award')}</span>
     <div class="tmain"><b>${PLACE_NAME[x.place] || 'Gold'} · ${esc(x.league_name || 'League')}</b><div class="t3 small">${x.kind === 'month' ? 'Season ' + esc(x.label) : x.kind === 'year' ? 'Year ' + esc(x.label) : esc(cap(x.label))}${x.n ? ` · ${x.n} people` : ''}${x.cur === 'INR' ? ' · India account' : ''}</div></div>
-    ${x.ret != null ? `<span class="num ${x.ret >= 0 ? 'up' : 'down'}">${x.ret >= 0 ? '+' : ''}${(+x.ret).toFixed(2)}%</span>` : ''}</div>`).join('')}</div></section>`;
+    ${x.ret != null ? `<span class="num ${x.ret >= 0 ? 'up' : 'down'}">${fPct(x.ret)}</span>` : ''}</div>`).join('')}</div></section>`;
 }
+
+window.friendsView = friendsView;
+})();

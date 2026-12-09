@@ -236,8 +236,9 @@ FEATURES = [
      "In [Practice trading → Replay](/paper#/replay) you go back to a past moment, like the 2020 COVID crash or the 2008 crisis, and trade "
      "day by day without knowing what comes next. Press Next day (or the → key) to move forward, then see how you did versus just holding."),
     (("league", "leagues", "friends league", "compete with friends", "invite friends"),
-     "In [Practice trading → Leaderboard](/paper#/leaders) tap **Create a league**, then share the invite link or 6-letter code. "
-     "Friends who join appear on your own private leaderboard. You can be in up to 10 leagues."),
+     "Open **Friends** (in [StockPulse](/#/friends) or in [Practice trading](/paper#/friends)), go to **Leagues** and tap **New league**. "
+     "A league needs at least 3 people: invite friends, or send the invite link on WhatsApp. Everyone is ranked by % return each week, "
+     "month and year, with trophies for the top 3. Got a code from a friend? Type it under **Leagues → Got a league code?**"),
     (("leaderboard", "rank", "ranking", "weekly challenge", "challenge", "winner"),
      "The practice [Leaderboard](/paper#/leaders) ranks everyone by % return, so starting money doesn't matter. Each week starts a fresh "
      "challenge; the winner gets a badge and an alert. You choose whether your name is shown."),
@@ -994,7 +995,8 @@ What StockPulse has (link to pages with markdown links exactly like these):
   [Account](#/account): profile, password, two-step sign-in, sessions, download data, delete account, "Take the tour".
 - [Practice trading](/paper): pretend money ($10,000 US/crypto, ₹10,00,000 India) at real prices; market, limit, stop-loss and
   bracket orders (target + stop-loss, one cancels the other); optional real-life costs (brokerage, STT, GST, stamp duty, SEC fees);
-  [Leaderboard](/paper#/leaders) by % return with weekly challenges and friends leagues (6-letter invite code, up to 10 leagues);
+  [Challenges](/paper#/leaders): a public weekly leaderboard by % return; friends leagues, gifts and trophies are on the Friends page
+  (in StockPulse at /#/friends and in Practice trading at /paper#/friends);
   [Replay](/paper#/replay) past markets day by day (2020 COVID crash, 2008 crisis, 2020 bull run, one year ago); journal, reports,
   badges and streaks.
 - Guests can use everything; "Save my account" keeps it. Installable as an app; works in light and dark mode.
