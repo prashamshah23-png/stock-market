@@ -1,11 +1,14 @@
 """Owner tools: backups and restore, the owner activity log, problem alerts and a test email."""
 import base64
 import gzip
+import hashlib
 import json
 import os
 import re
+import secrets
 import threading
 import time
+import urllib.parse
 from datetime import datetime, timezone
 
 S = {}
@@ -51,7 +54,15 @@ def describe(path, data, extra=""):
         return f"Turned {d.get('name')} {'on' if d.get('on') else 'off'} for everyone"
     if path == "/api/admin/announce":
         t = re.sub(r"\s+", " ", str(d.get("text") or "")).strip()
-        return f"Posted an announcement: “{t[:100]}”" if t else "Cleared the announcement"
+        if not t:
+            return "Cleared the announcement"
+        where = {"app": " on the StockPulse app only", "paper": " on Practice trading only"}.get(d.get("where"), "")
+        try:
+            days = float(d.get("days") or 0)
+        except (TypeError, ValueError):
+            days = 0
+        span = f" for {days:g} day{'s' if days != 1 else ''}" if days > 0 else ""
+        return f"Posted an announcement{where}{span}: “{t[:100]}”"
     if path == "/api/admin/paper/gift":
         return f"Sent a practice-money gift ({d.get('kind') or 'gift'}) to {d.get('email') or d.get('to') or 'people'}"
     if path == "/api/admin/paper/money":
@@ -240,9 +251,189 @@ def _loop():
             _check_problems()
             if S["EMAIL_ON"] and datetime.now(timezone.utc).hour >= 2 and owners():
                 email_backup()
+            _vis_flush()
         except Exception as e:
             S["log_error"](f"ops loop: {str(e)[:120]}")
         time.sleep(300)
+
+
+# ------------------------------------------------------------------ sign-up funnel: visitors, sign-ups, first stock, coming back
+IST = 19800
+BOT_RE = re.compile(r"bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|discord|slack|curl|wget|python|"
+                    r"java/|go-http|okhttp|axios|monitor|uptime|pingdom|headless|lighthouse|render|cron", re.I)
+SOURCES = (("google.", "Google"), ("bing.", "Bing"), ("duckduckgo.", "DuckDuckGo"), ("yahoo.", "Yahoo"),
+           ("t.co", "X (Twitter)"), ("twitter.", "X (Twitter)"), ("x.com", "X (Twitter)"), ("facebook.", "Facebook"),
+           ("fb.", "Facebook"), ("instagram.", "Instagram"), ("linkedin.", "LinkedIn"), ("lnkd.in", "LinkedIn"),
+           ("reddit.", "Reddit"), ("youtube.", "YouTube"), ("whatsapp.", "WhatsApp"), ("telegram.", "Telegram"),
+           ("t.me", "Telegram"), ("android.gm", "Gmail"), ("mail.", "Email"))
+VIS = {"loaded": False, "day": None, "salt": "", "seen": set(), "hist": {}, "since": None, "dirty": False,
+       "flushed": 0.0, "busy": False}
+_vlock = threading.Lock()
+SEEN = {}
+
+
+def ist_day(ts=None):
+    return int(((time.time() if ts is None else ts) + IST) // 86400)
+
+
+def _vis_load():
+    """Call with _vlock held."""
+    if VIS["loaded"]:
+        return
+    try:
+        v = json.loads(S["kv_get"]("visits") or "null") or {}
+    except Exception:
+        v = {}
+    VIS.update(loaded=True, day=v.get("day"), salt=v.get("salt") or "", seen=set(v.get("seen") or []),
+               hist=v.get("hist") or {}, since=v.get("since"))
+
+
+def _vis_roll(day):
+    """A new day gets a new random key, and yesterday's scrambled codes are thrown away. Call with _vlock held."""
+    if VIS["day"] != day or not VIS["salt"]:
+        VIS.update(day=day, salt=secrets.token_hex(16), seen=set(), dirty=True)
+        keep = sorted(VIS["hist"], key=int)[-400:]
+        VIS["hist"] = {k: VIS["hist"][k] for k in keep}
+    if not VIS["since"]:
+        VIS["since"] = time.time()
+
+
+def _source(h):
+    host = (urllib.parse.urlparse(h.headers.get("Referer") or "").hostname or "").lower()
+    if not host:
+        return "Direct or a shared link"
+    own = (urllib.parse.urlparse(S.get("SITE_URL") or "").hostname or "").lower()
+    if host == own or host in ("localhost", "127.0.0.1") or host.endswith(".onrender.com"):
+        return None
+    for k, name in SOURCES:
+        if k in host:
+            return name
+    return host[4:] if host.startswith("www.") else host
+
+
+def visit(h, page):
+    """Count a visit to a public page without cookies and without keeping who it was: a scrambled code made from the
+    IP address and browser, mixed with a random key that's replaced every day, so each person counts once a day."""
+    try:
+        ua = h.headers.get("User-Agent") or ""
+        if "Mozilla" not in ua or not h.headers.get("Accept-Language") or BOT_RE.search(ua):
+            return
+        if "prefetch" in (h.headers.get("Sec-Purpose") or h.headers.get("Purpose") or "").lower():
+            return
+        ip, day = h.client_ip(), ist_day()
+        with _vlock:
+            _vis_load()
+            _vis_roll(day)
+            d = VIS["hist"].setdefault(str(day), {"v": 0, "pv": 0, "src": {}, "pg": {}})
+            d["pv"] += 1
+            d["pg"][page] = d["pg"].get(page, 0) + 1
+            key = hashlib.sha256(f"{VIS['salt']}|{ip}|{ua}".encode()).hexdigest()[:16]
+            if key not in VIS["seen"]:
+                if len(VIS["seen"]) < 50000:
+                    VIS["seen"].add(key)
+                d["v"] += 1
+                src = _source(h)
+                if src and (src in d["src"] or len(d["src"]) < 80):
+                    d["src"][src] = d["src"].get(src, 0) + 1
+            VIS["dirty"] = True
+            due = not VIS["busy"] and time.time() - VIS["flushed"] > 60
+            if due:
+                VIS["busy"] = True
+        if due:
+            threading.Thread(target=_vis_flush, daemon=True, name="visits").start()
+    except Exception as e:
+        S["log_error"](f"visit count: {str(e)[:120]}")
+
+
+def _vis_flush():
+    try:
+        with _vlock:
+            if not VIS["loaded"] or not VIS["dirty"]:
+                return
+            body = json.dumps({"day": VIS["day"], "salt": VIS["salt"], "seen": sorted(VIS["seen"]), "hist": VIS["hist"],
+                               "since": VIS["since"]}, separators=(",", ":"))
+            VIS["dirty"] = False
+        try:
+            S["kv_set"]("visits", body)
+        except Exception as e:
+            VIS["dirty"] = True
+            S["log_error"](f"saving visit counts: {str(e)[:120]}")
+    finally:
+        VIS["flushed"], VIS["busy"] = time.time(), False
+
+
+def seen(uid):
+    """Note the days someone uses StockPulse (only the day, not what they did), to count who comes back."""
+    day = ist_day()
+    if SEEN.get(uid) == day:
+        return
+    SEEN[uid] = day
+    try:
+        with S["extras"].cfg_lock:
+            cfg = S["get_cfg"](uid)
+            days = [x for x in (cfg.get("days") or []) if isinstance(x, int)]
+            if day not in days:
+                cfg["days"] = (days + [day])[-150:]
+                S["set_cfg"](uid, cfg)
+    except Exception as e:
+        SEEN.pop(uid, None)
+        S["log_error"](f"noting an active day: {str(e)[:120]}")
+
+
+def funnel(days=30):
+    """Visitors -> tried it -> added a stock -> came back the week after joining, for the owner page."""
+    try:
+        days = min(max(int(days), 7), 365)
+    except (TypeError, ValueError):
+        days = 30
+    today = ist_day()
+    start = today - days + 1
+    with _vlock:
+        _vis_load()
+        hist = {int(k): v for k, v in VIS["hist"].items()}
+        since = VIS["since"]
+    signins = {}
+    for r in S["q"]("SELECT user_id, created FROM sessions"):
+        if r["created"]:
+            signins.setdefault(r["user_id"], set()).add(ist_day(r["created"]))
+    people = []
+    for r in S["q"]("SELECT id, email, created, config FROM users"):
+        try:
+            cfg = json.loads(r["config"] or "{}")
+        except ValueError:
+            cfg = {}
+        jd = ist_day(r["created"] or 0)
+        active = {x for x in (cfg.get("days") or []) if isinstance(x, int)} | signins.get(r["id"], set())
+        people.append({"day": jd, "guest": str(r["email"]).endswith(S["GUEST_DOMAIN"]),
+                       "stock": bool(cfg.get("first_stock") or cfg.get("watchlist") or cfg.get("portfolio")),
+                       "back": any(jd + 7 <= a <= jd + 13 for a in active)})
+
+    def group(lo, hi):
+        grp = [p for p in people if lo <= p["day"] <= hi]
+        ripe = [p for p in grp if p["day"] <= today - 14]   # their whole second week is over
+        return {"visitors": sum(hist.get(d, {}).get("v", 0) for d in range(lo, min(hi, today) + 1)),
+                "started": len(grp), "accounts": sum(not p["guest"] for p in grp), "stock": sum(p["stock"] for p in grp),
+                "ripe": len(ripe), "back": sum(p["back"] for p in ripe)}
+
+    out = group(start, today)
+    src, pages, views = {}, {}, 0
+    for d in range(start, today + 1):
+        h = hist.get(d) or {}
+        views += h.get("pv", 0)
+        for k, n in (h.get("src") or {}).items():
+            src[k] = src.get(k, 0) + n
+        for k, n in (h.get("pg") or {}).items():
+            pages[k] = pages.get(k, 0) + n
+    monday = today - (today + 3) % 7   # day 0 (1 Jan 1970) was a Thursday
+    weeks = []
+    for i in range(7, -1, -1):
+        ws = monday - 7 * i
+        weeks.append({"start": ws * 86400 - IST + 43200, **group(ws, ws + 6)})
+    daily = [{"day": d * 86400 - IST + 43200, "visitors": hist.get(d, {}).get("v", 0),
+              "started": sum(p["day"] == d for p in people)} for d in range(start, today + 1)]
+    return {"days": days, **out, "views": views, "sources": sorted(src.items(), key=lambda kv: -kv[1])[:8],
+            "pages": sorted(pages.items(), key=lambda kv: -kv[1]), "weeks": weeks, "daily": daily,
+            "counting_since": since, "now": time.time()}
 
 
 # ------------------------------------------------------------------ contact form messages

@@ -283,6 +283,7 @@ def ex_portfolio_post(uid, path, data):
                 same["cost"] = round((same["cost"] * same["qty"] + cost * qty) / tot, 6)
                 same["qty"] = round(tot, 6)
             else:
+                cfg.setdefault("first_stock", time.time())
                 hold.append({"id": secrets.token_hex(4), "symbol": sym, "qty": round(qty, 6), "cost": round(cost, 6),
                              "added": time.time(), "note": str(data.get("note", ""))[:80], **({"bought": bought} if bought else {})})
         elif path == "/api/portfolio/edit":
@@ -2568,13 +2569,25 @@ def get_announce():
         except Exception:
             ANN["v"] = None
         ANN["t"] = time.time()
-    return ANN["v"]
+    v = ANN["v"]
+    return None if not v or (v.get("until") and v["until"] < time.time()) else v
 
 
 def set_announce(data):
     text = re.sub(r"\s+", " ", str(data.get("text") or "")).strip()[:280]
     level = data.get("level") if data.get("level") in ("info", "warn", "good") else "info"
-    v = {"id": secrets.token_hex(4), "text": text, "level": level, "ts": time.time()} if text else None
+    where = data.get("where") if data.get("where") in ("all", "app", "paper") else "all"
+    link = str(data.get("link") or "").strip()[:300]
+    if link and not (re.match(r"https://[^\s<>\"']+$", link) or re.match(r"/(?!/)[^\s<>\"']*$", link)):
+        return {"error": "The link must start with https:// or with / for a StockPulse page", "field": "link"}, 400
+    link_text = re.sub(r"\s+", " ", str(data.get("link_text") or "")).strip()[:30] or ("Learn more" if link else "")
+    try:
+        days = min(max(float(data.get("days") or 0), 0), 90)
+    except (TypeError, ValueError):
+        days = 0
+    now = time.time()
+    v = {"id": secrets.token_hex(4), "text": text, "level": level, "ts": now, "where": where,
+         **({"link": link, "link_text": link_text} if link else {}), **({"until": now + days * 86400} if days else {})} if text else None
     S["kv_set"]("announce", json.dumps(v))
     ANN["v"], ANN["t"] = v, time.time()
     for r in S["q"]("SELECT id FROM users"):

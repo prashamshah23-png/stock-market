@@ -321,18 +321,38 @@ async function loadAdminPaper() {
   }
   if (!$('#admAnn')) {
     $('#admGift').insertAdjacentHTML('beforebegin', `<form class="panel-b adm-money adm-gift" id="admAnn" autocomplete="off">
-      <div style="grid-column:1/-1"><b>${icon('bell')}Announcement for everyone</b><div class="t2 small">Shows as a banner on everyone’s StockPulse home page until you clear it. Each person can close it.</div></div>
-      <label class="field" style="grid-column:1/-1"><span>Message <span class="t3">(up to 280 letters, leave empty to clear)</span></span><textarea class="input" name="text" rows="2" maxlength="280" placeholder="e.g. New: trailing stops are live in Practice trading!"></textarea></label>
+      <div style="grid-column:1/-1"><b>${icon('bell')}Announcement for everyone</b><div class="t2 small">Shows as a banner at the top of StockPulse and Practice trading until it ends or you clear it. Each person can close it.</div></div>
+      <label class="field" style="grid-column:1/-1"><span>Message <span class="t3">(up to 280 letters, leave empty to clear)</span></span><textarea class="input" name="text" rows="2" maxlength="280" placeholder="e.g. New: Friends leagues! Invite two friends and compete every week."></textarea></label>
       <label class="field"><span>Style</span><select class="input" name="level"><option value="info">Normal</option><option value="good">Good news (green)</option><option value="warn">Warning (orange)</option></select></label>
+      <label class="field"><span>Show on</span><select class="input" name="where"><option value="all">StockPulse and Practice trading</option><option value="app">StockPulse only</option><option value="paper">Practice trading only</option></select></label>
+      <label class="field"><span>Show for</span><select class="input" name="days"><option value="0">Until I clear it</option><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>1 week</option><option value="14">2 weeks</option><option value="30">30 days</option></select></label>
+      <label class="field"><span>Link <span class="t3">(optional)</span></span><input class="input" name="link" maxlength="300" placeholder="/#/friends or https://…" spellcheck="false"></label>
+      <label class="field"><span>Button text</span><input class="input" name="link_text" maxlength="30" placeholder="Learn more"></label>
       <button class="btn primary">Post announcement</button>
+      <div id="admAnnPrev" style="grid-column:1/-1"></div>
       <div id="admAnnNow" class="t2 small" style="grid-column:1/-1"></div></form>`);
-    $('#admAnn').addEventListener('submit', async e => { e.preventDefault(); const f = e.target;
-      if (!f.text.value.trim() && !confirm('Clear the current announcement?')) return;
-      if (f.text.value.trim() && !confirm('Show this message to everyone?')) return;
-      try { await api('/api/admin/announce', { body: { text: f.text.value, level: f.level.value } }); toast({ title: f.text.value.trim() ? 'Announcement posted' : 'Announcement cleared', level: 'info' }); f.reset(); loadAdminPaper(); }
+    const annPrev = () => { const f = $('#admAnn'), el = $('#admAnnPrev'); if (!f || !el) return;
+      const text = f.text.value.trim();
+      el.innerHTML = text ? `<div class="label" style="margin-bottom:6px">Preview</div>${annBanner({ text, level: f.level.value, link: f.link.value.trim(), link_text: f.link_text.value.trim() })}` : ''; };
+    $('#admAnn').addEventListener('input', annPrev);
+    $('#admAnn').addEventListener('change', annPrev);
+    $('#admAnn').addEventListener('submit', async e => { e.preventDefault(); const f = e.target, text = f.text.value.trim();
+      const where = { all: 'everyone', app: 'everyone on StockPulse', paper: 'everyone on Practice trading' }[f.where.value];
+      if (!text && !confirm('Clear the current announcement?')) return;
+      if (text && !confirm(`Show this message to ${where}?`)) return;
+      try { await api('/api/admin/announce', { body: { text: f.text.value, level: f.level.value, where: f.where.value, days: +f.days.value, link: f.link.value.trim(), link_text: f.link_text.value.trim() } });
+        toast({ title: text ? 'Announcement posted' : 'Announcement cleared', level: 'info' }); f.reset(); annPrev(); loadAdminPaper(); }
       catch (x) { toast({ title: 'That didn’t work', body: x.message, level: 'high' }); } });
   }
-  api('/api/admin/paper/announce').then(a => { const el = $('#admAnnNow'); if (el) el.innerHTML = a && a.text ? `Showing now: <b>${esc(a.text)}</b>` : 'No announcement showing.'; }).catch(() => {});
+  api('/api/admin/paper/announce').then(a => { const el = $('#admAnnNow'); if (!el) return;
+    if (!a || !a.text) { el.textContent = 'No announcement showing.'; return; }
+    const where = { app: 'on StockPulse only', paper: 'on Practice trading only' }[a.where] || 'on StockPulse and Practice trading';
+    const until = a.until ? `, until ${new Date(a.until * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ', until you clear it';
+    el.innerHTML = `Showing now ${where}${until}: <b>${esc(a.text)}</b> <button type="button" class="btn quiet sm" id="admAnnClear">Clear it</button>`;
+    $('#admAnnClear').onclick = async () => { if (!confirm('Clear the current announcement?')) return;
+      try { await api('/api/admin/announce', { body: { text: '' } }); toast({ title: 'Announcement cleared', level: 'info' }); loadAdminPaper(); }
+      catch (x) { toast({ title: 'That didn’t work', body: x.message, level: 'high' }); } };
+  }).catch(() => {});
   api('/api/admin/paper/gifts').then(g => { const el = $('#admGiftLog'); if (!el) return;
     el.innerHTML = g.length ? `<div class="label" style="margin:4px 0">Recent gifts, takes and resets</div>${g.slice(0, 5).map(x => `<div>${new Date(x.ts * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' })} · <b>${esc(x.name || x.email)}</b> · ${({ take: 'took ', reset: 'reset to ' })[x.kind] || 'gave '}<span class="num">${money(x.amount, 0, x.currency)}</span>${x.note ? ` · <span class="t3">"${esc(x.note)}"</span>` : ''}</div>`).join('')}` : ''; }).catch(() => {});
   const traders = rows.length, trades = rows.reduce((t, r) => t + r.trades, 0), week = rows.filter(r => Date.now() / 1000 - r.last_trade < 7 * 86400).length;
@@ -733,13 +753,20 @@ IC.clock = '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>';
 function applySize() { document.documentElement.dataset.size = store.get('sp_size', '') === 'big' ? 'big' : ''; const b = $('#textBtn'); if (b) b.classList.toggle('on', document.documentElement.dataset.size === 'big'); }
 applySize();
 
+// the owner's announcement banner; also used on the owner page as a preview
+function annBanner(a, closeId) {
+  const ext = /^https:/.test(a.link || '');
+  return `<div class="ann ${esc(a.level || 'info')}" role="status">${icon('bell')}<div class="ann-t"><p>${esc(a.text)}</p><div class="who">From the founder</div>
+      ${a.link ? `<a class="btn sm ann-go" href="${esc(a.link)}"${ext ? ' target="_blank" rel="noopener"' : ''}>${esc(a.link_text || 'Learn more')}</a>` : ''}</div>
+    ${closeId ? `<button class="btn quiet sm icon" id="${closeId}" aria-label="Close announcement">${icon('x')}</button>` : ''}</div>`;
+}
 function paintAnnounce() {
   const el = $('#annSlot'); if (!el || !S) return;
   const a = S.announce;
-  if (!a || !a.text || store.get('sp_ann_x', '') === a.id) { el.innerHTML = ''; return; }
+  if (!a || !a.text || store.get('sp_ann_x', '') === a.id || a.where === 'paper' || (a.until && Date.now() / 1000 > a.until)) { el.innerHTML = ''; el.dataset.id = ''; return; }
   if (el.dataset.id === a.id && el.innerHTML) return;
   el.dataset.id = a.id;
-  el.innerHTML = `<div class="ann ${esc(a.level || 'info')}">${icon('bell')}<div style="flex:1"><p>${esc(a.text)}</p><div class="who">From the founder</div></div><button class="btn quiet sm icon" id="annX" aria-label="Close">${icon('x')}</button></div>`;
+  el.innerHTML = annBanner(a, 'annX');
   $('#annX').onclick = () => { store.set('sp_ann_x', a.id); el.innerHTML = ''; };
 }
 

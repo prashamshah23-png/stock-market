@@ -1910,10 +1910,13 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("inde
           "/friends.js": ("friends.js", "text/javascript; charset=utf-8"),
           "/pro.js": ("pro.js", "text/javascript; charset=utf-8"),
           "/money.js": ("money.js", "text/javascript; charset=utf-8"),
+          "/grow.js": ("grow.js", "text/javascript; charset=utf-8"),
           "/site.css": ("site.css", "text/css; charset=utf-8"), "/site.js": ("site.js", "text/javascript; charset=utf-8"),
           "/about": ("about.html", HTML), "/privacy": ("privacy.html", HTML), "/terms": ("terms.html", HTML),
           "/disclaimer": ("disclaimer.html", HTML), "/login": ("index.html", HTML), "/signup": ("index.html", HTML),
           "/og.png": ("og.png", "image/png")}
+VISIT_PAGES = {"/signup": "signup", "/login": "signin", "/about": "about", "/privacy": "privacy", "/terms": "terms",
+               "/disclaimer": "disclaimer"}
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
        "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://s.yimg.com; connect-src 'self'; worker-src 'self'; "
        "manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://accounts.google.com; object-src 'none'")
@@ -1998,7 +2001,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def user(self):
         u = user_from_token(self.token())
-        return None if u and social.ban_info(u["id"]) else u
+        if u and social.ban_info(u["id"]):
+            return None
+        if u:
+            ops.seen(u["id"])
+        return u
 
     def https(self):
         return self.headers.get("X-Forwarded-Proto", "").split(",")[0].strip() == "https" or PUBLIC_URL.startswith("https://")
@@ -2018,7 +2025,20 @@ class Handler(BaseHTTPRequestHandler):
         path, qs = p.path, urllib.parse.parse_qs(p.query)
         try:
             if path == "/" and not qs and not self.user():   # visitors who aren't signed in see the home page
+                ops.visit(self, "home")
                 return self.static("home.html", HTML)
+            if not self.token() and (path in VISIT_PAGES or path.startswith("/join/")
+                                     or (path == "/" and (qs.get("source") or [""])[0] != "app")):
+                ops.visit(self, "invite" if path.startswith("/join/") else VISIT_PAGES.get(path, "home"))
+            if path == "/.well-known/assetlinks.json":   # lets the Play Store app open StockPulse full-screen (PLAY-STORE.md)
+                pkg = os.environ.get("ANDROID_PACKAGE", "").strip()
+                fps = [f.strip().upper() for f in os.environ.get("ANDROID_SHA256", "").split(",")]
+                fps = [f for f in fps if re.fullmatch(r"([0-9A-F]{2}:){31}[0-9A-F]{2}", f)]
+                if not (re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+", pkg) and fps):
+                    return self.send_json({"error": "The Android app isn't set up yet"}, 404)
+                return self.send_json([{"relation": ["delegate_permission/common.handle_all_urls"],
+                                        "target": {"namespace": "android_app", "package_name": pkg,
+                                                   "sha256_cert_fingerprints": fps}}])
             if path.startswith("/join/"):   # invite link: the app, with a preview naming who sent it
                 body = friends.join_page(path).encode()
                 self.send_response(200)
@@ -2258,9 +2278,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not is_admin(u):
                     return self.send_json({"error": "Only the site owner can see this"}, 403)
                 return self.send_json(admin_stats())
-            if path in ("/api/admin/backup", "/api/admin/backup/status", "/api/admin/log", "/api/admin/messages"):
+            if path in ("/api/admin/backup", "/api/admin/backup/status", "/api/admin/log", "/api/admin/messages",
+                        "/api/admin/funnel"):
                 if not is_admin(u):
                     return self.send_json({"error": "Only the site owner can see this"}, 403)
+                if path == "/api/admin/funnel":
+                    return self.send_json(ops.funnel((qs.get("days") or ["30"])[0]))
                 if path == "/api/admin/messages":
                     return self.send_json(ops.messages())
                 if path == "/api/admin/log":
@@ -2294,6 +2317,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(public_state(uid))
             if path == "/api/word":
                 return self.send_json(extras.word_of_day())
+            if path == "/api/announce":
+                return self.send_json(extras.get_announce() or {})
             if path.startswith("/api/explain/"):
                 sym_e = urllib.parse.unquote(path.rsplit("/", 1)[1]).upper()
                 if not SYMBOL_RE.match(sym_e):
@@ -2664,6 +2689,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": f"{sym}: {e}"}, 400)
             if not any(w["symbol"] == sym for w in cfg["watchlist"]):
                 cfg["watchlist"].append({"symbol": sym})
+                cfg.setdefault("first_stock", time.time())
                 set_cfg(uid, cfg)
             wake.set()
             return self.send_json(public_state(uid))

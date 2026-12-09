@@ -99,6 +99,7 @@ function shell() {
       <a class="btn quiet sm pp-back" href="/">${icon('back')}<span>StockPulse alerts</span></a>
       <span class="pp-me" title="${esc(ME.email)}">${esc((ME.name || '?').slice(0, 1).toUpperCase())}</span></header>
     ${ME.guest ? `<div class="pp-guest">You're trying this as a guest. <a href="/#/account">Save your account</a> to keep your practice money.</div>` : ''}
+    <div class="pp-annwrap" id="ppAnn"></div>
     <main class="pp-main" id="view"></main>
     <nav class="pp-tabbar">${PAGES.slice(0, 5).map(([k, l, i]) => `<a href="#/${k}" data-p="${k}">${icon(i)}<span>${l}</span></a>`).join('')}<button type="button" class="pp-moreb" id="ppMore" aria-expanded="false">${icon('dots')}<span>More</span></button></nav>
     <div class="pp-moremenu hidden" id="ppMoreMenu">${PAGES.slice(5).map(([k, l, i]) => `<a href="#/${k}" data-p="${k}">${icon(i)}<span>${l}</span></a>`).join('')}</div>`;
@@ -506,8 +507,8 @@ async function boot() {
   ME = (await r.json()).user;
   const want = new URLSearchParams(location.search).get('sym');
   if (want) { history.replaceState(null, '', '/paper#/trade/' + encodeURIComponent(want)); }
-  shell(); onRoute(); await refresh(true);   // first load draws the whole page (Challenges, Journal, Report need it)
-  clearInterval(timer); timer = setInterval(() => { if (document.visibilityState === 'visible' && page !== 'leaders') refresh(); }, 30000);
+  shell(); paintPpAnn(true); onRoute(); await refresh(true);   // first load draws the whole page (Challenges, Journal, Report need it)
+  clearInterval(timer); timer = setInterval(() => { if (document.visibilityState === 'visible') { paintPpAnn(); if (page !== 'leaders') refresh(); } }, 30000);
 }
 boot();
 
@@ -1108,3 +1109,19 @@ addEventListener('online', paintOffline);
 paintOffline();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+
+
+/* ---------------------------------------------------------------- the owner's announcement (the same one as on StockPulse) */
+I.bell = I.bell || '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>';
+async function paintPpAnn(force) {
+  const el = $('#ppAnn'); if (!el) return;
+  if (!force && Date.now() - (+el.dataset.at || 0) < 300000) return;   // look again every 5 minutes
+  el.dataset.at = Date.now();
+  let a; try { a = await api('/api/announce'); } catch { return; }
+  if (!a || !a.text || store.get('sp_ann_x', '') === a.id || a.where === 'app' || (a.until && Date.now() / 1000 > a.until)) { el.innerHTML = ''; return; }
+  const ext = /^https:/.test(a.link || '');
+  el.innerHTML = `<div class="ann ${esc(a.level || 'info')}" role="status">${icon('bell')}<div class="ann-t"><p>${esc(a.text)}</p><div class="who">From the founder</div>
+      ${a.link ? `<a class="btn sm ann-go" href="${esc(a.link)}"${ext ? ' target="_blank" rel="noopener"' : ''}>${esc(a.link_text || 'Learn more')}</a>` : ''}</div>
+    <button class="btn quiet sm icon" id="ppAnnX" aria-label="Close announcement">${icon('x')}</button></div>`;
+  $('#ppAnnX').onclick = () => { store.set('sp_ann_x', a.id); el.innerHTML = ''; };
+}
