@@ -129,10 +129,10 @@ def _num(v):
 def ex_fundamentals(sym):
     def make():
         j = yf_get(f"https://query2.finance.yahoo.com/v10/finance/quoteSummary/{urllib.parse.quote(sym)}?modules="
-                   "summaryDetail,defaultKeyStatistics,financialData,recommendationTrend,assetProfile,price")
+                   "summaryDetail,defaultKeyStatistics,financialData,recommendationTrend,assetProfile,price,calendarEvents")
         r = ((j.get("quoteSummary") or {}).get("result") or [{}])[0]
         sd, ks, fd = r.get("summaryDetail", {}), r.get("defaultKeyStatistics", {}), r.get("financialData", {})
-        ap, pr = r.get("assetProfile", {}), r.get("price", {})
+        ap, pr, ce = r.get("assetProfile", {}), r.get("price", {}), r.get("calendarEvents", {})
         rt = ((r.get("recommendationTrend") or {}).get("trend") or [{}])[0]
         g = lambda d, k: _num(d.get(k))
         return {
@@ -142,6 +142,8 @@ def ex_fundamentals(sym):
             "market_cap": g(sd, "marketCap") or g(pr, "marketCap"), "pe": g(sd, "trailingPE"), "fwd_pe": g(sd, "forwardPE"),
             "pb": g(ks, "priceToBook"), "eps": g(ks, "trailingEps"), "beta": g(sd, "beta"),
             "div_yield": (g(sd, "dividendYield") or 0) * 100 or None,
+            "ex_div": g(ce, "exDividendDate") or g(sd, "exDividendDate"), "pay_div": g(ce, "dividendDate"),
+            "div_rate": g(sd, "dividendRate"),
             "high52": g(sd, "fiftyTwoWeekHigh"), "low52": g(sd, "fiftyTwoWeekLow"),
             "revenue": g(fd, "totalRevenue"), "revenue_growth": (g(fd, "revenueGrowth") or 0) * 100 if g(fd, "revenueGrowth") is not None else None,
             "profit_margin": (g(fd, "profitMargins") or 0) * 100 if g(fd, "profitMargins") is not None else None,
@@ -238,6 +240,22 @@ def ex_portfolio(uid):
     return {"holdings": rows, "totals": list(totals.values()), "drop_pct": cfg["settings"].get("portfolio_drop_pct", 3.0)}
 
 
+def _bought_day(s):
+    """Optional 'date bought' (YYYY-MM-DD), stored as noon that day in India. Returns (timestamp or None, error)."""
+    if not s:
+        return None, None
+    try:
+        d = datetime.strptime(str(s)[:10], "%Y-%m-%d")
+    except ValueError:
+        return None, "Enter the date you bought it"
+    ts = d.replace(hour=12, tzinfo=timezone(timedelta(hours=5, minutes=30))).timestamp()
+    if ts > time.time() + 86400:
+        return None, "The date bought can't be in the future"
+    if d.year < 1980:
+        return None, "Enter a date after 1980"
+    return ts, None
+
+
 def ex_portfolio_post(uid, path, data):
     with cfg_lock:
         cfg = S["get_cfg"](uid)
@@ -254,24 +272,38 @@ def ex_portfolio_post(uid, path, data):
                 return {"error": "Quantity and price must be more than zero"}, 400
             if len(hold) >= 100:
                 return {"error": "You can track up to 100 holdings"}, 400
+            bought, err = _bought_day(data.get("bought"))
+            if err:
+                return {"error": err}, 400
             if not S["_quiet"](live_quote, sym):
                 return {"error": f"Couldn't find {sym}"}, 400
-            same = next((h for h in hold if h["symbol"] == sym), None)
+            same = next((h for h in hold if h["symbol"] == sym and (not bought or abs((h.get("bought") or h.get("added") or 0) - bought) < 86400)), None)
             if same and data.get("merge", True):   # buying more: average the price
                 tot = same["qty"] + qty
                 same["cost"] = round((same["cost"] * same["qty"] + cost * qty) / tot, 6)
                 same["qty"] = round(tot, 6)
             else:
                 hold.append({"id": secrets.token_hex(4), "symbol": sym, "qty": round(qty, 6), "cost": round(cost, 6),
-                             "added": time.time(), "note": str(data.get("note", ""))[:80]})
+                             "added": time.time(), "note": str(data.get("note", ""))[:80], **({"bought": bought} if bought else {})})
         elif path == "/api/portfolio/edit":
             h = next((h for h in hold if h["id"] == data.get("id")), None)
             if not h:
                 return {"error": "Holding not found"}, 404
             try:
-                h["qty"], h["cost"] = round(float(data["qty"]), 6), round(float(data["cost"]), 6)
+                qty, cost = round(float(data["qty"]), 6), round(float(data["cost"]), 6)
             except (KeyError, TypeError, ValueError):
                 return {"error": "Enter numbers"}, 400
+            if not (0 < qty < 1e9 and 0 < cost < 1e9):
+                return {"error": "Quantity and price must be more than zero"}, 400
+            h["qty"], h["cost"] = qty, cost
+            if "bought" in data:
+                bought, err = _bought_day(data.get("bought"))
+                if err:
+                    return {"error": err}, 400
+                if bought:
+                    h["bought"] = bought
+                else:
+                    h.pop("bought", None)
         elif path == "/api/portfolio/delete":
             cfg["portfolio"] = [h for h in hold if h["id"] != data.get("id")]
         S["set_cfg"](uid, cfg)

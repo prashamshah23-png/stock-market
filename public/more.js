@@ -38,7 +38,8 @@ function portfolioShell() {
       <label class="field"><span>Stock, coin or fund</span><input class="input" name="symbol" placeholder="e.g. AAPL, TCS.NS, Bitcoin" required></label>
       <label class="field"><span>How many you own</span><input class="input num" name="qty" type="number" step="any" min="0" placeholder="e.g. 10" required></label>
       <label class="field"><span>Price you paid (each)</span><input class="input num" name="cost" type="number" step="any" min="0" placeholder="e.g. 150" required></label>
-      <button class="btn primary">${icon('plus')}Add</button></form></section>
+      <label class="field"><span>Date bought <span class="t3">(optional)</span></span><input class="input" name="bought" type="date" aria-describedby="pfBoughtHelp"></label>
+      <button class="btn primary">${icon('plus')}Add</button><small class="help pf-help" id="pfBoughtHelp">The date is used for the tax report. Bought the same stock on different dates? Add each purchase separately.</small></form></section>
     <section class="panel" style="margin-top:24px"><div class="panel-h"><h2>Holdings</h2><div class="spacer"></div><span class="t3 small" id="pfUpd"></span></div><div id="pfList"><div class="empty">Loading…</div></div></section>
     <section class="panel" style="margin-top:24px"><div class="panel-b">
       <div class="set"><div><div class="t">Warn me if my whole portfolio drops this much in one day (%)</div><div class="h">An urgent alert. Set 0 to turn it off.</div></div>
@@ -72,8 +73,10 @@ function paintPortfolio() {
     const h = PF.holdings.find(x => x.id === b.dataset.edit);
     modal(`<h2>Edit ${esc(label(h.symbol))}</h2><form id="pfEdit"><label class="field"><span>How many you own</span><input class="input num" name="qty" type="number" step="any" value="${h.qty}"></label>
       <label class="field"><span>Average price paid</span><input class="input num" name="cost" type="number" step="any" value="${h.cost}"></label>
-      <div class="acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary">Save</button></div></form>`, w => {
-      $('#pfEdit', w).onsubmit = async e => { e.preventDefault(); try { PF = await api('/api/portfolio/edit', { body: { id: h.id, qty: e.target.qty.value, cost: e.target.cost.value } }); closeModal(); paintPortfolio(); } catch (err) { toast({ title: err.message, level: 'high' }); } };
+      <label class="field"><span>Date bought</span><input class="input" name="bought" type="date" max="${new Date().toLocaleDateString('en-CA')}" value="${istDay(h.bought || h.added)}"><small class="help">For the tax report: Indian shares held over 12 months (foreign shares, 24) count as long-term.</small></label>
+      <div class="acts"><button type="button" class="btn quiet pf-sold" id="pfSold">Record a sale</button><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary">Save</button></div></form>`, w => {
+      $('#pfSold', w).onclick = () => { closeModal(); saleForm(h); };
+      $('#pfEdit', w).onsubmit = async e => { e.preventDefault(); try { PF = await api('/api/portfolio/edit', { body: { id: h.id, qty: e.target.qty.value, cost: e.target.cost.value, bought: e.target.bought.value } }); closeModal(); paintPortfolio(); } catch (err) { toast({ title: err.message, level: 'high' }); } };
     });
   });
 }
@@ -82,7 +85,7 @@ function bindPortfolio() {
   symPicker(f.symbol);
   f.onsubmit = async e => {
     e.preventDefault(); const btn = $('button.primary', f); btn.disabled = true;
-    try { PF = await api('/api/portfolio', { body: { symbol: f.symbol.value.trim().toUpperCase(), qty: f.qty.value, cost: f.cost.value } }); f.reset(); paintPortfolio(); toast({ title: 'Holding added', level: 'info' }); }
+    try { PF = await api('/api/portfolio', { body: { symbol: f.symbol.value.trim().toUpperCase(), qty: f.qty.value, cost: f.cost.value, bought: f.bought ? f.bought.value : '' } }); f.reset(); paintPortfolio(); toast({ title: 'Holding added', level: 'info' }); }
     catch (err) { toast({ title: 'Could not add', body: err.message, level: 'high' }); }
     btn.disabled = false;
   };
@@ -191,12 +194,14 @@ function bindCalc() {
     } else if (calcTab === 'goal') {
       const r = g('gRate') / 1200, n = g('gYrs') * 12, fvHave = g('gHave') * Math.pow(1 + r, n), need = Math.max(0, g('gAmt') - fvHave);
       const pm = r ? need * r / ((Math.pow(1 + r, n) - 1) * (1 + r)) : need / n;
-      html = `<div class="label">Invest this much every month</div><div class="bigres num">${m(pm)}</div><p class="t2">to reach ${m(g('gAmt'))} in ${g('gYrs')} years${g('gHave') ? `, counting the ${m(g('gHave'))} you already have` : ''}.</p>${bar(pm * n + g('gHave'), Math.max(0, g('gAmt') - pm * n - g('gHave')))}`;
+      html = `<div class="label">Invest this much every month</div><div class="bigres num">${m(pm)}</div><p class="t2">to reach ${m(g('gAmt'))} in ${g('gYrs')} years${g('gHave') ? `, counting the ${m(g('gHave'))} you already have` : ''}.</p>${bar(pm * n + g('gHave'), Math.max(0, g('gAmt') - pm * n - g('gHave')))}
+        <button class="btn sm calc-goal" id="cSaveGoal">${icon('target')}Save as a goal and track it</button>`;
     } else {
       const fv = g('lAmt') * Math.pow(1 + g('lRate') / 100, g('lYrs')), real = fv / Math.pow(1 + g('lInf') / 100, g('lYrs'));
       html = `<div class="label">After ${g('lYrs')} years it could grow to</div><div class="bigres num">${m(fv)}</div><p class="t2">That's worth about <b>${m(real)}</b> in today's money after inflation. Your money ${(fv / g('lAmt') || 0).toFixed(1)}× over.</p>${bar(g('lAmt'), Math.max(0, fv - g('lAmt')))}`;
     }
     $('#cOut').innerHTML = html;
+    const sg = $('#cSaveGoal'); if (sg) sg.onclick = () => saveCalcGoal(g('gAmt'), g('gYrs'), g('gRate'), g('gHave'), cur);
   };
   $$('#cTabs button').forEach(b => b.onclick = () => { calcTab = b.dataset.c; calc(); });
   $$('#cForm input').forEach(i => i.oninput = calc);

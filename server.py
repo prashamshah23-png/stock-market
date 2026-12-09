@@ -1909,6 +1909,7 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("inde
           "/social.js": ("social.js", "text/javascript; charset=utf-8"),
           "/friends.js": ("friends.js", "text/javascript; charset=utf-8"),
           "/pro.js": ("pro.js", "text/javascript; charset=utf-8"),
+          "/money.js": ("money.js", "text/javascript; charset=utf-8"),
           "/site.css": ("site.css", "text/css; charset=utf-8"), "/site.js": ("site.js", "text/javascript; charset=utf-8"),
           "/about": ("about.html", HTML), "/privacy": ("privacy.html", HTML), "/terms": ("terms.html", HTML),
           "/disclaimer": ("disclaimer.html", HTML), "/login": ("index.html", HTML), "/signup": ("index.html", HTML),
@@ -2084,6 +2085,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(ex_fundamentals(sym_in))
             if path == "/api/portfolio":
                 return self.send_json(ex_portfolio(uid))
+            if path == "/api/money/tax":
+                try:
+                    slab = int((qs.get("slab") or ["30"])[0])
+                except ValueError:
+                    slab = 30
+                return self.send_json(money.tax_report(uid, slab))
+            if path == "/api/money/dividends":
+                return self.send_json(money.dividends(uid))
+            if path == "/api/goals":
+                return self.send_json(money.goals_view(uid))
             if path == "/api/screener":
                 mk = (qs.get("market") or ["US"])[0]
                 if mk not in MARKETS:
@@ -2210,7 +2221,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"available": bool(TG["token"]), "bot": TG["bot"], "linked": bool(get_cfg(uid).get("telegram_chat"))})
             if path.startswith("/api/export/") and path.endswith(".csv"):
                 what = path[len("/api/export/"):-4]
-                body = ex_csv(uid, what)
+                if what == "tax":
+                    try:
+                        slab = int((qs.get("slab") or ["30"])[0])
+                    except ValueError:
+                        slab = 30
+                    body = money.tax_csv(uid, slab)
+                else:
+                    body = ex_csv(uid, what)
                 if body is None:
                     return self.send_json({"error": "Not found"}, 404)
                 raw = body.encode("utf-8")
@@ -2704,6 +2722,15 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/api/portfolio", "/api/portfolio/edit", "/api/portfolio/delete"):
             body, code = ex_portfolio_post(uid, path, data)
             return self.send_json(body, code)
+        if path == "/api/portfolio/sell":
+            body, code = money.sell(uid, data)
+            return self.send_json(body, code)
+        if path == "/api/portfolio/unsell":
+            body, code = money.unsell(uid, data)
+            return self.send_json(body, code)
+        if path in ("/api/goals", "/api/goals/delete"):
+            body, code = money.goals_post(uid, path, data)
+            return self.send_json(body, code)
         if path in ("/api/mf", "/api/mf/delete"):
             body, code = mf_post(uid, path, data)
             return self.send_json(body, code)
@@ -3060,6 +3087,8 @@ import friends
 friends.setup(globals())
 import ops
 ops.setup(globals())
+import money
+money.setup(globals())
 
 
 def main():

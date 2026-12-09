@@ -1165,3 +1165,65 @@ html[data-size="big"] #modal .box,html[data-size="big"] .modal-box{font-size:17p
 .titem:first-child{border-top:none}
 .tmain{flex:1;min-width:0}
 @media (max-width:600px){.fh-row{grid-template-columns:1fr;gap:4px}.tcab{grid-template-columns:repeat(3,1fr);gap:8px;padding:12px}.tcount{flex-direction:column;text-align:center;gap:6px;padding:10px}}
+
+/* ---- portfolio tabs: goals, dividends, tax (money.js) */
+.pfform{grid-template-columns:2fr 1fr 1fr 1fr auto}
+.pfform .pf-help{grid-column:1/-1;margin-top:-4px}
+.pf-tabs{margin-top:var(--s2)}
+.pf-ask{display:flex;align-items:center;gap:8px;margin:-8px 0 var(--s5);overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.pf-ask::-webkit-scrollbar{display:none}
+.pf-ask .chip{height:30px;padding:0 12px;font-size:13px;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--text-2);white-space:nowrap;flex:none}
+.pf-ask .chip:hover{color:var(--text);border-color:var(--primary)}
+.pf-ask-l{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--text-2);white-space:nowrap;flex:none}
+.pf-ask-l svg.i{width:16px;height:16px}
+.modal .acts .pf-sold{margin-right:auto}
+.calc-goal{margin-top:var(--s4)}
+.gl-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:var(--s4)}
+.gl-head h2{margin:0 0 2px;font-size:18px}
+.gl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:var(--s4)}
+.gl-card h3{margin:0 0 2px;font-size:16px;overflow-wrap:anywhere}
+.gl-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.gl-top .chip{flex:none}
+.gl-bar{height:10px;border-radius:5px;background:var(--surface-3);margin:14px 0 8px;overflow:hidden}
+.gl-bar i{display:block;height:100%;border-radius:5px;background:var(--primary)}
+.gl-nums{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.gl-need{margin:10px 0 0;font-size:14px}
+.gl-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.gl-ex{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.gl-ex .chip{height:30px;padding:0 12px;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--text-2)}
+.gl-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dv-stats{grid-template-columns:repeat(3,1fr)}
+.dv-month{display:flex;justify-content:space-between;align-items:baseline;margin:var(--s5) 0 8px;font-weight:650}
+.dv-list{padding:0}
+.dv-row{display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
+.dv-row:first-child{border-top:none}
+.dv-date{display:flex;flex-direction:column;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:var(--surface-3);line-height:1.1}
+.dv-date b{font-size:16px}.dv-date span{font-size:11px;color:var(--text-3)}
+.dv-main{min-width:0}.dv-main .chip{height:18px;font-size:11px;margin-right:2px}
+.dv-amt{font-weight:650;white-space:nowrap}
+.tx-h{flex-wrap:wrap;row-gap:8px}
+.tx-slab{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2)}
+.tx-slab select{height:32px;width:auto;padding:0 28px 0 10px}
+.tx-stats{grid-template-columns:repeat(3,1fr)}
+.tx-sub{font-size:15px;margin:var(--s5) 0 8px}
+.tx-table td{vertical-align:top}
+.tx-more{margin-top:var(--s5)}
+.tx-more summary{cursor:pointer;font-weight:600;color:var(--text-2);padding:4px 0}
+.tx-more table{margin-top:8px}
+.tx-total td{font-weight:700}
+.tx-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-height:50vh;overflow:auto}
+.tx-pick .btn{flex-direction:column;align-items:flex-start;height:auto;padding:10px 12px;gap:2px}
+@media (max-width:760px){
+  .pfform{grid-template-columns:1fr 1fr}.pfform .field:nth-child(4){grid-column:1/-1}
+  .dv-stats,.tx-stats{grid-template-columns:1fr}
+  .gl-grid{grid-template-columns:1fr}
+  .gl-row{grid-template-columns:1fr;gap:0}
+  .dv-row{grid-template-columns:44px 1fr;padding:12px}
+  .dv-amt{grid-column:2}
+}
+/* totals boxes: wide enough that amounts don't break mid-number; portfolio shows one row per currency */
+.stats,.pfstats{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+@media (min-width:761px){.pfstats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){.pfstats{grid-template-columns:1fr 1fr}.pfstats .stat .v{font-size:19px}}
+.tx-table td:nth-child(3),.tx-table td:first-child .small{white-space:nowrap}
+@media (max-width:760px){.pf-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.pf-tabs button{flex:none;padding:0 12px}}

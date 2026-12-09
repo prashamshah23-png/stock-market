@@ -223,6 +223,7 @@ FEATURES = [
      "past prices. Ask me \"what is NAV\" if the terms are new."),
     (("portfolio", "holdings", "my shares", "what i own", "add holding", "track my investments"),
      "The [Portfolio](#/portfolio) page tracks what you own: value, profit or loss, today's change and how spread out you are. "
+     "Its tabs also hold your [Goals](#/portfolio/goals), a [Dividend calendar](#/portfolio/dividends) and an India [Tax report](#/portfolio/tax). "
      "Add holdings by hand, or tap **Import from broker** to bring in a file from Zerodha, Groww or others. Ask me \"how is my portfolio\"."),
     (("import", "import from broker", "zerodha", "groww", "upstox", "angel one", "csv", "broker file", "upload holdings"),
      "On [Portfolio](#/portfolio), tap **Import from broker**. Download your holdings from your broker as a CSV (Zerodha: Console → "
@@ -829,6 +830,21 @@ def basic_reply(uid, text, history=None):
             return a
 
     # 2. the user's own data
+    mine = re.search(r"\b(my|i|i'm|im|i've|me|mine)\b", t)
+    if mine and re.search(r"\btax(es|ed)?\b|\bstcg\b|\bltcg\b|capital gains?", t):
+        import money
+        return money.tax_answer(uid) or "I couldn't work out your tax just now. Try again in a minute."
+    if mine and re.search(r"\bdividends?\b|\bpayouts?\b", t) and not re.search(r"\bwhat (is|are) (a )?dividends?\b", t):
+        import money
+        return money.dividend_answer(uid) or "I couldn't load your dividends just now. Try again in a minute."
+    if mine and re.search(r"\bgoals?\b|\bon track\b|\bsaving (for|up)\b", t):
+        import money
+        return money.goals_answer(uid)
+    if (mine or "portfolio" in t) and not ADVICE.search(t) and re.search(r"\b(holdings?|portfolio|stocks?|shares?|investments?|positions?)\b", t):
+        import money
+        a = money.holdings_answer(uid, t)
+        if a:
+            return a
     if re.search(r"\bmy (watch ?list|stocks|list)\b|\bhow (is|are) my (stocks|watch ?list)", t):
         return watchlist_answer(uid)
     if re.search(r"\bmy (practice|paper|pretend|virtual|demo)\b|\b(practice|paper) (account|portfolio|balance)\b", t):
@@ -960,9 +976,16 @@ What StockPulse has (link to pages with markdown links exactly like these):
   and Similar stocks with a "Compare them" button.
 - [Portfolio](#/portfolio): holdings, value, profit/loss, today's change, concentration; "Import from broker" reads a CSV from
   Zerodha, Groww, Upstox, US brokers etc. (only symbol, quantity, average price are saved; nothing connects to the broker).
+  Optional "date bought" per holding; "Record a sale" (in Edit) when they sell. Tabs: [Goals](#/portfolio/goals) (e.g. ₹10 lakh
+  in 5 years: monthly amount needed, progress against the plan, alerts at halfway and when reached), [Dividends](#/portfolio/dividends)
+  (expected payouts for the next 12 months from last year's pattern plus announced dates), [Tax (India)](#/portfolio/tax)
+  (short/long-term gains, tax on sales this financial year and if everything were sold today, CSV download). Use get_my_data
+  with tax, dividends or goals for these. Tax figures are estimates under Indian rules, not tax advice.
 - [Markets](#/markets): Sectors heat map, [Upcoming IPOs](#/markets/ipos) (US, India, India SME, "Remind me"),
   [Economic news](#/markets/econ), [Big investors](#/markets/deals) (bulk/block deals), Popular, News.
-- [Ideas](#/opportunities): daily formula-based Top 10 per market (trend, company numbers, news). Not advice.
+- [Ideas](#/opportunities) ("Buy ideas"): formula-based buy ratings per market (Strong buy / Buy / Watch, scored out of 10 every
+  hour from trend, risk, company numbers and news) and today's buy signals from price patterns. Automated ratings, the same for
+  everyone, not personal advice: say so whenever you mention one.
 - [Tools](#/tools): [Stock finder](#/tools/screener), [Compare](#/tools/compare) (up to 4 stocks: returns 1 month-2 years,
   bumpiness, biggest fall, P/E, margins...), [Calculators](#/tools/calc) (SIP, goal planner, one-time), [Learn the basics](#/tools/learn)
   (lessons + quizzes), [Weekly reports](#/tools/weekly), [Mutual funds](#/tools/funds).
@@ -1001,9 +1024,10 @@ AI_TOOLS = [
      "description": "Stocks similar to the given one (same industry first), with prices.",
      "input_schema": {"type": "object", "properties": {"symbol": _SYM}, "required": ["symbol"], "additionalProperties": False}},
     {"name": "get_my_data", "strict": True,
-     "description": "The signed-in user's own data: their watchlist with today's moves, their portfolio holdings and profit/loss, or their "
-                    "practice-trading accounts.",
-     "input_schema": {"type": "object", "properties": {"what": {"type": "string", "enum": ["watchlist", "portfolio", "practice"]}},
+     "description": "The signed-in user's own data: their watchlist with today's moves, their portfolio holdings and profit/loss, their "
+                    "practice-trading accounts, an India tax estimate for their holdings and sales (tax), their expected dividends "
+                    "for the next 12 months (dividends), or their savings goals and progress (goals).",
+     "input_schema": {"type": "object", "properties": {"what": {"type": "string", "enum": ["watchlist", "portfolio", "practice", "tax", "dividends", "goals"]}},
                       "required": ["what"], "additionalProperties": False}},
     {"name": "get_market_info", "strict": True,
      "description": "Whether the US, Indian and crypto markets are open now and when they next open or close, plus today's formula-based "
@@ -1039,8 +1063,11 @@ def _run_tool(uid, name, inp):
             return {"text": watchlist_answer(uid)}
         if w == "portfolio":
             p = extras.ex_portfolio(uid)
-            return {"totals": p["totals"], "holdings": [{k: h.get(k) for k in ("symbol", "qty", "cost", "price", "currency", "value", "pl", "pl_pct", "change_pct", "weight")}
+            return {"totals": p["totals"], "holdings": [{k: h.get(k) for k in ("symbol", "name", "qty", "cost", "price", "currency", "value", "pl", "pl_pct", "change_pct", "weight", "bought", "added")}
                                                         for h in p["holdings"][:40]]}
+        if w in ("tax", "dividends", "goals"):
+            import money
+            return money.ai_data(uid, w)
         if w == "practice":
             st = extras.paper_state(uid)
             return {cur: {k: a.get(k) for k in ("cash", "start", "value", "pl", "pl_pct", "day_pl", "wins", "losses")} |
@@ -1053,7 +1080,9 @@ def _run_tool(uid, name, inp):
         return {"markets": {k: {"open": v.get("open"), "next_change_utc": datetime.fromtimestamp(v["next_change"], timezone.utc).isoformat() if v.get("next_change") else None}
                             for k, v in S["state"]["markets"].items()},
                 "now_utc": datetime.now(timezone.utc).isoformat(),
-                "top10": [{"symbol": p["symbol"], "name": p["name"], "risk": p.get("risk"), "why": p.get("why")} for p in (d.get("picks") or [])[:10]]}
+                "top10": [{"symbol": p["symbol"], "name": p["name"], "rating": p.get("rating"), "score": p.get("score"), "risk": p.get("risk"),
+                           "why": p.get("why")} for p in (d.get("picks") or [])[:10]],
+                "note": "Ratings are automated, the same for everyone, not personal advice."}
     return {"error": "unknown tool"}
 
 
