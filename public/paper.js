@@ -507,7 +507,7 @@ function badgesPanel() {
   const bs = P.badges || [], got = bs.filter(b => b.earned).length;
   return `<section class="panel pp-badges"><div class="panel-h"><h2>Achievements</h2><span class="t3 small">${got} of ${bs.length}</span><div class="spacer"></div>
       ${P.streak ? `<span class="pp-streak" title="Days in a row with at least one trade">${icon('flame')}${P.streak}-day streak</span>` : '<span class="t3 small">Trade today to start a streak</span>'}</div>
-    <div class="pp-badge-grid">${bs.map(b => `<div class="pp-b ${b.earned ? 'on' : ''}" title="${esc(b.desc)}"><span class="e">${icon(BADGE_SVG[b.id] || 'trophy')}</span><b>${esc(b.name)}${b.count > 1 ? ' ×' + b.count : ''}</b><span class="t3 small">${esc(b.desc)}</span></div>`).join('')}</div></section>`;
+    <div class="pp-badge-grid">${bs.map(b => `<div class="pp-b ${b.earned ? 'on' : ''}" title="${esc(b.desc)}"><span class="e">${icon(BADGE_SVG[b.id] || 'trophy')}</span><b><span class="sr-only">${b.earned ? 'Earned: ' : 'Not earned yet: '}</span>${esc(b.name)}${b.count > 1 ? ' ×' + b.count : ''}</b><span class="t3 small">${esc(b.desc)}</span></div>`).join('')}</div></section>`;
 }
 function checkNewBadges() {
   if (!P || !P.badges) return;
