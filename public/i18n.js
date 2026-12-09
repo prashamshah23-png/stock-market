@@ -1,4 +1,4 @@
-/* Hindi option: swaps menu, button and heading text after each render. Stock names, numbers and alerts stay as they are. */
+/* Language options. Hindi shows the whole app in Hindi: these menu words load at once, the rest come from hi.js. Stock names and numbers stay as they are. */
 const HI = {
   'Watchlist': 'वॉचलिस्ट', 'Portfolio': 'पोर्टफोलियो', 'Markets': 'बाज़ार', 'Ideas': 'आइडिया', 'Alerts': 'अलर्ट', 'Tools': 'टूल्स', 'Settings': 'सेटिंग्स',
   'Account': 'खाता', 'More': 'और', 'Practice trading': 'प्रैक्टिस ट्रेडिंग', 'Sectors': 'सेक्टर', 'Upcoming IPOs': 'आने वाले IPO', 'Calendar': 'कैलेंडर',
@@ -61,18 +61,89 @@ const SIMPLE_WORDS = [
 ];
 
 const getLang = () => { try { return localStorage.getItem('sp_lang') || 'en'; } catch { return 'en'; } };
-const REV = Object.fromEntries(Object.entries(HI).map(([k, v]) => [v, k]));
+
+/* Hindi engine. The full word list (hi.js) is downloaded only when Hindi is chosen and merged into HI.
+   Text is matched whole; text with live values in it ("Opens in 3 days") is matched by the patterns in hi.js. */
+const HAS_DEV = /[\u0900-\u097F]/, HAS_LAT = /[A-Za-z]/;
+const normT = s => s.replace(/\s+/g, ' ').trim();
+const tidyT = s => s.replace(/ {2,}/g, ' ').replace(/ ([!?।,:)])/g, '$1').replace(/\( /g, '(').trim();
+let hiPats = null;
+function getPats() {
+  if (!hiPats) { hiPats = []; for (const [src, to] of (window.SP_HI_PAT || [])) { try { hiPats.push([new RegExp(src), to]); } catch {} } }
+  return hiPats;
+}
+function trHi(t, depth = 0) {
+  if (!t || !HAS_LAT.test(t)) return null;
+  if (Object.prototype.hasOwnProperty.call(HI, t)) return HI[t];
+  if (depth > 2) return null;
+  for (const [re, to] of getPats()) {
+    const m = re.exec(t); if (!m) continue;
+    return tidyT(to.replace(/\{(\d)\}/g, (_, i) => { const g = (m[+i] || '').trim(); if (!g) return ''; const x = trHi(g, depth + 1); return x != null ? x : g; }));
+  }
+  if (t.includes(' · ')) {
+    let any = false;
+    const parts = t.split(' · ').map(p => { const x = trHi(p, depth + 1); if (x != null) { any = true; return x; } return p; });
+    if (any) return parts.join(' · ');
+  }
+  return null;
+}
+/* For scripts that build text outside the page (chart labels, dialogs): the Hindi for s, or s itself. */
+window.spT = s => { if (getLang() !== 'hi' || typeof s !== 'string') return s; const x = trHi(normT(s)); return x != null ? x : s; };
+const trMsg = m => typeof m !== 'string' ? m : m.split(/(\n+)/).map(p => !p.trim() ? p : (trHi(normT(p)) ?? p)).join('');
+const HI_ATTRS = ['title', 'aria-label', 'placeholder'];
+function hiAttrs(el) {
+  for (const a of HI_ATTRS) { const v = el.getAttribute(a); if (v && !HAS_DEV.test(v)) { const x = trHi(normT(v)); if (x != null) el.setAttribute(a, x); } }
+}
+function hiTitle() { const t = document.title; if (t && !HAS_DEV.test(t)) { const x = trHi(normT(t)); if (x != null) document.title = x; } }
+
 function translateTree(rootEl, dict, words) {
-  const skip = words ? 'script,style,.mono,.num,input,textarea,select,.nm,code' : 'script,style,.mono,.num,input,textarea,.nm,.alert';
+  const hi = dict === HI;
+  const skip = words ? 'script,style,.mono,.num,input,textarea,select,.nm,code,[translate=no]' : 'script,style,.mono,.num,input,textarea,.nm,.alert,[translate=no]';
   const w = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement && !n.parentElement.closest(skip) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
   const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
   for (const n of nodes) {
-    const t = n.nodeValue.trim();
-    if (t && dict[t]) { n.nodeValue = n.nodeValue.replace(t, dict[t]); continue; }
+    const raw = n.nodeValue, t = raw.trim();
+    if (!t) continue;
+    if (hi) {
+      if (HAS_DEV.test(t)) continue;
+      const v = trHi(normT(t));
+      if (v != null) n.nodeValue = raw.slice(0, raw.length - raw.trimStart().length) + v + raw.slice(raw.trimEnd().length);
+      continue;
+    }
+    if (dict[t]) { n.nodeValue = n.nodeValue.replace(t, dict[t]); continue; }
     if (words && t.length > 3) { let v = n.nodeValue; for (const [re, to] of words) v = v.replace(re, to); if (v !== n.nodeValue) n.nodeValue = v; }
   }
-  rootEl.querySelectorAll?.('input[placeholder]').forEach(i => { if (dict[i.placeholder]) i.placeholder = dict[i.placeholder]; });
+  if (rootEl.nodeType !== 1) return;
+  if (hi) {
+    if (rootEl.matches('[title],[aria-label],[placeholder]') && !rootEl.closest('.mono,.num,.nm')) hiAttrs(rootEl);
+    rootEl.querySelectorAll('[title],[aria-label],[placeholder]').forEach(el => { if (!el.closest('.mono,.num,.nm')) hiAttrs(el); });
+  } else rootEl.querySelectorAll('input[placeholder]').forEach(i => { if (dict[i.placeholder]) i.placeholder = dict[i.placeholder]; });
 }
+
+/* Dates written with the browser's own language ([] or no locale) come out in Hindi too. */
+function hiDates() {
+  if (Date.prototype.__spHi) return;
+  for (const fn of ['toLocaleDateString', 'toLocaleTimeString', 'toLocaleString']) {
+    const orig = Date.prototype[fn];
+    Date.prototype[fn] = function (loc, opt) { return orig.call(this, loc == null || (Array.isArray(loc) && !loc.length) ? 'hi-IN' : loc, opt); };
+  }
+  Date.prototype.__spHi = 1;
+}
+/* Confirm, alert and prompt boxes say their message in Hindi too. */
+function hiDialogs() {
+  if (window.__spDlg) return; window.__spDlg = 1;
+  const C = window.confirm.bind(window), A = window.alert.bind(window), P = window.prompt.bind(window);
+  window.confirm = m => C(trMsg(m)); window.alert = m => A(trMsg(m)); window.prompt = (m, d) => P(trMsg(m), d);
+}
+let hiLoading = null, hiFull = false;
+function loadHi() {
+  if (!hiLoading) hiLoading = window.SP_HI ? Promise.resolve() : new Promise(res => {
+    const s = document.createElement('script'); s.src = '/hi.js?v=2'; s.onload = s.onerror = () => res(); document.head.appendChild(s);
+  });
+  return hiLoading.then(() => { if (window.SP_HI && !hiFull) { Object.assign(HI, window.SP_HI); hiFull = true; hiPats = null; } });
+}
+if (getLang() === 'hi') { hiDates(); hiDialogs(); loadHi(); }
+
 let i18nObs = null;
 let appliedLang = 'en';
 function applyLang() {
@@ -83,11 +154,15 @@ function applyLang() {
   appliedLang = lang;
   if (lang === 'en') return;
   const dict = hi ? HI : SIMPLE, words = simple ? SIMPLE_WORDS : null;
-  translateTree(document.body, dict, words);
+  if (hi) { hiDates(); hiDialogs(); }
+  const all = () => { translateTree(document.body, dict, words); if (hi) hiTitle(); };
+  all();
+  if (hi && !hiFull) loadHi().then(all);
   let busy = false;
   i18nObs = new MutationObserver(muts => {
     if (busy) return; busy = true;
     for (const m of muts) m.addedNodes.forEach(n => { if (n.nodeType === 1) translateTree(n, dict, words); else if (n.nodeType === 3 && n.parentElement) translateTree(n.parentElement, dict, words); });
+    if (hi) hiTitle();
     i18nObs.takeRecords(); busy = false;
   });
   i18nObs.observe(document.body, { childList: true, subtree: true });

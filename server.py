@@ -7,7 +7,7 @@ It never places trades. Signals are technical indicators for information only - 
 
 Env vars (optional): PORT (default 8765), HOST (default 127.0.0.1), STOCKPULSE_DATA (data folder).
 """
-import json, os, sys, time, threading, queue, subprocess, traceback, random, re
+import json, os, sys, time, threading, queue, subprocess, traceback, random, re, gzip
 import sqlite3, hashlib, hmac, secrets
 import urllib.request, urllib.parse, urllib.error
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -1893,6 +1893,7 @@ def status_payload():
 
 # =============================================================== http
 HTML = "text/html; charset=utf-8"
+GZ_CACHE = {}
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("index.html", "text/html; charset=utf-8"),
           "/status": ("index.html", "text/html; charset=utf-8"),
           "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/styles.css": ("styles.css", "text/css; charset=utf-8"),
@@ -1912,6 +1913,7 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("inde
           "/money.js": ("money.js", "text/javascript; charset=utf-8"),
           "/grow.js": ("grow.js", "text/javascript; charset=utf-8"),
           "/a11y.js": ("a11y.js", "text/javascript; charset=utf-8"),
+          "/hi.js": ("hi.js", "text/javascript; charset=utf-8"),
           "/site.css": ("site.css", "text/css; charset=utf-8"), "/site.js": ("site.js", "text/javascript; charset=utf-8"),
           "/about": ("about.html", HTML), "/privacy": ("privacy.html", HTML), "/terms": ("terms.html", HTML),
           "/disclaimer": ("disclaimer.html", HTML), "/login": ("index.html", HTML), "/signup": ("index.html", HTML),
@@ -3049,14 +3051,38 @@ class Handler(BaseHTTPRequestHandler):
         return self.redirect("/")
 
     def static(self, name, ctype):
-        with open(os.path.join(PUBLIC, name), "rb") as f:
+        path = os.path.join(PUBLIC, name)
+        with open(path, "rb") as f:
             body = f.read()
         if name.endswith(".html") or name == "robots.txt":
             body = body.replace(b"%SITE_URL%", SITE_URL.encode())
+        gz = (len(body) > 1400 and ctype.startswith(("text/", "application/json", "application/manifest", "image/svg"))
+              and "gzip" in (self.headers.get("Accept-Encoding") or "").lower())
+        mtime = os.path.getmtime(path)
+        cache = "public, max-age=86400" if name.endswith((".png", ".webp")) else "no-cache"
+        # The browser checks back each time ("no-cache"); if its copy is still current it gets a tiny "not changed" reply
+        etag = '"%x-%x%s"' % (int(mtime * 1000), len(body), "-gz" if gz else "")
+        if etag in (self.headers.get("If-None-Match") or ""):
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", cache)
+            self.send_header("Vary", "Accept-Encoding")
+            self.end_headers()
+            return
+        if gz:   # text files are sent compressed (about 4x smaller); kept in memory until the file changes
+            key = (name, mtime, len(body))
+            hit = GZ_CACHE.get(name)
+            if not hit or hit[0] != key:
+                hit = GZ_CACHE[name] = (key, gzip.compress(body, 6))
+            body = hit[1]
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "public, max-age=86400" if name.endswith((".png", ".webp")) else "no-cache")
+        if gz:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Vary", "Accept-Encoding")
+        self.send_header("ETag", etag)
+        self.send_header("Cache-Control", cache)
         if name == "sw.js":
             self.send_header("Service-Worker-Allowed", "/")
         self.end_headers()

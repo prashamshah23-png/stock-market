@@ -135,6 +135,6 @@ const SKEL_HTML = n => `<div class="skel-list" aria-hidden="true">${Array.from({
 function skelify(node) {
   const els = node.matches && node.matches('.empty,.help') ? [node] : [];
   if (node.querySelectorAll) els.push(...node.querySelectorAll('.empty,.help'));
-  for (const el of els) if (!el.childElementCount && el.textContent.trim() === 'Loading…') { el.classList.add('skel-host'); el.setAttribute('role', 'status'); el.innerHTML = SKEL_HTML(el.classList.contains('help') ? 2 : 3); }
+  for (const el of els) if (!el.childElementCount && /^(Loading…|लोड हो रहा है…)$/.test(el.textContent.trim())) { el.classList.add('skel-host'); el.setAttribute('role', 'status'); el.innerHTML = SKEL_HTML(el.classList.contains('help') ? 2 : 3); }
 }
 new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) skelify(n); }).observe(document.documentElement, { childList: true, subtree: true });

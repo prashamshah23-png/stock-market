@@ -30,7 +30,8 @@
       c.setAttribute('role', 'img');
       if (!c.getAttribute('aria-label')) {
         const h = c.closest('section,.panel,.modal')?.querySelector('h1,h2,h3');
-        c.setAttribute('aria-label', h ? h.textContent.trim() + ' (chart)' : 'Chart');
+        const T = s => (window.spT ? window.spT(s) : s);
+        c.setAttribute('aria-label', h ? h.textContent.trim() + ' ' + T('(chart)') : T('Chart'));
       }
     });
     root.querySelectorAll('[role=tablist] > button:not([role])').forEach(b => b.setAttribute('role', 'tab'));

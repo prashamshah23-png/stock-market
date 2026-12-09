@@ -309,7 +309,7 @@ function extraSettings() {
       ${SW('weekly_report', 'Weekly report', 'Every Sunday morning: how your stocks did this week, plus earnings, IPOs and big economic news coming up.')}
       ${SW('deal_alerts', 'Big investor moves', 'When an insider or a big investor buys or sells a lot of a stock you watch.')}
       ${NUM('portfolio_drop_pct', 'Portfolio drop warning (%)', 'Urgent alert if your whole portfolio falls this much in a day. 0 = off.', '0.5')}
-      <div class="set"><div><div class="t">Language / भाषा</div><div class="h"><b>Simple English</b> swaps finance words for everyday ones ("RSI" becomes "speed score", "oversold" becomes "fell fast"). Hindi covers menus, buttons and headings.</div></div>
+      <div class="set"><div><div class="t">Language / भाषा</div><div class="h"><b>Simple English</b> swaps finance words for everyday ones ("RSI" becomes "speed score", "oversold" becomes "fell fast"). Hindi shows the whole app in Hindi; stock names and numbers stay as they are.</div></div>
         <select class="input" id="langSel" style="width:auto;min-width:170px" aria-label="Language"><option value="en">English</option><option value="simple">Simple English (easier)</option><option value="hi">हिन्दी (Hindi)</option></select></div>
     </div></section></div>`;
 }

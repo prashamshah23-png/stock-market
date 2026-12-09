@@ -92,7 +92,10 @@ body.site{background:var(--bg);color:var(--text);margin:0;font-family:var(--font
 
 /* footer */
 .s-foot{border-top:1px solid var(--line);padding:36px 0 48px;color:var(--text-3);font-size:14px}
-.s-foot .s-wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px}
+.s-foot .s-wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:28px}
+.s-lang{justify-self:start;background:none;border:0;padding:0;font:inherit;color:var(--text-3);cursor:pointer;text-align:left}
+.s-lang:hover{color:var(--text)}.s-lang[aria-pressed="true"]{color:var(--text);font-weight:600}
+.s-lang:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:4px}
 .s-foot nav{display:grid;gap:6px;align-content:start}
 .s-foot nav b{color:var(--text-2);font-size:13px;margin-bottom:4px}
 .s-foot nav a{color:var(--text-3);text-decoration:none}
