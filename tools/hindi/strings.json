@@ -1,0 +1,8043 @@
+{
+"static": {
+"use strict": [
+"app.js",
+"coach.js",
+"money.js",
+"more.js",
+"more2.js",
+"paper.js",
+"social.js"
+],
+"': '&gt;', '": [
+"app.js",
+"paper.js"
+],
+"just now": [
+"app.js",
+"friends.js"
+],
+"m ago": [
+"app.js",
+"friends.js"
+],
+"h ago": [
+"app.js",
+"friends.js"
+],
+"d ago": [
+"app.js",
+"friends.js"
+],
+"Content-Type": [
+"app.js",
+"paper.js"
+],
+"application/json": [
+"app.js",
+"paper.js"
+],
+"X-StockPulse": [
+"app.js",
+"paper.js"
+],
+"Please sign in": [
+"app.js",
+"paper.js"
+],
+"Something went wrong": [
+"app.js",
+"paper.js"
+],
+"input,button": [
+"app.js",
+"friends.js"
+],
+"Copied": [
+"app.js"
+],
+"Target $182 hit ▲": [
+"app.js"
+],
+"Example of the StockPulse alert feed": [
+"app.js",
+"home.html"
+],
+"StockPulse": [
+"about.html",
+"app.js",
+"friends.js",
+"home.html",
+"index.html",
+"more.js",
+"paper.js"
+],
+"Stock alerts for India and the US": [
+"app.js",
+"home.html"
+],
+"Tell it what you're waiting for. It tells you when it happens.": [
+"app.js"
+],
+"StockPulse watches the prices you care about all day and sends one clear alert the moment something matters. It never buys or sells anything for you.": [
+"app.js"
+],
+"\"Tell me if Reliance drops 5%": [
+"app.js"
+],
+"from today's price.\"": [
+"app.js"
+],
+"\"Tell me when TCS is back to ₹3,900,": [
+"app.js"
+],
+"the price I sold at.\"": [
+"app.js"
+],
+"\"Warn me the day before Apple reports results.\"": [
+"app.js"
+],
+"Your alerts": [
+"app.js",
+"home.html"
+],
+"Live example": [
+"app.js",
+"home.html"
+],
+"RELIANCE fell 5% from ₹1,382": [
+"app.js",
+"home.html"
+],
+"Now ₹1,313 · down 2.1% today": [
+"app.js",
+"home.html"
+],
+"TCS reports results tomorrow": [
+"app.js",
+"home.html"
+],
+"Prices often move sharply around results": [
+"app.js",
+"home.html"
+],
+"AAPL hit your target of $355": [
+"app.js",
+"home.html"
+],
+"Now $358.54 · a new 1-year high": [
+"app.js",
+"home.html"
+],
+"Fri": [
+"app.js",
+"home.html"
+],
+"Prices from Yahoo Finance; some exchanges are delayed about 15 minutes. Not financial advice.": [
+"app.js"
+],
+"Back to sign in": [
+"app.js"
+],
+"Reset your password": [
+"app.js"
+],
+"Enter the email you signed up with. We\\'ll send you a link to choose a new password.": [
+"app.js"
+],
+"Email": [
+"app.js",
+"pro.js"
+],
+"Send reset link": [
+"app.js"
+],
+"Enter a valid email address": [
+"app.js"
+],
+"Ask the site owner": [
+"app.js"
+],
+"Email isn't set up on this site yet, so the reset link went to the site owner's private server log. If that's you, open the Render logs for StockPulse and look for \"password-reset\". The link works once and expires in 1 hour.": [
+"app.js"
+],
+"Check your email": [
+"app.js"
+],
+"If an account exists for": [
+"app.js"
+],
+", a reset link is on its way. It works once and expires in 1 hour. Check your spam folder too.": [
+"app.js"
+],
+"Choose a new password": [
+"app.js"
+],
+"Pick a password you don\\'t use anywhere else. You\\'ll be signed out of your other devices.": [
+"app.js"
+],
+"New password": [
+"app.js"
+],
+"At least 8 characters.": [
+"app.js"
+],
+"Save new password": [
+"app.js"
+],
+"Use at least 8 characters": [
+"app.js"
+],
+"Password changed": [
+"app.js"
+],
+"You are signed in.": [
+"app.js"
+],
+"Show password": [
+"app.js"
+],
+"Password": [
+"app.js"
+],
+"Website": [
+"about.html",
+"app.js"
+],
+"Continue as guest": [
+"app.js"
+],
+"Your password is stored as a salted PBKDF2 hash": [
+"app.js"
+],
+"Disclaimer": [
+"about.html",
+"app.js",
+"home.html",
+"more2.js",
+"paper.js"
+],
+"About": [
+"about.html",
+"app.js",
+"home.html",
+"paper.js"
+],
+"Hide password": [
+"app.js"
+],
+"Weak": [
+"app.js"
+],
+"Okay": [
+"app.js"
+],
+"Good": [
+"app.js",
+"more2.js"
+],
+"Strong": [
+"app.js"
+],
+"Enter your invite code": [
+"app.js"
+],
+"Enter your name": [
+"app.js"
+],
+"Enter your password": [
+"app.js"
+],
+"Creating account…": [
+"app.js"
+],
+"Signing in…": [
+"app.js"
+],
+"/admin": [
+"app.js",
+"more.js"
+],
+"Create account": [
+"app.js"
+],
+"Sign in": [
+"about.html",
+"app.js",
+"home.html",
+"more.js"
+],
+"You were signed out": [
+"app.js"
+],
+"Sign in again to keep getting alerts here.": [
+"app.js"
+],
+"Watchlist": [
+"app.js",
+"learn.js"
+],
+"Portfolio": [
+"app.js",
+"grow.js",
+"more.js"
+],
+"Markets": [
+"app.js"
+],
+"Ideas": [
+"app.js"
+],
+"Alerts": [
+"app.js",
+"grow.js"
+],
+"Friends": [
+"app.js",
+"friends.js",
+"paper.js"
+],
+"Tools": [
+"app.js",
+"more.js"
+],
+"Settings": [
+"app.js",
+"learn.js",
+"more.js"
+],
+"Account": [
+"app.js",
+"friends.js",
+"more2.js",
+"paper.js"
+],
+"More": [
+"app.js",
+"more.js",
+"paper.js"
+],
+"Bigger text": [
+"app.js"
+],
+"Practice trading": [
+"about.html",
+"app.js",
+"coach.js",
+"friends.js",
+"home.html",
+"learn.js",
+"more.js"
+],
+"Connecting…": [
+"app.js"
+],
+"Bigger text on": [
+"app.js"
+],
+"Normal text size": [
+"app.js"
+],
+"Could not open that shared list": [
+"app.js"
+],
+"with you.": [
+"app.js"
+],
+"Stocks you already watch are skipped. Their targets and notes aren't shared, only the list.": [
+"app.js"
+],
+"Not now": [
+"app.js",
+"more.js"
+],
+"Add to my watchlist": [
+"app.js"
+],
+"You already watch all of these": [
+"app.js"
+],
+"Could not add": [
+"app.js",
+"more.js",
+"more2.js"
+],
+"Share your": [
+"app.js"
+],
+"Anyone with this link can see the": [
+"app.js"
+],
+"stocks and copy them into their own StockPulse. Your targets, positions and notes stay private.": [
+"app.js"
+],
+"Done": [
+"app.js"
+],
+"Could not share": [
+"app.js"
+],
+"Market": [
+"app.js",
+"coach.js",
+"paper.js"
+],
+"Could not switch market": [
+"app.js"
+],
+"Dark": [
+"app.js"
+],
+"Light": [
+"app.js"
+],
+"Dark mode on. Click for light mode.": [
+"app.js"
+],
+"Light mode on. Click for dark mode.": [
+"app.js"
+],
+"Alert sound on": [
+"app.js"
+],
+"Alert sound off": [
+"app.js"
+],
+"dot off": [
+"app.js"
+],
+"Reconnecting…": [
+"app.js"
+],
+"/paper": [
+"app.js",
+"friends.js",
+"pro.js"
+],
+"markets/econ": [
+"app.js"
+],
+"Loading your watchlist…": [
+"app.js"
+],
+"(est.)": [
+"app.js"
+],
+"RSI under 30: the price fell a lot, quickly. Sometimes it bounces back, sometimes it keeps falling.": [
+"app.js"
+],
+"RSI over 70: the price rose a lot, quickly. It may pause or pull back.": [
+"app.js"
+],
+"A sudden move within about 15 minutes. Often caused by news.": [
+"app.js"
+],
+"A big move today compared with yesterday\\'s closing price.": [
+"app.js"
+],
+"It opened very differently from yesterday\\'s close: something happened overnight.": [
+"app.js"
+],
+"At its highest price of the past year.": [
+"app.js"
+],
+"At its lowest price of the past year.": [
+"app.js"
+],
+"Its 50-day average price moved above its 200-day average: often read as the trend turning up.": [
+"app.js"
+],
+"Its 50-day average moved below its 200-day average: often read as the trend turning down.": [
+"app.js"
+],
+"Far more shares are trading than usual today: people are paying attention.": [
+"app.js"
+],
+"What the watchlist shows": [
+"app.js"
+],
+"Today": [
+"app.js",
+"more.js",
+"more2.js",
+"paper.js"
+],
+"A small chart of today's price. The dotted line is yesterday's closing price.": [
+"app.js"
+],
+"Price": [
+"app.js",
+"paper.js"
+],
+"The latest price, and how much it's up (green ▲) or down (red ▼) since yesterday.": [
+"app.js"
+],
+"1 month": [
+"app.js",
+"more2.js"
+],
+"How much the price changed over the last month.": [
+"app.js"
+],
+"How fast the price moved over the last 14 days, from 0 to 100. Under 30 = fell fast. Over 70 = rose fast. In between = normal.": [
+"app.js"
+],
+"Signals": [
+"app.js"
+],
+"Things StockPulse noticed today, like a big move or a 1-year high. Hover or tap-and-hold one for an explanation.": [
+"app.js"
+],
+"Long-term up / down": [
+"app.js"
+],
+"Whether the price is above or below its average of the last 200 trading days (about 10 months).": [
+"app.js"
+],
+"Tap any stock to see its chart, set price alerts and read the news. None of this is advice to buy or sell.": [
+"app.js"
+],
+"Got it": [
+"app.js",
+"more2.js"
+],
+"Good evening": [
+"app.js"
+],
+"Good morning": [
+"app.js"
+],
+"Good afternoon": [
+"app.js"
+],
+"Refresh prices": [
+"app.js"
+],
+"Share this watchlist": [
+"app.js"
+],
+"Add to watchlist": [
+"app.js"
+],
+"Company and ticker symbol": [
+"app.js"
+],
+"Price line for today": [
+"app.js"
+],
+"Latest price and change since yesterday": [
+"app.js"
+],
+"Change over the last month": [
+"app.js"
+],
+"How fast it moved lately: under 30 fell fast, over 70 rose fast": [
+"app.js"
+],
+"Things StockPulse noticed today": [
+"app.js"
+],
+"What do these mean?": [
+"app.js"
+],
+"Stock": [
+"app.js",
+"more.js",
+"more2.js"
+],
+"Ideas to look at": [
+"app.js"
+],
+"View all": [
+"app.js"
+],
+"Today at a glance": [
+"app.js"
+],
+"Latest alerts": [
+"app.js"
+],
+"Prices updated": [
+"app.js"
+],
+"· checking every": [
+"app.js"
+],
+"Fetching first prices…": [
+"app.js"
+],
+"Loading…": [
+"app.js",
+"friends.js",
+"grow.js",
+"money.js",
+"more.js",
+"more2.js",
+"paper.js",
+"pro.js",
+"social.js"
+],
+"Portfolio value": [
+"app.js"
+],
+"all time": [
+"app.js"
+],
+"Today's P&amp;L": [
+"app.js"
+],
+"Watching": [
+"app.js",
+"more.js"
+],
+"stocks on your list": [
+"app.js"
+],
+"Up / down today": [
+"app.js"
+],
+"on your watchlist": [
+"app.js"
+],
+"Biggest mover": [
+"app.js"
+],
+"Unread alerts": [
+"app.js"
+],
+"read them": [
+"app.js"
+],
+"Remove from watchlist": [
+"app.js"
+],
+"Loading": [
+"app.js",
+"pro.js"
+],
+"Add your first stock": [
+"app.js"
+],
+"Search above, or tap a popular one to start getting alerts.": [
+"app.js"
+],
+"Take the tour": [
+"app.js"
+],
+"No alerts yet. They show up here the moment something happens.": [
+"app.js"
+],
+"Enter": [
+"a11y.js",
+"app.js",
+"paper.js"
+],
+"Refreshing prices…": [
+"app.js"
+],
+"Could not remove": [
+"app.js"
+],
+"toast info": [
+"app.js"
+],
+"removed from your watchlist": [
+"app.js"
+],
+"Undo": [
+"app.js"
+],
+"ArrowDown": [
+"app.js"
+],
+"ArrowUp": [
+"app.js"
+],
+"Escape": [
+"app.js",
+"friends.js",
+"paper.js"
+],
+"Live prices will appear in a few seconds.": [
+"app.js"
+],
+"Could not add that stock": [
+"app.js"
+],
+"How each part of the market is doing, and IPOs coming up.": [
+"app.js"
+],
+"Upcoming IPOs": [
+"app.js",
+"learn.js",
+"more.js"
+],
+"Big investors": [
+"app.js",
+"more.js"
+],
+"Most watched": [
+"app.js"
+],
+"US sectors are tracked through their sector funds (XLK for technology, XLF for financials…).": [
+"app.js"
+],
+"India sectors use the NSE sector indices (NIFTY IT, BANK NIFTY…).": [
+"app.js"
+],
+"Metals and energy, priced in US dollars (futures).": [
+"app.js"
+],
+"The 12 largest coins.": [
+"app.js"
+],
+"Green means up and red means down; the stronger the colour, the bigger the move. Tap a tile for its chart.": [
+"app.js"
+],
+"Last day today": [
+"app.js"
+],
+"Open · closes in": [
+"app.js"
+],
+"Opens tomorrow": [
+"app.js"
+],
+"Opens in": [
+"app.js"
+],
+"Expected today": [
+"app.js"
+],
+"Expected tomorrow": [
+"app.js"
+],
+"Expected": [
+"app.js"
+],
+"Reminder set": [
+"app.js",
+"more.js",
+"more2.js"
+],
+"Reminder removed": [
+"app.js"
+],
+"You\\'ll get an alert when it opens and before it closes.": [
+"app.js"
+],
+"Could not save reminder": [
+"app.js"
+],
+"Buy ideas": [
+"app.js"
+],
+"Buy signals from price patterns.": [
+"app.js"
+],
+"Automated, not personal advice.": [
+"app.js"
+],
+"Scan now": [
+"app.js"
+],
+"Rating": [
+"app.js"
+],
+"Why it showed up": [
+"app.js"
+],
+"How these signals work:": [
+"app.js"
+],
+"the score adds up price patterns such as oversold dips in an uptrend, golden crosses, breakouts and pullbacks to the 50-day average. In a long-term uptrend, 5 or more is a strong buy signal and 2 or more a buy signal; anything below its 200-day average is marked Watch, because buying a falling stock is riskier. Automated signals, the same for everyone, not personal advice.": [
+"app.js"
+],
+"Scanning…": [
+"app.js"
+],
+"Results appear in about a minute.": [
+"app.js"
+],
+"added to your watchlist": [
+"app.js"
+],
+"All": [
+"app.js",
+"more2.js"
+],
+"Summaries": [
+"app.js"
+],
+"Urgent": [
+"app.js"
+],
+"Opportunities": [
+"app.js"
+],
+"My targets": [
+"app.js"
+],
+"My rules": [
+"app.js"
+],
+"Price moves": [
+"app.js"
+],
+"Sudden moves": [
+"app.js"
+],
+"Earnings": [
+"app.js"
+],
+"News": [
+"app.js"
+],
+"Mark all read": [
+"app.js"
+],
+"Clear all": [
+"app.js"
+],
+"Delete all of your saved alerts? This cannot be undone.": [
+"app.js"
+],
+"Everything StockPulse noticed about your stocks ·": [
+"app.js"
+],
+"saved ·": [
+"app.js"
+],
+"No alerts here yet": [
+"app.js"
+],
+"They show up here, and as notifications, the moment something happens.": [
+"app.js"
+],
+"button,a": [
+"app.js"
+],
+"Notification": [
+"app.js"
+],
+"/icon-192.png": [
+"app.js"
+],
+"(display-mode: standalone)": [
+"app.js"
+],
+"PushManager": [
+"app.js"
+],
+"Notifications are on for this device": [
+"app.js"
+],
+"Alerts reach you even when StockPulse is closed.": [
+"app.js"
+],
+"Pop-ups are on, but background alerts failed": [
+"app.js"
+],
+"Alerts will show while StockPulse is open.": [
+"app.js"
+],
+"On. Alerts reach this device even when StockPulse is closed.": [
+"app.js"
+],
+"On. Pop-ups appear while StockPulse is open in the background.": [
+"app.js"
+],
+"Off for this device. Your other devices are not affected.": [
+"app.js"
+],
+"Blocked by your browser. Allow notifications for this site in the browser settings, then come back.": [
+"app.js"
+],
+"On iPhone, first add StockPulse to your Home Screen (below), then open it from there.": [
+"app.js"
+],
+"This browser does not support notifications.": [
+"app.js"
+],
+"Get alerts on this device, even when StockPulse is closed.": [
+"app.js"
+],
+"Install StockPulse as an app": [
+"app.js"
+],
+"Opens like a normal app with its own icon. Recommended on phones.": [
+"app.js"
+],
+"Install": [
+"app.js",
+"more.js"
+],
+"Add to Home Screen": [
+"app.js",
+"more.js"
+],
+"In Safari tap the Share button, then": [
+"app.js"
+],
+"No pop-ups, sounds or phone alerts. Everything still collects quietly on your": [
+"app.js"
+],
+"Alerts page": [
+"app.js"
+],
+", to read whenever you like.": [
+"app.js"
+],
+"Only what you set up yourself: your price targets, your own rules, IPO reminders, plus big drops.": [
+"app.js"
+],
+"Every alert. Small ones (news, RSI, volume…) are bundled into one summary so you aren\\'t flooded.": [
+"app.js"
+],
+"Notifications": [
+"app.js"
+],
+"Email alerts": [
+"app.js"
+],
+"e.g. stockpulse-k38fh2x9": [
+"app.js"
+],
+"ntfy topic": [
+"app.js"
+],
+"Choose what you hear about. Everything saves automatically.": [
+"app.js"
+],
+"What should I watch for?": [
+"app.js"
+],
+"How big a price move counts?": [
+"app.js"
+],
+"Quick pick:": [
+"app.js"
+],
+"Fewer alerts": [
+"app.js"
+],
+"Normal": [
+"app.js",
+"more2.js"
+],
+"More alerts": [
+"app.js"
+],
+"Bigger numbers mean fewer, more important alerts.": [
+"app.js"
+],
+"Advanced settings": [
+"app.js"
+],
+"Technical signals": [
+"app.js"
+],
+"Other ways to be told": [
+"app.js"
+],
+"Off": [
+"app.js",
+"more2.js"
+],
+"Important only": [
+"app.js"
+],
+"Everything": [
+"app.js",
+"more.js"
+],
+"ntfy phone app (optional)": [
+"app.js"
+],
+"Another way to get phone alerts: install the free": [
+"app.js"
+],
+"app, subscribe to a random topic and paste it here.": [
+"app.js"
+],
+"Generate": [
+"app.js"
+],
+"Send a test notification": [
+"app.js"
+],
+"US market: 9:30 AM to 4:00 PM New York time (8:00 PM to 2:30 AM India time). India (NSE/BSE): 9:15 AM to 3:30 PM. Prices come from Yahoo Finance; some are delayed about 15 minutes.": [
+"app.js"
+],
+"Service status": [
+"about.html",
+"app.js",
+"home.html"
+],
+"Recent data errors": [
+"app.js"
+],
+"Saved": [
+"app.js",
+"more.js"
+],
+"Could not save": [
+"app.js",
+"more2.js"
+],
+"Notifications are on": [
+"app.js"
+],
+"Turn on \"Pop-ups on this device\" below to get them on this phone or computer.": [
+"app.js"
+],
+"selected.": [
+"app.js"
+],
+"Member since": [
+"app.js"
+],
+"Profile": [
+"app.js"
+],
+"Name": [
+"app.js",
+"friends.js",
+"home.html",
+"paper.js"
+],
+"Save profile": [
+"app.js"
+],
+"Change password": [
+"app.js"
+],
+"Current password": [
+"app.js"
+],
+"Changing it signs you out everywhere else.": [
+"app.js"
+],
+"Update password": [
+"app.js"
+],
+"Sessions": [
+"app.js"
+],
+"Signed in as": [
+"app.js"
+],
+"Sign out": [
+"app.js"
+],
+"Sign out of all devices": [
+"app.js"
+],
+"Take the tour again": [
+"app.js"
+],
+"Delete account": [
+"app.js"
+],
+"Permanently deletes your account, watchlist, settings and alert history. This cannot be undone.": [
+"app.js"
+],
+"Enter your password to confirm": [
+"app.js"
+],
+"Delete my account": [
+"app.js"
+],
+"Profile saved": [
+"app.js"
+],
+"Password updated": [
+"app.js"
+],
+"Other devices were signed out.": [
+"app.js"
+],
+"Sign out on every device, including this one?": [
+"app.js"
+],
+"Permanently delete your StockPulse account and all its data? This cannot be undone.": [
+"app.js"
+],
+"Account deleted": [
+"app.js",
+"paper.js"
+],
+"Zoom out": [
+"app.js"
+],
+"Zoom in": [
+"app.js"
+],
+"Price chart": [
+"app.js"
+],
+"Line": [
+"app.js"
+],
+"Candles": [
+"app.js"
+],
+"Volume": [
+"app.js"
+],
+"Levels": [
+"app.js"
+],
+"Reset": [
+"app.js"
+],
+"Scroll on the chart to zoom, drag to move along it, double-click to reset.": [
+"app.js"
+],
+"Company facts": [
+"app.js"
+],
+"Journal": [
+"app.js",
+"paper.js"
+],
+"private notes, with the price when you wrote them": [
+"app.js"
+],
+"Bullish": [
+"app.js"
+],
+"Neutral": [
+"app.js",
+"more2.js"
+],
+"Bearish": [
+"app.js"
+],
+"Add entry": [
+"app.js"
+],
+"How did signals do on": [
+"app.js"
+],
+"last 5 years": [
+"app.js"
+],
+"Crunching 5 years of prices…": [
+"app.js"
+],
+"Latest news": [
+"app.js"
+],
+"Delete rule": [
+"app.js"
+],
+"No custom rules yet.": [
+"app.js"
+],
+"Could not save rule": [
+"app.js"
+],
+"Enter a number for the rule": [
+"app.js"
+],
+"Up to 10 rules per stock": [
+"app.js",
+"more2.js"
+],
+"Rule added": [
+"app.js"
+],
+"You\\'ll get an alert when it becomes true.": [
+"app.js"
+],
+"alerts saved": [
+"app.js"
+],
+"from your watchlist? Its targets and position will be deleted.": [
+"app.js"
+],
+"No clear support or resistance levels in the last 6 months.": [
+"app.js"
+],
+"Suggested levels": [
+"app.js"
+],
+"· tap one to use it as an alert": [
+"app.js"
+],
+"Support is where buyers stepped in before; resistance is where sellers did. Prices often pause there, but levels break too.": [
+"app.js"
+],
+"Filled \"": [
+"app.js"
+],
+"\" with": [
+"app.js"
+],
+"Press Save alerts to keep it.": [
+"app.js"
+],
+"right so far": [
+"app.js"
+],
+"wrong so far": [
+"app.js"
+],
+"Delete entry": [
+"app.js"
+],
+"No entries yet. Write down why you\\'re watching, and see later whether you were right.": [
+"app.js"
+],
+"Backtest unavailable for this symbol.": [
+"app.js"
+],
+"% rose": [
+"app.js"
+],
+"× · last": [
+"app.js"
+],
+"Signal": [
+"app.js"
+],
+"1 week later": [
+"app.js"
+],
+"1 month later": [
+"app.js"
+],
+"3 months later": [
+"app.js"
+],
+"Any day (for comparison)": [
+"app.js"
+],
+"Average price change after each signal, and how often the price was higher. A signal only helped if it beats the \"any day\" row. Past results don't predict future moves.": [
+"app.js"
+],
+"Close": [
+"app.js",
+"coach.js",
+"more2.js",
+"paper.js"
+],
+") today": [
+"app.js"
+],
+"Previous close": [
+"app.js"
+],
+"Open": [
+"app.js"
+],
+"Day range": [
+"app.js"
+],
+"52-week range": [
+"app.js"
+],
+"RSI (14)": [
+"app.js"
+],
+"· avg": [
+"app.js"
+],
+"50-day average": [
+"app.js"
+],
+"200-day average": [
+"app.js"
+],
+"5 days": [
+"app.js"
+],
+"Price in India": [
+"app.js"
+],
+"Dividend yield": [
+"app.js",
+"learn.js",
+"more2.js"
+],
+"· last": [
+"app.js"
+],
+"Compare up to 3 at a time": [
+"app.js"
+],
+"Name or ticker, e.g. Infosys or MSFT": [
+"app.js"
+],
+"Both are drawn as % change from the start of the chart, so different prices line up.": [
+"app.js"
+],
+"Cancel": [
+"app.js",
+"friends.js",
+"money.js",
+"more.js",
+"more2.js",
+"paper.js",
+"pro.js",
+"social.js"
+],
+"Could not load": [
+"app.js"
+],
+"div[data-c]": [
+"app.js"
+],
+"Remove": [
+"app.js"
+],
+"11px IBM Plex Sans, system-ui": [
+"app.js"
+],
+"past 5 days": [
+"app.js"
+],
+"past month": [
+"app.js"
+],
+"past 3 months": [
+"app.js"
+],
+"past 6 months": [
+"app.js"
+],
+"past year": [
+"app.js"
+],
+"past 5 years": [
+"app.js"
+],
+"600 13px IBM Plex Sans, system-ui": [
+"app.js"
+],
+"12px IBM Plex Sans, system-ui": [
+"app.js"
+],
+"(zoomed)": [
+"app.js"
+],
+"Prev close": [
+"app.js"
+],
+"Support": [
+"app.js"
+],
+"Resistance": [
+"app.js"
+],
+"600 10px IBM Plex Sans, system-ui": [
+"app.js"
+],
+"600 11px IBM Plex Sans, system-ui": [
+"app.js"
+],
+"· High": [
+"app.js"
+],
+"· Low": [
+"app.js"
+],
+"50-day avg": [
+"app.js"
+],
+"200-day avg": [
+"app.js"
+],
+"No recent headlines.": [
+"app.js"
+],
+"News is unavailable right now.": [
+"app.js"
+],
+"/guide-suit.webp": [
+"app.js"
+],
+"GC=F": [
+"app.js",
+"more2.js",
+"paper.js"
+],
+"Gold": [
+"app.js",
+"friends.js",
+"paper.js"
+],
+"SI=F": [
+"app.js",
+"more2.js",
+"paper.js"
+],
+"Silver": [
+"app.js",
+"friends.js",
+"paper.js"
+],
+"HG=F": [
+"app.js",
+"paper.js"
+],
+"Copper": [
+"app.js",
+"paper.js"
+],
+"CL=F": [
+"app.js",
+"paper.js"
+],
+"Crude oil": [
+"app.js",
+"paper.js"
+],
+"PL=F": [
+"app.js",
+"more2.js",
+"paper.js"
+],
+"Platinum": [
+"app.js",
+"paper.js"
+],
+"NG=F": [
+"app.js",
+"paper.js"
+],
+"Natural gas": [
+"app.js",
+"paper.js"
+],
+"PA=F": [
+"app.js",
+"more2.js",
+"paper.js"
+],
+"Palladium": [
+"app.js",
+"paper.js"
+],
+"BZ=F": [
+"app.js",
+"paper.js"
+],
+"Brent oil": [
+"app.js",
+"paper.js"
+],
+"ALI=F": [
+"app.js",
+"paper.js"
+],
+"Aluminium": [
+"app.js",
+"paper.js"
+],
+"RELIANCE.NS": [
+"app.js",
+"paper.js"
+],
+"TCS.NS": [
+"app.js",
+"paper.js"
+],
+"HDFCBANK.NS": [
+"app.js",
+"paper.js"
+],
+"INFY.NS": [
+"app.js",
+"paper.js"
+],
+"ICICIBANK.NS": [
+"app.js",
+"paper.js"
+],
+"SBIN.NS": [
+"app.js",
+"paper.js"
+],
+"ITC.NS": [
+"app.js"
+],
+"BHARTIARTL.NS": [
+"app.js"
+],
+"BTC-USD": [
+"app.js"
+],
+"ETH-USD": [
+"app.js"
+],
+"SOL-USD": [
+"app.js"
+],
+"XRP-USD": [
+"app.js"
+],
+"BNB-USD": [
+"app.js"
+],
+"DOGE-USD": [
+"app.js"
+],
+"INR=X": [
+"app.js",
+"more.js",
+"more2.js"
+],
+"EURUSD=X": [
+"app.js",
+"more.js"
+],
+"GBPUSD=X": [
+"app.js",
+"more.js"
+],
+"JPY=X": [
+"app.js",
+"more.js"
+],
+"EURINR=X": [
+"app.js",
+"more.js"
+],
+"AEDINR=X": [
+"app.js",
+"more.js"
+],
+"Popular:": [
+"app.js"
+],
+"Live prices appear in a few seconds.": [
+"app.js"
+],
+"Hi, welcome to StockPulse!": [
+"app.js"
+],
+"I’m your guide. In about a minute I’ll show you around. StockPulse watches prices for you and tells you the moment something important happens. It never buys or sells anything.": [
+"app.js"
+],
+"Pick your market": [
+"app.js"
+],
+"Switch between US stocks, Indian stocks (NSE/BSE, plus mutual funds), Crypto, and Commodities like gold, silver, copper and oil. Each keeps its own watchlist.": [
+"app.js"
+],
+"Add stocks to watch": [
+"app.js"
+],
+"Type a company name or ticker here. Or tap one of the popular picks below the list to start quickly.": [
+"app.js"
+],
+"Your watchlist": [
+"app.js"
+],
+"Live prices, today’s move and signals for every stock. Tap any stock to see its chart, set price alerts and write notes. Further down that panel, below the company facts, you’ll find similar stocks to compare it with.": [
+"app.js"
+],
+"New: heat map": [
+"app.js"
+],
+"Switch from List to Heat map to see your whole watchlist as coloured tiles: green is up, red is down, bigger moves are brighter. You can look at today or the past month.": [
+"app.js"
+],
+"Your portfolio": [
+"app.js"
+],
+"Track what you own and how much you’ve made or lost. New: tap \"Import from broker\" to bring in your holdings from a broker file (Zerodha, Groww and others) instead of typing them one by one.": [
+"app.js"
+],
+"Markets and IPOs": [
+"app.js"
+],
+"See which sectors are up or down, and upcoming IPOs in the US and India. Tap \"Remind me\" on an IPO and I’ll tell you when it opens.": [
+"app.js"
+],
+"A daily top 10 for each market, worked out by a formula from price trends and company numbers. It’s a starting point for your own research, not advice.": [
+"app.js"
+],
+"New: compare stocks": [
+"app.js"
+],
+"In Tools, open Compare to put up to 4 stocks side by side: returns over 1 month to 2 years, how bumpy the ride was, the biggest fall, and key company numbers.": [
+"app.js"
+],
+"Every alert lands here: price targets, big moves, earnings, news and new setups. Small alerts are bundled so you don’t get spammed.": [
+"app.js"
+],
+"Notifications are off for now": [
+"app.js"
+],
+"Alerts collect quietly on the Alerts page. When you want pop-ups or phone alerts, open Settings and choose \"Only important\" or \"Everything\".": [
+"app.js"
+],
+"Buy and sell with pretend money at real prices. New: replay a past crash or boom day by day, start a league with friends, use bracket orders with a target and a stop-loss, and turn on real-life costs like brokerage and taxes.": [
+"app.js"
+],
+"Ask me anything": [
+"app.js"
+],
+"Tap here any time to chat with me: how to use StockPulse, what RSI means, or the price of a stock.": [
+"app.js"
+],
+"You’re all set!": [
+"app.js"
+],
+"Start by adding a few stocks you care about. You can replay this tour from the Account page.": [
+"app.js"
+],
+"StockPulse guide": [
+"app.js"
+],
+"Skip tour": [
+"app.js"
+],
+"Ask the StockPulse guide": [
+"app.js"
+],
+"Ask me": [
+"app.js"
+],
+"Chat with the StockPulse guide": [
+"app.js"
+],
+"Close chat": [
+"app.js"
+],
+"Ask anything about StockPulse or a stock…": [
+"app.js",
+"coach.js"
+],
+"Send": [
+"app.js"
+],
+"Not financial advice. The guide never buys or sells for you.": [
+"app.js"
+],
+"! I can explain anything in StockPulse, look up prices, and help you set up alerts. What would you like to know?": [
+"app.js"
+],
+"Sorry, I couldn\\'t answer just now (": [
+"app.js"
+],
+"). Please try again.": [
+"app.js",
+"coach.js"
+],
+"You're using StockPulse as a guest. Save your account to keep your watchlist and alerts on any device.": [
+"app.js"
+],
+"Save my account": [
+"app.js"
+],
+"Save your account": [
+"app.js"
+],
+"Everything you've set up as a guest stays. You'll sign in with this email next time.": [
+"app.js"
+],
+"Save account": [
+"app.js",
+"pro.js"
+],
+"Account saved": [
+"app.js"
+],
+"Sign in with": [
+"app.js"
+],
+"next time.": [
+"app.js"
+],
+"Could not start a guest visit": [
+"app.js"
+],
+"Admin": [
+"app.js"
+],
+"Only you can open this page. Bookmark it: it isn't linked from the app.": [
+"app.js"
+],
+"Most-watched stocks": [
+"app.js"
+],
+"Health": [
+"app.js",
+"grow.js"
+],
+"Price feed": [
+"app.js"
+],
+"· checked": [
+"app.js"
+],
+"Last check": [
+"app.js"
+],
+"symbols in": [
+"app.js"
+],
+"Errors (last hour)": [
+"app.js"
+],
+"Database": [
+"app.js"
+],
+"Server up for": [
+"app.js"
+],
+"Earnings dates known": [
+"app.js"
+],
+"Recent sign-ins": [
+"app.js"
+],
+"newest first · updates every minute": [
+"app.js"
+],
+"When": [
+"app.js"
+],
+"Device": [
+"app.js"
+],
+"What": [
+"app.js"
+],
+"Accounts": [
+"app.js"
+],
+"Joined": [
+"app.js",
+"friends.js"
+],
+"Last sign-in": [
+"app.js"
+],
+"Stocks": [
+"app.js"
+],
+"Recent errors": [
+"app.js"
+],
+"Only you can open this page. Bookmark it: it isn't linked from the app. Updated": [
+"app.js"
+],
+"input:not([type=checkbox]):not([type=radio]), textarea": [
+"app.js"
+],
+"Open app": [
+"app.js"
+],
+"Status": [
+"app.js"
+],
+"This page is only for the site owner": [
+"app.js"
+],
+"Back to StockPulse": [
+"app.js"
+],
+"Market data comes from Yahoo Finance's public feed; some exchanges are delayed about 15 minutes. This page refreshes every 30 seconds.": [
+"app.js"
+],
+"/status": [
+"app.js"
+],
+"DOMContentLoaded": [
+"a11y.js",
+"app.js"
+],
+"/signup": [
+"app.js"
+],
+"/join/": [
+"app.js"
+],
+"Security": [
+"more.js"
+],
+"Weekly reports": [
+"more.js"
+],
+"Economic news": [
+"more.js"
+],
+"Practice trades": [
+"more.js"
+],
+"USD/INR": [
+"more.js"
+],
+"EUR/USD": [
+"more.js"
+],
+"GBP/USD": [
+"more.js"
+],
+"USD/JPY": [
+"more.js"
+],
+"EUR/INR": [
+"more.js"
+],
+"GBPINR=X": [
+"more.js"
+],
+"GBP/INR": [
+"more.js"
+],
+"AUDUSD=X": [
+"more.js"
+],
+"AUD/USD": [
+"more.js"
+],
+"CNY=X": [
+"more.js"
+],
+"USD/CNY": [
+"more.js"
+],
+"AED/INR": [
+"more.js"
+],
+"SGDINR=X": [
+"more.js"
+],
+"SGD/INR": [
+"more.js"
+],
+"CAD=X": [
+"more.js"
+],
+"USD/CAD": [
+"more.js"
+],
+"CHF=X": [
+"more.js"
+],
+"USD/CHF": [
+"more.js"
+],
+"suggest hidden": [
+"more.js"
+],
+"No matches": [
+"more.js",
+"paper.js"
+],
+"e.g. AAPL, TCS.NS, Bitcoin": [
+"more.js"
+],
+"Portfolio drop alert": [
+"more.js"
+],
+"Shares you actually own: what they're worth now and your profit or loss.": [
+"more.js"
+],
+"Add a holding": [
+"more.js"
+],
+"Stock, coin or fund": [
+"more.js"
+],
+"How many you own": [
+"more.js"
+],
+"Price you paid (each)": [
+"more.js"
+],
+"Date bought": [
+"more.js"
+],
+"(optional)": [
+"more.js",
+"more2.js"
+],
+"The date is used for the tax report. Bought the same stock on different dates? Add each purchase separately.": [
+"more.js"
+],
+"Holdings": [
+"money.js",
+"more.js"
+],
+"Warn me if my whole portfolio drops this much in one day (%)": [
+"more.js"
+],
+"An urgent alert. Set 0 to turn it off.": [
+"more.js"
+],
+"Prices update about every minute. Indian holdings are shown in ₹, everything else in $. Your holdings are private to your account.": [
+"more.js"
+],
+"Updated": [
+"more.js"
+],
+"Holding": [
+"money.js",
+"more.js"
+],
+"Owned": [
+"more.js"
+],
+"Paid": [
+"more.js",
+"paper.js"
+],
+"Price now": [
+"more.js",
+"more2.js"
+],
+"Worth": [
+"more.js",
+"more2.js"
+],
+"Gain / loss": [
+"more.js"
+],
+"Share of total": [
+"more.js"
+],
+"No holdings yet": [
+"more.js"
+],
+"Add the shares, coins or funds you own above, and StockPulse shows what they're worth and how much you've made or lost.": [
+"more.js"
+],
+"Don't own any yet?": [
+"more.js"
+],
+"Practise with pretend money": [
+"more.js"
+],
+"learn the basics": [
+"more.js"
+],
+"Remove this holding?": [
+"more.js"
+],
+"Average price paid": [
+"more.js"
+],
+"For the tax report: Indian shares held over 12 months (foreign shares, 24) count as long-term.": [
+"more.js"
+],
+"Record a sale": [
+"money.js",
+"more.js"
+],
+"Save": [
+"money.js",
+"more.js",
+"more2.js"
+],
+"button.primary": [
+"more.js"
+],
+"Holding added": [
+"more.js"
+],
+"Low P/E (under 15)": [
+"more.js"
+],
+"Oversold (RSI under 35)": [
+"more.js"
+],
+"Near 1-year high": [
+"more.js"
+],
+"Down 20%+ from high": [
+"more.js"
+],
+"Down 2%+ today": [
+"more.js"
+],
+"Up 2%+ today": [
+"more.js"
+],
+"Long-term uptrend": [
+"more.js"
+],
+"Pays 2%+ dividend": [
+"more.js"
+],
+"Find stocks, plan your investing, and learn the basics.": [
+"more.js"
+],
+"Stock finder": [
+"learn.js",
+"more.js",
+"paper.js"
+],
+"Weekly report": [
+"more.js"
+],
+"Putting your report together…": [
+"more.js"
+],
+"This report is also sent to you every Sunday morning (turn it off in": [
+"more.js"
+],
+"). It covers your watchlist, your portfolio, and what's coming up next week.": [
+"more.js"
+],
+"e.g. bank": [
+"more.js"
+],
+"Today at least (%)": [
+"more.js"
+],
+"P/E at most": [
+"more.js"
+],
+"RSI between": [
+"more.js"
+],
+"Name contains": [
+"more.js"
+],
+"stocks… (first time takes a few seconds)": [
+"more.js"
+],
+"P/E = price ÷ yearly profit per share (lower can mean cheaper, but check why). RSI under 30 means it fell fast recently; over 70 means it rose fast. \"From high\" is how far below its highest price of the past year it is. This is a filter, not advice.": [
+"more.js"
+],
+"The stock finder is busy": [
+"more.js"
+],
+"Our price provider is getting a lot of requests right now. Try again in a minute.": [
+"more.js"
+],
+"Try again": [
+"more.js",
+"more2.js",
+"paper.js"
+],
+"Analysts": [
+"more.js"
+],
+"Monthly SIP": [
+"more.js"
+],
+"Goal planner": [
+"more.js"
+],
+"One-time investment": [
+"more.js"
+],
+"Returns are never guaranteed. Indian equity funds have averaged roughly 10-14% a year over long periods and the US S&amp;P 500 roughly 10%, with big ups and downs along the way. Use these numbers to plan, not as a promise.": [
+"more.js"
+],
+"You put in": [
+"more.js"
+],
+"years you could have": [
+"more.js"
+],
+"Invest this much every month": [
+"more.js"
+],
+"to reach": [
+"more.js"
+],
+"Save as a goal and track it": [
+"more.js"
+],
+"years it could grow to": [
+"more.js"
+],
+"That's worth about": [
+"more.js"
+],
+"in today's money after inflation. Your money": [
+"more.js"
+],
+"× over.": [
+"more.js"
+],
+"Short lessons, about 3 minutes each, with a quick quiz at the end.": [
+"more.js"
+],
+"← All lessons": [
+"more.js"
+],
+"Ready to try it for real, without real money?": [
+"more.js"
+],
+"Open Practice trading": [
+"more.js"
+],
+"Quick quiz": [
+"more.js"
+],
+"Correct!": [
+"more.js"
+],
+"Not quite.": [
+"coach.js",
+"more.js"
+],
+"Lesson done:": [
+"more.js"
+],
+"Loading the calendar…": [
+"more.js"
+],
+"US and India": [
+"more.js"
+],
+"All big economies": [
+"more.js"
+],
+"Interest-rate decisions (the US Fed, India's RBI), inflation (CPI), jobs and growth (GDP) numbers can move the whole market. A reminder pings you an hour before. Times are in your local time.": [
+"more.js"
+],
+"We'll ping you an hour before.": [
+"more.js"
+],
+"US: company insiders": [
+"more.js"
+],
+"India: bulk &amp; block deals": [
+"more.js"
+],
+"Who": [
+"more.js",
+"more2.js"
+],
+"Did": [
+"more.js"
+],
+"Shares": [
+"more.js"
+],
+"Value": [
+"more.js"
+],
+"Date": [
+"more.js"
+],
+"You'll get an alert when this happens in a stock you watch (turn off in": [
+"more.js"
+],
+"What StockPulse members watch most in": [
+"more.js"
+],
+"Language": [
+"more.js"
+],
+"Telegram alerts": [
+"more.js"
+],
+"Reports and language": [
+"more.js"
+],
+"Language / भाषा": [
+"more.js"
+],
+"Simple English": [
+"more.js"
+],
+"swaps finance words for everyday ones (\"RSI\" becomes \"speed score\", \"oversold\" becomes \"fell fast\"). Hindi covers menus, buttons and headings.": [
+"more.js"
+],
+"English": [
+"more.js"
+],
+"Simple English (easier)": [
+"more.js"
+],
+"हिन्दी (Hindi)": [
+"more.js"
+],
+"Get alerts as Telegram messages: free, instant, and they arrive even when StockPulse is closed.": [
+"more.js"
+],
+"The site owner hasn't switched this on yet.": [
+"more.js"
+],
+"Connected to": [
+"more.js"
+],
+"Send a test": [
+"more.js"
+],
+"Disconnect": [
+"more.js"
+],
+"Tap": [
+"more.js"
+],
+"Connect Telegram": [
+"more.js"
+],
+"Start": [
+"more.js",
+"paper.js"
+],
+"in the chat with @": [
+"more.js"
+],
+"Done. Come back here and press refresh.": [
+"more.js"
+],
+"After tapping Start in Telegram,": [
+"more.js"
+],
+"refresh this section": [
+"more.js"
+],
+"Test sent to Telegram": [
+"more.js"
+],
+"Where you're signed in": [
+"more.js"
+],
+"Two-step sign-in": [
+"more.js"
+],
+"Download your data": [
+"more.js"
+],
+"Spreadsheet files (CSV) that open in Excel, Google Sheets or Numbers.": [
+"more.js"
+],
+"Every device signed in to your account. Don't recognise one? Sign it out, then change your password.": [
+"more.js"
+],
+"Device signed out": [
+"more.js"
+],
+"Save your guest account first, then you can turn this on.": [
+"more.js"
+],
+"On.": [
+"more.js"
+],
+"Signing in needs your password and a 6-digit code from your authenticator app.": [
+"more.js"
+],
+"backup codes left.": [
+"more.js"
+],
+"To turn off, enter your password": [
+"more.js"
+],
+"Turn off two-step sign-in": [
+"more.js"
+],
+"Two-step sign-in is off": [
+"more.js"
+],
+"Extra safety: even if someone learns your password, they can't sign in without the code on your phone. Use a free app like Google Authenticator or Microsoft Authenticator.": [
+"more.js"
+],
+"Turn on": [
+"more.js",
+"pro.js"
+],
+"Open your authenticator app and tap": [
+"more.js"
+],
+"Enter a setup key": [
+"more.js"
+],
+"Account name:": [
+"more.js"
+],
+"Copy key": [
+"more.js"
+],
+"Type the 6-digit code the app shows:": [
+"more.js"
+],
+"Confirm": [
+"more.js"
+],
+"Two-step sign-in is on": [
+"more.js"
+],
+"Save these backup codes somewhere safe (a note, a photo, paper). Each one works once if you lose your phone.": [
+"more.js"
+],
+"I saved them": [
+"more.js"
+],
+"Enter your code": [
+"more.js"
+],
+"Open your authenticator app and type the 6-digit code for StockPulse. Lost your phone? Use one of your backup codes.": [
+"more.js"
+],
+"Code": [
+"more.js"
+],
+"Back": [
+"more.js"
+],
+"backup codes left": [
+"more.js"
+],
+"Turn two-step sign-in off and on again in Account to get new ones.": [
+"more.js"
+],
+"Company facts are not available for this one.": [
+"more.js"
+],
+"Strong buy": [
+"about.html",
+"more.js",
+"more2.js"
+],
+"Buy": [
+"about.html",
+"more.js",
+"more2.js",
+"paper.js"
+],
+"Hold": [
+"more.js",
+"more2.js"
+],
+"Underperform": [
+"more.js",
+"more2.js"
+],
+"Sell": [
+"more.js",
+"more2.js",
+"paper.js"
+],
+"Analyst ratings are opinions and are often wrong. Use them as one input, not a decision.": [
+"more.js"
+],
+"Quick links": [
+"more.js"
+],
+"Jump to:": [
+"more.js"
+],
+"My portfolio": [
+"more.js"
+],
+"Economic calendar": [
+"more.js",
+"paper.js"
+],
+"SIP calculator": [
+"learn.js",
+"more.js",
+"paper.js"
+],
+"Learn the basics": [
+"more.js"
+],
+"Shortcuts": [
+"more.js"
+],
+"Pretend money, real prices": [
+"more.js"
+],
+"What your shares are worth": [
+"more.js"
+],
+"Set reminders": [
+"more.js"
+],
+"Rate decisions, inflation…": [
+"more.js"
+],
+"Filter by P/E, RSI, moves": [
+"more.js"
+],
+"Plan monthly investing": [
+"more.js"
+],
+"News feed": [
+"more.js"
+],
+"All news for your stocks": [
+"more.js"
+],
+"Mutual funds": [
+"more.js",
+"more2.js"
+],
+"Track your SIPs (India)": [
+"more.js"
+],
+"10 short lessons": [
+"more.js"
+],
+"Tap the": [
+"more.js"
+],
+"Share": [
+"more.js"
+],
+"button at the bottom of Safari": [
+"more.js"
+],
+"(square with an arrow)": [
+"more.js"
+],
+"Scroll down and tap": [
+"more.js"
+],
+"Add": [
+"more.js",
+"more2.js"
+],
+"menu at the top right of Chrome": [
+"more.js"
+],
+"Install app": [
+"more.js"
+],
+"Add to Home screen": [
+"more.js"
+],
+"In Chrome or Edge, click the": [
+"more.js"
+],
+"install icon": [
+"more.js"
+],
+"at the right end of the address bar": [
+"more.js"
+],
+"(a screen with a down arrow)": [
+"more.js"
+],
+"Or open the browser menu and choose": [
+"more.js"
+],
+"Install StockPulse": [
+"more.js"
+],
+"Free · no app store needed": [
+"more.js"
+],
+"Install the StockPulse app": [
+"more.js"
+],
+"Get it on your": [
+"more.js"
+],
+"in seconds. It opens like a normal app, loads faster, and can send alerts to your": [
+"more.js"
+],
+"even when it's closed.": [
+"more.js"
+],
+"Maybe later": [
+"more.js"
+],
+"StockPulse installed": [
+"more.js"
+],
+"Open it from your home screen or app list.": [
+"more.js"
+],
+"practice money": [
+"more.js"
+],
+"Want to try paper trading?": [
+"more.js"
+],
+"Buy and sell real stocks, crypto and gold with": [
+"more.js"
+],
+"pretend money": [
+"more.js"
+],
+"at real live prices. Learn how trading works without risking a rupee. It uses your StockPulse account, so you can start right away.": [
+"more.js"
+],
+"Yes, take me there": [
+"more.js"
+],
+"(world price in rupees, before Indian taxes and duty)": [
+"more2.js"
+],
+"IPO opens today": [
+"more2.js"
+],
+"IPO closes today: last day to apply": [
+"more2.js"
+],
+"lists on the market today": [
+"more2.js"
+],
+"reports results today. Prices can jump.": [
+"more2.js"
+],
+") at": [
+"more2.js"
+],
+"Hide until tomorrow": [
+"more2.js"
+],
+"Hide briefing until tomorrow": [
+"more2.js"
+],
+"Your briefing": [
+"more2.js"
+],
+"Briefing hidden until tomorrow": [
+"more2.js"
+],
+"New folder": [
+"more2.js"
+],
+"Nothing in \"": [
+"more2.js"
+],
+"\" for": [
+"more2.js"
+],
+"Open a stock and pick this folder, or": [
+"more2.js"
+],
+"choose stocks for it": [
+"more2.js"
+],
+"e.g. Long term": [
+"more2.js"
+],
+"Group your stocks, for example \"Long term\", \"Just watching\" or \"Tech\".": [
+"more2.js"
+],
+"Folder name": [
+"more2.js"
+],
+"Put these stocks in it": [
+"more2.js"
+],
+"Save folder": [
+"more2.js"
+],
+"input[type=checkbox]": [
+"more2.js"
+],
+"Quick alerts": [
+"more2.js"
+],
+"Tell me if it": [
+"more2.js"
+],
+"% from today's price": [
+"more2.js"
+],
+"Set": [
+"more2.js"
+],
+"Sold it? Tell me when it's back to": [
+"more2.js"
+],
+"Or pick an old price:": [
+"more2.js"
+],
+"Folder": [
+"more2.js"
+],
+"No folder": [
+"more2.js"
+],
+"New folder…": [
+"more2.js"
+],
+"Name the new folder (e.g. Long term)": [
+"more2.js"
+],
+"Moved to \"": [
+"more2.js"
+],
+"Removed from folder": [
+"more2.js"
+],
+"Delete one under Custom alert rules first.": [
+"more2.js"
+],
+"Alert set": [
+"more2.js"
+],
+"Waiting for a price": [
+"more2.js"
+],
+"Try again in a few seconds.": [
+"more2.js"
+],
+"Enter the price": [
+"more2.js"
+],
+"back to": [
+"more2.js"
+],
+", the price you picked": [
+"more2.js"
+],
+"% from": [
+"more2.js"
+],
+"1 week ago": [
+"more2.js"
+],
+"1 month ago": [
+"more2.js"
+],
+"3 months ago": [
+"more2.js"
+],
+"6 months ago": [
+"more2.js"
+],
+"1-year high": [
+"more2.js"
+],
+"1-year low": [
+"more2.js"
+],
+"Practice trade": [
+"more2.js"
+],
+"Pretend money, real price. Nothing real is bought.": [
+"more2.js"
+],
+"Open practice site": [
+"more2.js"
+],
+"You have": [
+"more2.js"
+],
+"practice cash": [
+"more2.js"
+],
+"Practice trade, not real money.": [
+"more2.js",
+"paper.js"
+],
+"Not placed": [
+"more2.js"
+],
+"Collecting the latest news…": [
+"more2.js"
+],
+"Bad": [
+"more2.js"
+],
+"Good / bad is a quick guess from words in the headline (like \"beats\", \"upgrade\" or \"plunges\"), not advice. Always read the story.": [
+"more2.js"
+],
+"Search Indian mutual funds, e.g. Parag Parikh Flexi Cap": [
+"more2.js"
+],
+"Add a fund": [
+"more2.js"
+],
+"Prices (NAV) come from AMFI via mfapi.in and update once a day, in the evening.": [
+"more2.js"
+],
+"My mutual funds": [
+"more2.js"
+],
+"\"Direct\" plans have lower fees than \"Regular\" ones. \"Growth\" means profits stay invested; \"IDCW\" pays them out. A SIP here is replayed on real past prices, buying on the same date each month, so you see what it's worth today.": [
+"more2.js"
+],
+"No funds found": [
+"more2.js"
+],
+"Loading the fund…": [
+"more2.js"
+],
+"I invest monthly (SIP)": [
+"more2.js"
+],
+"I own units": [
+"more2.js"
+],
+"Track this fund": [
+"more2.js"
+],
+"Fund added": [
+"more2.js"
+],
+"Stop tracking": [
+"more2.js"
+],
+"· NAV ₹": [
+"more2.js"
+],
+"No funds yet": [
+"more2.js"
+],
+"Search for a fund you invest in and add your SIP or units to see what it's worth today.": [
+"more2.js"
+],
+"Stop tracking this fund?": [
+"more2.js"
+],
+"name@example.com": [
+"more2.js"
+],
+"Change someone's practice money.": [
+"more2.js"
+],
+"Their email": [
+"more2.js"
+],
+"US ($)": [
+"more2.js"
+],
+"India (₹)": [
+"more2.js"
+],
+"What to do": [
+"more2.js"
+],
+"Set cash to": [
+"more2.js"
+],
+"Amount": [
+"friends.js",
+"more2.js"
+],
+"Keep it fair": [
+"more2.js"
+],
+"in the": [
+"more2.js",
+"paper.js"
+],
+"practice account of": [
+"more2.js"
+],
+"now has": [
+"more2.js"
+],
+"Starting money is": [
+"more2.js"
+],
+"Not changed": [
+"more2.js",
+"paper.js"
+],
+"e.g. Congrats on winning this week's challenge!": [
+"more2.js"
+],
+"Gift, take or reset practice money": [
+"more2.js"
+],
+"They’ll see a message from": [
+"more2.js"
+],
+"the founder": [
+"more2.js"
+],
+"(with your note) the next time they open Practice trading, and they get an alert.": [
+"more2.js"
+],
+"One person": [
+"more2.js"
+],
+"Top 10 on the leaderboard": [
+"more2.js"
+],
+"Everyone": [
+"more2.js"
+],
+"Gift money (add)": [
+"more2.js"
+],
+"Take money away": [
+"more2.js"
+],
+"Reset account to start": [
+"more2.js"
+],
+"Note to them": [
+"more2.js"
+],
+"(optional, up to 300 letters)": [
+"more2.js"
+],
+"Send gift": [
+"friends.js",
+"more2.js"
+],
+"Take money": [
+"more2.js"
+],
+"Reset account": [
+"more2.js"
+],
+"EVERYONE on StockPulse": [
+"more2.js"
+],
+"the top 10 on the leaderboard": [
+"more2.js"
+],
+"Enter an amount above zero": [
+"more2.js"
+],
+"of practice money to": [
+"more2.js"
+],
+"of practice money from": [
+"more2.js"
+],
+"practice account? Their holdings, orders and trade history in it are wiped and they go back to": [
+"more2.js"
+],
+"Done for": [
+"more2.js"
+],
+"Skipped some:": [
+"more2.js"
+],
+"They will all see your message.": [
+"more2.js"
+],
+"Gift sent to": [
+"more2.js"
+],
+"Money taken from": [
+"more2.js"
+],
+"’s account was reset": [
+"more2.js"
+],
+"They now have": [
+"more2.js"
+],
+"cash and will see your message.": [
+"more2.js"
+],
+"That didn’t work": [
+"more2.js"
+],
+"e.g. New: Friends leagues! Invite two friends and compete every week.": [
+"more2.js"
+],
+"Learn more": [
+"more2.js"
+],
+"Announcement for everyone": [
+"more2.js"
+],
+"Shows as a banner at the top of StockPulse and Practice trading until it ends or you clear it. Each person can close it.": [
+"more2.js"
+],
+"Message": [
+"about.html",
+"more2.js"
+],
+"(up to 280 letters, leave empty to clear)": [
+"more2.js"
+],
+"Style": [
+"more2.js"
+],
+"Good news (green)": [
+"more2.js"
+],
+"Warning (orange)": [
+"more2.js"
+],
+"Show on": [
+"more2.js"
+],
+"StockPulse and Practice trading": [
+"more2.js"
+],
+"StockPulse only": [
+"more2.js"
+],
+"Practice trading only": [
+"more2.js"
+],
+"Show for": [
+"more2.js"
+],
+"Until I clear it": [
+"more2.js"
+],
+"1 day": [
+"more2.js",
+"social.js"
+],
+"3 days": [
+"more2.js"
+],
+"1 week": [
+"more2.js"
+],
+"2 weeks": [
+"more2.js"
+],
+"30 days": [
+"more2.js",
+"social.js"
+],
+"Link": [
+"more2.js"
+],
+"Button text": [
+"more2.js"
+],
+"Post announcement": [
+"more2.js"
+],
+"Preview": [
+"more2.js"
+],
+"everyone on StockPulse": [
+"more2.js"
+],
+"everyone on Practice trading": [
+"more2.js"
+],
+"Clear the current announcement?": [
+"more2.js"
+],
+"Show this message to": [
+"more2.js"
+],
+"Announcement posted": [
+"more2.js"
+],
+"Announcement cleared": [
+"more2.js"
+],
+"No announcement showing.": [
+"more2.js"
+],
+"on StockPulse only": [
+"more2.js"
+],
+"on Practice trading only": [
+"more2.js"
+],
+"on StockPulse and Practice trading": [
+"more2.js"
+],
+", until": [
+"more2.js"
+],
+", until you clear it": [
+"more2.js"
+],
+"Showing now": [
+"more2.js"
+],
+"Clear it": [
+"more2.js"
+],
+"Recent gifts, takes and resets": [
+"more2.js"
+],
+"people ·": [
+"more2.js"
+],
+"trades ·": [
+"more2.js"
+],
+"traded this week": [
+"more2.js"
+],
+"holdings ·": [
+"more2.js"
+],
+"Person": [
+"more2.js"
+],
+"US account ($10,000 start)": [
+"more2.js"
+],
+"India account (₹1,00,000 start)": [
+"more2.js"
+],
+"Badges": [
+"more2.js"
+],
+"Last trade": [
+"more2.js"
+],
+"Nobody has made a practice trade yet.": [
+"more2.js"
+],
+"· today": [
+"more2.js"
+],
+"Last trades": [
+"more2.js"
+],
+"Low risk": [
+"more2.js"
+],
+"Medium risk": [
+"more2.js"
+],
+"High risk": [
+"more2.js"
+],
+"Watch": [
+"more2.js"
+],
+"Top picks cover stocks, crypto and commodities. Switch market above.": [
+"more2.js"
+],
+"No buy ratings in": [
+"more2.js"
+],
+"right now": [
+"more2.js"
+],
+"None of the": [
+"more2.js"
+],
+"checked reach 5 out of 10, so there's nothing to rate until things improve. Checked": [
+"more2.js"
+],
+"Checking a year of prices, trends, risk and recent news for every stock. This takes a minute or two the first time.": [
+"more2.js"
+],
+"How ratings work": [
+"more2.js"
+],
+"Automated rating, not personal advice.": [
+"more2.js"
+],
+"Ratings come from a fixed formula applied to past prices, trends, risk and headlines, the same for everyone. They can be wrong and any stock can fall, so check the risk score and invest only what you can afford to lose. StockPulse isn't a SEBI-registered adviser.": [
+"more2.js"
+],
+"How buy ratings work": [
+"more2.js"
+],
+"Every hour while the market is open, StockPulse re-checks every big stock in the market against the same rules, using the latest prices and headlines, and gives each a score out of 10:": [
+"more2.js"
+],
+"Trend (up to 3 points):": [
+"more2.js"
+],
+"is the price above its 50- and 200-day averages?": [
+"more2.js"
+],
+"Growth (up to 2.5):": [
+"more2.js"
+],
+"how much it rose over 6 months and a year.": [
+"more2.js"
+],
+"Steadiness (up to 1.5):": [
+"more2.js"
+],
+"growth compared with how much the price swings.": [
+"more2.js"
+],
+"Entry point (±1):": [
+"more2.js"
+],
+"a calm dip in an uptrend scores higher; a very fast rise scores lower.": [
+"more2.js"
+],
+"News (±1):": [
+"more2.js"
+],
+"positive vs negative recent headlines.": [
+"more2.js"
+],
+"Extras:": [
+"more2.js"
+],
+"analysts' average view (+0.5), very high P/E or losses (−0.5), very jumpy or big recent falls (down to −1.5).": [
+"more2.js"
+],
+"Rating:": [
+"more2.js"
+],
+"8.5 or more with a risk of 6 or less ·": [
+"more2.js"
+],
+"6.5 or more ·": [
+"more2.js"
+],
+"5 to 6.4. Stocks below 5 aren't listed.": [
+"more2.js"
+],
+"Risk (1–10)": [
+"more2.js"
+],
+"comes from how much the price swung and how far it fell from a peak over the past year. 1–3 is low, 4–6 medium, 7–10 high. A Strong buy with high risk can still swing a lot.": [
+"more2.js"
+],
+"It's a formula, not a person, and it can't see the future or your situation. Automated rating, not personal advice.": [
+"more2.js"
+],
+"market is closed": [
+"more2.js"
+],
+", so prices and patterns won't change until it opens. Patterns use daily closing prices, so they mostly change once a day.": [
+"more2.js"
+],
+"Buy ratings": [
+"about.html",
+"more2.js"
+],
+"Today's buy signals": [
+"more2.js"
+],
+"The stocks StockPulse rates as a buy right now, scored out of 10 every hour. Automated rating, not personal advice.": [
+"more2.js"
+],
+"Loading the story…": [
+"more2.js"
+],
+"Read the full story": [
+"more2.js"
+],
+"This publisher doesn't let other sites show their stories, so tap below to read it on their website.": [
+"more2.js"
+],
+"a.newsrow, #news a": [
+"more2.js"
+],
+"Watchlist view": [
+"more2.js"
+],
+"Heat map": [
+"more2.js"
+],
+"· average": [
+"more2.js"
+],
+"The stronger the colour, the bigger the move. Tap a tile for the chart and details.": [
+"more2.js"
+],
+"US big tech": [
+"more2.js"
+],
+"AAPL,MSFT,GOOGL,AMZN": [
+"more2.js"
+],
+"Indian IT": [
+"more2.js"
+],
+"TCS.NS,INFY.NS,WIPRO.NS,HCLTECH.NS": [
+"more2.js"
+],
+"Indian banks": [
+"more2.js"
+],
+"HDFCBANK.NS,ICICIBANK.NS,SBIN.NS,KOTAKBANK.NS": [
+"more2.js"
+],
+"Chip makers": [
+"more2.js"
+],
+"NVDA,AMD,INTC,AVGO": [
+"more2.js"
+],
+"Crypto": [
+"more2.js"
+],
+"BTC-USD,ETH-USD,SOL-USD": [
+"more2.js"
+],
+"Gold vs stocks vs Bitcoin": [
+"more2.js"
+],
+"GC=F,SPY,BTC-USD": [
+"more2.js"
+],
+"Pick 2 to 4 stocks, coins or funds and see their returns, how bumpy the ride was, and the company numbers next to each other.": [
+"more2.js"
+],
+"Try:": [
+"more2.js"
+],
+"Pick at least 2 to compare.": [
+"more2.js"
+],
+"Comparing… (first time can take a few seconds)": [
+"more2.js"
+],
+"Couldn't compare": [
+"more2.js"
+],
+"Returns": [
+"more2.js"
+],
+"6 months": [
+"more2.js"
+],
+"1 year": [
+"more2.js"
+],
+"2 years": [
+"more2.js"
+],
+"Risk": [
+"more2.js"
+],
+"How much it swings (per year)": [
+"more2.js"
+],
+"Volatility: how much the price jumps around. Lower means a calmer ride.": [
+"more2.js"
+],
+"Worst fall in the past year": [
+"more2.js"
+],
+"The biggest drop from a high point to a later low.": [
+"more2.js"
+],
+"Beta": [
+"more2.js"
+],
+"Over 1 means it usually moves more than the whole market.": [
+"more2.js"
+],
+"Company numbers": [
+"more2.js"
+],
+"Company size": [
+"more2.js"
+],
+"Price ÷ yearly profit per share. Lower can mean cheaper, but check why.": [
+"more2.js"
+],
+"Revenue growth": [
+"more2.js"
+],
+"Sales compared with a year ago.": [
+"more2.js"
+],
+"Profit margin": [
+"more2.js"
+],
+"How much of each sale is profit.": [
+"more2.js"
+],
+"Return on equity": [
+"more2.js"
+],
+"Profit made from shareholders\\' money.": [
+"more2.js"
+],
+"Debt to equity": [
+"more2.js"
+],
+"How much it borrows compared with what it owns. Lower is safer.": [
+"more2.js"
+],
+"Analysts say": [
+"more2.js"
+],
+"Analysts\\' average target": [
+"more2.js"
+],
+"from now": [
+"more2.js"
+],
+"Analysts are often wrong. Treat as one opinion.": [
+"more2.js"
+],
+"Sector": [
+"more2.js"
+],
+"Past year, everyone starting at 100": [
+"more2.js"
+],
+"Calmest ride:": [
+"more2.js"
+],
+"(swings about": [
+"more2.js"
+],
+"% a year)": [
+"more2.js"
+],
+"Highlighted = best in that row. Past returns don't tell you what happens next, and the numbers come from Yahoo Finance, so a few can be missing or out of date. This is information, not advice.": [
+"more2.js"
+],
+"12px \"IBM Plex Mono\", monospace": [
+"more2.js"
+],
+"Similar stocks": [
+"more2.js"
+],
+"Compare them": [
+"more2.js"
+],
+"Not available right now.": [
+"more2.js"
+],
+"Import from broker": [
+"more2.js"
+],
+"Import from your broker": [
+"more2.js"
+],
+"Download your holdings from your broker as a CSV file and choose it below. The file is read on this device; only each stock, how many you own and the average price you paid are saved. Nothing is connected to your broker account.": [
+"more2.js"
+],
+"Where do I find the file?": [
+"more2.js"
+],
+"Zerodha:": [
+"more2.js"
+],
+"in Console, open Portfolio → Holdings and use the download option (CSV).": [
+"more2.js"
+],
+"Groww:": [
+"more2.js"
+],
+"open your stock holdings and download the holdings report. If it's an Excel file, open it and choose Save As → CSV.": [
+"more2.js"
+],
+"Upstox, Angel One, ICICI Direct, Kotak and others:": [
+"more2.js"
+],
+"look for Holdings → Download or Export.": [
+"more2.js"
+],
+"US brokers (Robinhood, Schwab, Fidelity, Vanguard…):": [
+"more2.js"
+],
+"export your positions as CSV.": [
+"more2.js"
+],
+"Your own spreadsheet works too: columns called": [
+"more2.js"
+],
+"Symbol": [
+"more2.js"
+],
+"Quantity": [
+"more2.js",
+"paper.js"
+],
+"Average price": [
+"more2.js"
+],
+"Where are these shares listed?": [
+"more2.js"
+],
+"India (NSE / BSE)": [
+"more2.js"
+],
+"US, crypto and everything else": [
+"more2.js"
+],
+"Holdings file (.csv)": [
+"more2.js"
+],
+"Replace the holdings I already have here": [
+"more2.js"
+],
+"Import": [
+"more2.js"
+],
+"That\\'s an Excel file. Open it in Excel or Google Sheets, choose Save As / Download → CSV, then pick the CSV here.": [
+"more2.js"
+],
+"That file is too big. Holdings files are usually small; check you picked the right one.": [
+"more2.js"
+],
+"Couldn't find the holdings in this file. It needs a header row with the stock name or symbol and the quantity, like": [
+"more2.js"
+],
+"Symbol, Quantity, Average price": [
+"more2.js"
+],
+"Found": [
+"more2.js"
+],
+"using the columns": [
+"more2.js"
+],
+"Replace your": [
+"more2.js"
+],
+"current holdings with the ones in this file?": [
+"more2.js"
+],
+"Importing… (checking each stock)": [
+"more2.js"
+],
+"couldn't be imported": [
+"more2.js"
+],
+"Add these by hand with the \"Add a holding\" form. For Indian stocks, the NSE symbol (like TCS or HDFCBANK) works best.": [
+"more2.js"
+],
+"Import failed": [
+"more2.js"
+],
+"From the founder": [
+"more2.js",
+"paper.js"
+],
+"Our price source is slow right now, so prices may be a few minutes old. They update again as soon as it answers.": [
+"more2.js"
+],
+"Prices delayed": [
+"more2.js"
+],
+"Money word of the day": [
+"more2.js"
+],
+"Quiet from": [
+"more2.js"
+],
+"Quiet until": [
+"more2.js"
+],
+"Quiet hours": [
+"more2.js"
+],
+"No pop-ups or phone alerts during these hours, except important ones (your price targets, rules and big drops). Everything still saves to your Alerts page.": [
+"more2.js"
+],
+"In 1 hour": [
+"more2.js"
+],
+"In 3 hours": [
+"more2.js"
+],
+"Tomorrow at 9 AM": [
+"more2.js"
+],
+"Next week": [
+"more2.js",
+"paper.js"
+],
+"Remind me later": [
+"more2.js"
+],
+"We’ll send this alert again as a reminder.": [
+"more2.js"
+],
+"Could not set reminder": [
+"more2.js"
+],
+"Play the price history and see when your alerts went off": [
+"more2.js"
+],
+"History player": [
+"more2.js"
+],
+"Profit": [
+"more2.js"
+],
+"% margin": [
+"more2.js"
+],
+"Keeps a healthy share of each sale as profit": [
+"more2.js"
+],
+"Makes a thin profit": [
+"more2.js"
+],
+"Losing money right now": [
+"more2.js"
+],
+"Not known": [
+"more2.js"
+],
+"Growth": [
+"more2.js"
+],
+"% sales": [
+"more2.js"
+],
+"Sales growing fast": [
+"more2.js"
+],
+"Sales growing slowly": [
+"more2.js"
+],
+"Sales shrinking": [
+"more2.js"
+],
+"Debt": [
+"more2.js"
+],
+"× its equity": [
+"more2.js"
+],
+"Borrows little": [
+"more2.js"
+],
+"Some debt": [
+"more2.js"
+],
+"Lots of debt": [
+"more2.js"
+],
+"Price vs profit": [
+"more2.js"
+],
+"Price looks reasonable for its profit": [
+"more2.js"
+],
+"Priced for growth": [
+"more2.js"
+],
+"Expensive, or no profit": [
+"more2.js"
+],
+"Uses shareholders’ money well": [
+"more2.js"
+],
+"Average use of money": [
+"more2.js"
+],
+"Health check": [
+"more2.js"
+],
+"Green is a good sign, orange is so-so, red is a warning. A quick guide from the company’s latest numbers, not advice.": [
+"more2.js"
+],
+"Biggest companies in this sector": [
+"more2.js"
+],
+"Move through time": [
+"more2.js"
+],
+"price history": [
+"more2.js"
+],
+"Watch how the price moved, day by day. Dots show when StockPulse sent you an alert about it.": [
+"more2.js"
+],
+"From": [
+"more2.js"
+],
+"1 year ago": [
+"more2.js"
+],
+"2 years ago": [
+"more2.js"
+],
+"5 years ago": [
+"more2.js"
+],
+"The start": [
+"more2.js"
+],
+"Speed": [
+"more2.js"
+],
+"Slow": [
+"more2.js"
+],
+"Fast": [
+"more2.js"
+],
+"No history available": [
+"more2.js"
+],
+"Play": [
+"more2.js"
+],
+"Pause": [
+"more2.js"
+],
+"Loading earnings dates…": [
+"more2.js"
+],
+"When companies report their results in the next 10 days. Prices often jump on these days.": [
+"more2.js"
+],
+"Shows the biggest companies in this market plus everything on your watchlist. Dates come from Yahoo Finance; “estimated” dates aren’t confirmed by the company yet.": [
+"more2.js"
+],
+"US dollar": [
+"more2.js"
+],
+"Indian rupee": [
+"more2.js"
+],
+"Euro": [
+"more2.js"
+],
+"British pound": [
+"more2.js"
+],
+"Japanese yen": [
+"more2.js"
+],
+"UAE dirham": [
+"more2.js"
+],
+"Singapore dollar": [
+"more2.js"
+],
+"Australian dollar": [
+"more2.js"
+],
+"Canadian dollar": [
+"more2.js"
+],
+"Swiss franc": [
+"more2.js"
+],
+"Chinese yuan": [
+"more2.js"
+],
+"Swap": [
+"more2.js"
+],
+"Swap currencies": [
+"more2.js"
+],
+"Convert money at today’s exchange rate. Handy for seeing what a US stock costs in rupees.": [
+"more2.js"
+],
+"Into": [
+"more2.js"
+],
+"Rates from Yahoo Finance, delayed a few minutes. Banks and card companies add their own fee on top.": [
+"more2.js"
+],
+"Rate not available right now": [
+"more2.js"
+],
+"Goals": [
+"money.js"
+],
+"Dividends": [
+"money.js"
+],
+"Tax (India)": [
+"money.js"
+],
+"/goals": [
+"money.js"
+],
+"/dividends": [
+"money.js"
+],
+"/tax": [
+"money.js"
+],
+"How am I doing?": [
+"money.js"
+],
+"How is my portfolio doing?": [
+"money.js"
+],
+"Weakest holding?": [
+"money.js"
+],
+"Which of my holdings is doing worst?": [
+"money.js"
+],
+"Too concentrated?": [
+"money.js"
+],
+"Is my portfolio too concentrated?": [
+"money.js"
+],
+"Tax if I sold today?": [
+"money.js"
+],
+"How much tax would I pay if I sold my holdings today?": [
+"money.js"
+],
+"Next dividends?": [
+"money.js"
+],
+"When are my next dividends?": [
+"money.js"
+],
+"On track for my goals?": [
+"money.js"
+],
+"Am I on track for my goals?": [
+"money.js"
+],
+"Portfolio sections": [
+"money.js"
+],
+"Ask about it": [
+"money.js"
+],
+"Prices update": [
+"money.js"
+],
+"Reached": [
+"money.js"
+],
+"Ahead of plan": [
+"grow.js",
+"money.js"
+],
+"On track": [
+"grow.js",
+"money.js"
+],
+"Behind plan": [
+"grow.js",
+"money.js"
+],
+"Just started": [
+"grow.js",
+"money.js"
+],
+"Date passed": [
+"money.js"
+],
+"You've done it. Raise the target or set your next goal.": [
+"money.js"
+],
+"The date has passed. Edit the goal to pick a new one.": [
+"money.js"
+],
+"Put away": [
+"money.js"
+],
+"a month for": [
+"money.js"
+],
+"to get there.": [
+"money.js"
+],
+"· expecting": [
+"money.js"
+],
+"% a year": [
+"money.js",
+"paper.js"
+],
+"Update amount saved": [
+"money.js"
+],
+"Edit": [
+"money.js"
+],
+"Delete": [
+"money.js"
+],
+"New car": [
+"money.js"
+],
+"Home down payment": [
+"money.js"
+],
+"Emergency fund": [
+"money.js"
+],
+"Your goals": [
+"money.js"
+],
+"Saving for something? See how much to put away each month and how you're doing.": [
+"money.js"
+],
+"New goal": [
+"money.js"
+],
+"Delete this goal?": [
+"money.js"
+],
+"Saved so far": [
+"money.js"
+],
+"e.g. New car, Home down payment": [
+"money.js"
+],
+"What it's for": [
+"money.js"
+],
+"Amount you need": [
+"money.js"
+],
+"Currency": [
+"money.js"
+],
+"₹ Rupees": [
+"money.js"
+],
+"$ Dollars": [
+"money.js"
+],
+"Reach it by": [
+"money.js"
+],
+"Saved so far, outside your portfolio": [
+"money.js"
+],
+"Count my portfolio towards this goal": [
+"money.js"
+],
+"(nothing in this currency yet)": [
+"money.js"
+],
+"Goal saved": [
+"money.js"
+],
+"Goal created": [
+"money.js"
+],
+"See it on Portfolio → Goals.": [
+"money.js"
+],
+"No shares yet": [
+"money.js"
+],
+"Add the US or Indian shares you own on the Holdings tab and this shows when their dividends are due and roughly how much you'll get.": [
+"money.js"
+],
+"a share ×": [
+"money.js"
+],
+"Expected in the next 12 months": [
+"money.js"
+],
+"Before tax, if payouts stay the same": [
+"money.js"
+],
+"Paid to you in the past year": [
+"money.js"
+],
+"Estimate, from the dates you bought": [
+"money.js"
+],
+"Shares that pay dividends": [
+"money.js"
+],
+"The": [
+"learn.js",
+"money.js"
+],
+"ex-dividend date": [
+"learn.js",
+"money.js"
+],
+"is the cut-off: own the shares before that day to get paid. “Expected” dates and amounts repeat last year's pattern; “Announced” ones come from the company via Yahoo Finance. Companies can change or skip a dividend, and tax may be taken off before you're paid.": [
+"money.js"
+],
+"Qty": [
+"money.js",
+"paper.js"
+],
+"Type": [
+"money.js"
+],
+"Gain or loss": [
+"money.js"
+],
+"Tax rate": [
+"money.js"
+],
+"Indian shares, short-term (20%)": [
+"money.js"
+],
+"Indian shares, long-term (12.5% above ₹1.25 lakh)": [
+"money.js"
+],
+"Foreign shares, short-term (your slab,": [
+"money.js"
+],
+"Foreign shares, long-term (12.5%)": [
+"money.js"
+],
+"Crypto (30%)": [
+"money.js"
+],
+"Tax report · FY": [
+"money.js"
+],
+"Tax on sales this year": [
+"money.js"
+],
+"since 1 Apr": [
+"money.js"
+],
+"Extra if you sold everything today": [
+"money.js"
+],
+"Tax-free long-term gains left": [
+"money.js"
+],
+"Of ₹1,25,000 a year on Indian shares": [
+"money.js"
+],
+"An estimate to help you plan, not tax advice.": [
+"money.js"
+],
+"Indian shares held over 12 months are long-term: 12.5% on gains above ₹1.25 lakh a year, otherwise 20%. Foreign shares like US stocks are long-term after 24 months (12.5%); before that the gain is added to your income at your slab rate. Crypto is taxed at 30% and its losses can't reduce other gains. Plus 4% cess. Dollar amounts use the USD/INR rate at the end of the month before each date": [
+"money.js"
+],
+"Undo this sale? The shares go back into your holdings.": [
+"money.js"
+],
+"Nothing to sell yet": [
+"money.js"
+],
+"Add what you own on the Holdings tab first.": [
+"money.js"
+],
+"Which holding did you sell?": [
+"money.js"
+],
+"Record a sale:": [
+"money.js"
+],
+"For your tax report. StockPulse doesn't sell anything for you; this updates what you own.": [
+"money.js"
+],
+"How many you sold (you have": [
+"money.js"
+],
+"Price you sold at, each (": [
+"money.js"
+],
+"Date sold": [
+"money.js"
+],
+"Save sale": [
+"money.js"
+],
+"Sale saved": [
+"money.js"
+],
+"It counts in your tax report on Portfolio → Tax (India).": [
+"money.js"
+],
+"from the contact form on the About page": [
+"pro.js"
+],
+"Backups and email": [
+"pro.js"
+],
+"keep a copy of everything, and check email works": [
+"pro.js"
+],
+"Owner activity": [
+"pro.js"
+],
+"every change made from this page": [
+"pro.js"
+],
+"waiting for a reply": [
+"pro.js"
+],
+"When someone uses the contact form, it shows up here and you get an alert.": [
+"pro.js"
+],
+"Last backup:": [
+"pro.js"
+],
+"No backup made yet.": [
+"pro.js"
+],
+"Backups": [
+"pro.js"
+],
+"alerts saved.": [
+"pro.js"
+],
+"Download full backup": [
+"pro.js"
+],
+"Email me one now": [
+"pro.js"
+],
+"Restore from a backup": [
+"pro.js"
+],
+"Send me a test email": [
+"pro.js"
+],
+"Backup emailed": [
+"pro.js"
+],
+"sent to your email.": [
+"pro.js"
+],
+"Could not email the backup": [
+"pro.js"
+],
+"Test email sent": [
+"pro.js"
+],
+"Check the inbox of": [
+"pro.js"
+],
+"(and the spam folder).": [
+"pro.js"
+],
+"Email did not send": [
+"pro.js"
+],
+"This": [
+"pro.js"
+],
+"replaces everything": [
+"pro.js"
+],
+"on the site with what's in the backup file: accounts, watchlists, alerts and practice accounts. Changes made after the backup was taken are lost. Everyone is signed out.": [
+"pro.js"
+],
+"If the backup came by email it has no passwords in it, so people sign in again with “Forgot password”.": [
+"pro.js"
+],
+"Type RESTORE to confirm": [
+"pro.js"
+],
+"Restore now": [
+"pro.js"
+],
+"Restoring…": [
+"pro.js"
+],
+"Restored": [
+"pro.js"
+],
+"accounts were restored from the backup made": [
+"pro.js"
+],
+"Reload": [
+"pro.js"
+],
+"Restore failed": [
+"pro.js"
+],
+"Nothing yet. Suspensions, switches, announcements, gifts, backups and restores will be listed here.": [
+"pro.js"
+],
+"· from Yahoo Finance · may be up to 15 minutes late ·": [
+"pro.js"
+],
+"About our data": [
+"pro.js"
+],
+"Add stocks": [
+"pro.js"
+],
+"Set an alert": [
+"pro.js"
+],
+"Try it": [
+"pro.js"
+],
+"Find friends": [
+"pro.js"
+],
+"Steps done": [
+"pro.js"
+],
+"Get started with StockPulse": [
+"pro.js"
+],
+"Hide": [
+"pro.js"
+],
+"Checklist hidden": [
+"pro.js"
+],
+"Everything on it is still in the menu.": [
+"pro.js"
+],
+"Discussion": [
+"social.js"
+],
+"Comments are other users’ opinions, not advice. Posts with links, phone numbers or “guaranteed profit” claims are blocked to keep out scams.": [
+"social.js"
+],
+"Not posted": [
+"social.js"
+],
+"Delete this comment?": [
+"social.js"
+],
+"Report this comment to the site owner? It is hidden after 3 reports.": [
+"social.js"
+],
+"Thanks, reported": [
+"social.js"
+],
+"last 60 days": [
+"social.js"
+],
+"turn parts of StockPulse off and on for everyone": [
+"social.js"
+],
+"thead tr": [
+"social.js"
+],
+"tbody tr[data-uid]": [
+"social.js"
+],
+"Suspend this account": [
+"social.js"
+],
+"→ today": [
+"social.js"
+],
+"Turn off “": [
+"social.js"
+],
+"” for everyone?": [
+"social.js"
+],
+"Switched on": [
+"social.js"
+],
+"Switched off": [
+"social.js"
+],
+"Everyone sees the change within a minute.": [
+"social.js"
+],
+"e.g. Posting spam in discussions": [
+"social.js"
+],
+"They're signed out straight away and can't sign in until the suspension ends. Their data is kept.": [
+"social.js"
+],
+"For how long": [
+"social.js"
+],
+"7 days": [
+"social.js"
+],
+"For good (until you lift it)": [
+"social.js"
+],
+"Reason (they'll see this)": [
+"social.js"
+],
+"Suspend": [
+"social.js"
+],
+"is suspended": [
+"social.js"
+],
+"Suspended accounts": [
+"social.js"
+],
+"Suspension lifted": [
+"social.js"
+],
+"You’re offline. Showing what was saved on this device; prices aren’t updating. It reconnects by itself.": [
+"paper.js",
+"social.js"
+],
+"What is this chart telling me, in plain words?": [
+"coach.js"
+],
+"What this chart says": [
+"coach.js"
+],
+"Reading the chart…": [
+"coach.js"
+],
+"Today in 3 lines": [
+"coach.js"
+],
+"Answer language": [
+"coach.js"
+],
+"Ask by voice": [
+"coach.js"
+],
+"Listening… speak now": [
+"coach.js"
+],
+"Microphone blocked": [
+"coach.js"
+],
+"Allow the microphone for this site in your browser to ask by voice.": [
+"coach.js"
+],
+"\\n\\n(हिंदी जवाब AI सहायक चालू होने पर मिलेंगे। अभी जवाब अंग्रेज़ी में है। Hindi answers start once the AI helper is switched on.)": [
+"coach.js"
+],
+"Sorry, I couldn’t answer just now (": [
+"coach.js"
+],
+"Read aloud": [
+"coach.js"
+],
+"Read this answer aloud": [
+"coach.js"
+],
+"Mutual funds and ETFs": [
+"coach.js"
+],
+"Let a fund pick for you": [
+"coach.js"
+],
+"mutual fund": [
+"coach.js"
+],
+"pools money from lots of people and a manager invests it in many shares or bonds. You own units of the fund, not the shares directly.": [
+"coach.js"
+],
+"An": [
+"coach.js",
+"learn.js",
+"paper.js"
+],
+"index fund": [
+"coach.js",
+"learn.js"
+],
+"just copies an index like NIFTY 50 or the S&amp;P 500. No star manager, so fees are low, and over long periods most actively managed funds fail to beat it.": [
+"coach.js"
+],
+"(exchange-traded fund) is a fund that trades on the stock exchange like a share, so its price moves all day. SPY and NIFTYBEES are examples.": [
+"coach.js"
+],
+"Watch the": [
+"coach.js"
+],
+"expense ratio": [
+"coach.js"
+],
+": the yearly fee. 0.1% vs 1.5% sounds small, but over 20 years it can eat a big part of your gains.": [
+"coach.js"
+],
+"Track funds you own in": [
+"coach.js"
+],
+"Tools → Mutual funds": [
+"coach.js"
+],
+"An index fund…": [
+"coach.js"
+],
+"copies an index like NIFTY 50": [
+"coach.js"
+],
+"guarantees profit": [
+"coach.js"
+],
+"only holds one company": [
+"coach.js"
+],
+"It simply holds what the index holds.": [
+"coach.js"
+],
+"Fund A charges 0.1% a year, fund B 1.5%. Same holdings. Which is better for you?": [
+"coach.js"
+],
+"No difference": [
+"coach.js"
+],
+"Order types": [
+"coach.js",
+"paper.js"
+],
+"Market, limit, stop-loss and trailing stop": [
+"coach.js"
+],
+"market order": [
+"coach.js"
+],
+"buys or sells right now at whatever the current price is.": [
+"coach.js"
+],
+"limit order": [
+"coach.js"
+],
+"sets the worst price you’ll accept: “buy only if it drops to ₹500”. It may never fill if the price doesn’t get there.": [
+"coach.js"
+],
+"stop-loss order": [
+"coach.js"
+],
+"sells automatically if the price falls to a level you set, to cap a loss.": [
+"coach.js"
+],
+"trailing stop": [
+"coach.js"
+],
+"is a stop-loss that moves up as the price rises, e.g. always 10% below the highest price since you bought. It protects profits without you watching all day.": [
+"coach.js"
+],
+"Try all four in": [
+"coach.js"
+],
+"You want to buy only if the price falls to ₹480. Which order?": [
+"coach.js"
+],
+"Limit": [
+"coach.js",
+"paper.js"
+],
+"Trailing stop": [
+"coach.js",
+"paper.js"
+],
+"A limit order waits for your price.": [
+"coach.js"
+],
+"A 10% trailing stop on a share that rose from ₹100 to ₹150 would sell at about…": [
+"coach.js"
+],
+"10% below the highest price (₹150) is ₹135.": [
+"coach.js"
+],
+"Short selling": [
+"coach.js"
+],
+"Betting that a price will fall": [
+"coach.js"
+],
+"Shorting": [
+"coach.js",
+"paper.js"
+],
+"means selling a share you don’t own (borrowed from your broker), hoping to buy it back cheaper later. The difference is your profit.": [
+"coach.js"
+],
+"Example: you short at ₹200 and buy back (“cover”) at ₹150. You make ₹50 a share. If it rises to ₹260 instead, you lose ₹60.": [
+"coach.js"
+],
+"The danger: a price can only fall to zero, but it can rise without limit. So a short’s possible loss has": [
+"coach.js"
+],
+"no ceiling": [
+"coach.js"
+],
+"Brokers make you keep extra cash aside (margin) while you’re short. Beginners usually avoid it. You can try it safely in": [
+"coach.js"
+],
+"You short at ₹300 and cover at ₹240. You…": [
+"coach.js"
+],
+"make ₹60 a share": [
+"coach.js"
+],
+"lose ₹60 a share": [
+"coach.js"
+],
+"break even": [
+"coach.js"
+],
+"Sold high, bought back low: 300 − 240 = 60.": [
+"coach.js"
+],
+"Why is shorting riskier than buying?": [
+"coach.js"
+],
+"Losses can be unlimited": [
+"coach.js"
+],
+"It has higher fees": [
+"coach.js"
+],
+"It is illegal": [
+"coach.js"
+],
+"A price can keep rising forever, so the loss has no cap.": [
+"coach.js"
+],
+"Results day and the news": [
+"coach.js"
+],
+"Why prices jump on earnings": [
+"coach.js"
+],
+"Every quarter companies publish": [
+"coach.js"
+],
+"(earnings): sales, profit, and what they expect next.": [
+"coach.js"
+],
+"The price moves on how results compare to": [
+"coach.js"
+],
+"what people expected": [
+"coach.js"
+],
+", not on whether profit went up. A company can report record profit and still fall if analysts hoped for more.": [
+"coach.js"
+],
+"Big news (a new product, a lawsuit, a government rule) works the same way. By the time it’s in the headlines, the price has often already moved.": [
+"coach.js"
+],
+"See who reports this week on": [
+"coach.js"
+],
+"Markets → Earnings": [
+"coach.js"
+],
+"Profit rose 20%, but experts expected 30%. The price will most likely…": [
+"coach.js"
+],
+"not move": [
+"coach.js"
+],
+"It missed expectations, which is what the price reacts to.": [
+"coach.js"
+],
+"When big news hits the headlines, the price has often…": [
+"coach.js"
+],
+"already moved": [
+"coach.js"
+],
+"not reacted yet": [
+"coach.js"
+],
+"stopped trading": [
+"coach.js"
+],
+"Markets react within seconds.": [
+"coach.js"
+],
+"Beginner": [
+"coach.js"
+],
+"The basics of shares and funds": [
+"coach.js"
+],
+"Intermediate": [
+"coach.js"
+],
+"Reading charts and prices": [
+"coach.js"
+],
+"Advanced": [
+"coach.js"
+],
+"Risk, shorting and the news": [
+"coach.js"
+],
+"The WhatsApp tip": [
+"coach.js"
+],
+"Ravi gets a message in a stock group: “XYZ will double this week, buy now!” He has never heard of XYZ. He puts half his savings in within ten minutes.": [
+"coach.js"
+],
+"He should have waited for the price to drop first": [
+"coach.js"
+],
+"He acted on an unknown tip without checking anything, and bet too much on one stock": [
+"coach.js"
+],
+"He should have bought a bit more": [
+"coach.js"
+],
+"Tips promising quick doubles are often “pump and dump” scams. Never put a big part of your savings into one stock you haven’t looked into.": [
+"coach.js"
+],
+"Doubling down": [
+"coach.js"
+],
+"Meera bought a share at ₹500. It fell to ₹350, then ₹250. Each time she bought more “to lower her average”, without checking why it was falling. It’s now 60% of her money.": [
+"coach.js"
+],
+"She should have sold everything at ₹500": [
+"coach.js"
+],
+"She kept adding to a falling stock without a reason and let it grow too big": [
+"coach.js"
+],
+"Nothing, averaging down always works": [
+"coach.js"
+],
+"Buying more of a loser can work, but only if the reason you bought still holds. Letting one stock become most of your money is the real danger.": [
+"coach.js"
+],
+"The panic sale": [
+"coach.js"
+],
+"The market drops 8% in a week on scary news. Aman sells all his index funds, which he’d planned to hold for 15 years. Two months later the market is back above where it was.": [
+"coach.js"
+],
+"He sold long-term investments in a short-term panic": [
+"coach.js"
+],
+"He should have bought single stocks instead": [
+"coach.js"
+],
+"Index funds are always a mistake": [
+"coach.js"
+],
+"Drops like this happen often. If your plan is 15 years, a bad week usually shouldn’t change it. Selling in a panic locks in the loss.": [
+"coach.js"
+],
+"No exit plan": [
+"coach.js"
+],
+"Priya buys a share for a quick trade, planning to sell if it falls 5%. It falls 5%, then 10%, then 25%. She keeps thinking “it’ll come back”.": [
+"coach.js"
+],
+"She picked the wrong stock": [
+"coach.js"
+],
+"She didn’t stick to her own exit plan (a stop-loss would have done it for her)": [
+"coach.js"
+],
+"She should never trade": [
+"coach.js"
+],
+"A plan only helps if you follow it. A stop-loss order sells automatically, so emotions can’t get in the way.": [
+"coach.js"
+],
+"Chasing the rocket": [
+"coach.js"
+],
+"A coin has gone up 300% in a month and everyone is talking about it. Karan buys at the top because he doesn’t want to miss out. It falls 50% the next month.": [
+"coach.js"
+],
+"He bought only because the price had already shot up and everyone was excited (FOMO)": [
+"coach.js"
+],
+"He should have bought a different coin": [
+"coach.js"
+],
+"He should have bought with borrowed money": [
+"coach.js"
+],
+"By the time everyone is talking about something, much of the rise has usually happened. Fear of missing out is one of the most expensive feelings in investing.": [
+"coach.js"
+],
+"Death by a thousand trades": [
+"coach.js"
+],
+"Sam trades 30 times a day, buying and selling the same few stocks for tiny gains. At the end of the month his trades made ₹2,000, but he paid ₹3,500 in brokerage and taxes.": [
+"coach.js"
+],
+"He picked bad stocks": [
+"coach.js"
+],
+"His costs were bigger than his gains because he traded far too often": [
+"coach.js"
+],
+"He should trade 60 times a day": [
+"coach.js"
+],
+"Every trade has costs. Very frequent trading needs big wins just to break even.": [
+"coach.js"
+],
+"Borrowed money": [
+"coach.js"
+],
+"Neha takes a personal loan at 14% interest to buy shares because “the market always goes up”. The market goes sideways for a year.": [
+"coach.js"
+],
+"She invested borrowed money at a high interest rate": [
+"coach.js"
+],
+"She should have picked better shares": [
+"coach.js"
+],
+"She should have borrowed more": [
+"coach.js"
+],
+"Shares can go nowhere or fall for years, while the loan interest is certain. Only invest money you won’t need and didn’t borrow.": [
+"coach.js"
+],
+"All in on one company": [
+"coach.js"
+],
+"Vikram works at a big company and puts all his savings into its shares. He also gets his salary from it. The company has a bad year: the shares halve and there are layoffs.": [
+"coach.js"
+],
+"Nothing, he knows the company well": [
+"coach.js"
+],
+"His savings and his job depended on the same company": [
+"coach.js"
+],
+"He should have sold his house too": [
+"coach.js"
+],
+"If one company is both your job and your savings, a single bad year hits you twice. Spread your money out.": [
+"coach.js"
+],
+"· lesson": [
+"coach.js"
+],
+"level complete!": [
+"coach.js"
+],
+"Your certificate is ready on the Learn page.": [
+"coach.js"
+],
+"Short lessons, about 3 minutes each, with a quick quiz. Finish a level to unlock the next one and earn a certificate.": [
+"coach.js"
+],
+"lessons done": [
+"coach.js"
+],
+"Spot the mistake": [
+"coach.js"
+],
+"Real-life money stories. Can you spot what went wrong?": [
+"coach.js"
+],
+"Spot the mistake ·": [
+"coach.js"
+],
+"What went wrong?": [
+"coach.js"
+],
+"Spot on!": [
+"coach.js"
+],
+"StockPulse investing course": [
+"coach.js"
+],
+"Your name": [
+"about.html",
+"coach.js"
+],
+"Your certificate": [
+"coach.js"
+],
+"Name on the certificate": [
+"coach.js"
+],
+"700 30px system-ui, sans-serif": [
+"coach.js"
+],
+"STOCKPULSE LEARN": [
+"coach.js"
+],
+"700 64px Georgia, serif": [
+"coach.js"
+],
+"Certificate of completion": [
+"coach.js"
+],
+"28px system-ui, sans-serif": [
+"coach.js"
+],
+"This certifies that": [
+"coach.js"
+],
+"italic 700": [
+"coach.js"
+],
+"px Georgia, serif": [
+"coach.js"
+],
+"30px system-ui, sans-serif": [
+"coach.js"
+],
+"has completed the": [
+"coach.js"
+],
+"24px system-ui, sans-serif": [
+"coach.js"
+],
+"px system-ui, sans-serif": [
+"coach.js"
+],
+"16px system-ui, sans-serif": [
+"coach.js"
+],
+"For learning only. This is not a professional qualification.": [
+"coach.js"
+],
+"image/png": [
+"coach.js",
+"paper.js"
+],
+"What is a share?": [
+"learn.js"
+],
+"Owning a small piece of a company": [
+"learn.js"
+],
+"(or stock) is a tiny piece of ownership in a company. If a company is split into 1,000 shares and you own 10, you own 1% of it.": [
+"learn.js"
+],
+"Companies sell shares to raise money to grow. After that, people buy and sell those shares with each other on a": [
+"learn.js"
+],
+"stock exchange": [
+"learn.js"
+],
+": NSE and BSE in India, NYSE and Nasdaq in the US.": [
+"learn.js"
+],
+"moves because buyers and sellers keep changing their minds about what the company is worth. Good results, news, interest rates and even mood all push it up or down.": [
+"learn.js"
+],
+"You make money in two ways: the price rises and you sell for more than you paid, or the company pays you a": [
+"learn.js"
+],
+"(a share of its profit).": [
+"learn.js"
+],
+"If you own shares of a company, you…": [
+"learn.js"
+],
+"lent it money": [
+"learn.js"
+],
+"own a small part of it": [
+"learn.js"
+],
+"work for it": [
+"learn.js"
+],
+"A share is part-ownership.": [
+"learn.js"
+],
+"Where are shares bought and sold?": [
+"learn.js"
+],
+"A bank": [
+"learn.js"
+],
+"A stock exchange": [
+"learn.js"
+],
+"The tax office": [
+"learn.js"
+],
+"Exchanges like NSE, BSE, NYSE and Nasdaq match buyers and sellers.": [
+"learn.js"
+],
+"Indexes: NIFTY, SENSEX, S&P 500": [
+"learn.js"
+],
+"One number for the whole market": [
+"learn.js"
+],
+"tracks a group of big companies together, so you can see how \"the market\" is doing in one number.": [
+"learn.js"
+],
+"NIFTY 50": [
+"learn.js"
+],
+": India's 50 largest companies on the NSE.": [
+"learn.js"
+],
+": 30 big companies on the BSE.": [
+"learn.js"
+],
+"S&amp;P 500": [
+"learn.js"
+],
+": 500 large US companies.": [
+"learn.js"
+],
+"Nasdaq 100": [
+"learn.js"
+],
+": big US tech-heavy companies.": [
+"learn.js"
+],
+"When the news says \"the market fell 1%\", it usually means one of these.": [
+"learn.js"
+],
+"You can buy a whole index in one go with an": [
+"learn.js"
+],
+"(like SPY in the US or a NIFTY 50 index fund in India). That's one of the simplest ways to invest. See how the market's sectors are doing on the": [
+"learn.js"
+],
+"Markets page": [
+"learn.js"
+],
+"NIFTY 50 tracks…": [
+"learn.js"
+],
+"50 big Indian companies": [
+"learn.js"
+],
+"the price of gold": [
+"learn.js"
+],
+"the 50 newest companies": [
+"learn.js"
+],
+"It's India's top 50 companies on the NSE.": [
+"learn.js"
+],
+"An easy way to own a whole index is…": [
+"learn.js"
+],
+"an index fund or ETF": [
+"learn.js"
+],
+"buying one share": [
+"learn.js"
+],
+"a savings account": [
+"learn.js"
+],
+"Index funds and ETFs hold every company in the index for you.": [
+"learn.js"
+],
+"P/E: is a share cheap or expensive?": [
+"learn.js"
+],
+"The most common price check": [
+"learn.js"
+],
+"means price ÷ earnings. It's the share price divided by the company's yearly profit per share.": [
+"learn.js"
+],
+"Example: a share costs ₹200 and the company earned ₹10 of profit per share last year. P/E = 200 ÷ 10 =": [
+"learn.js"
+],
+"low P/E": [
+"learn.js"
+],
+"can mean it's cheap, or that people expect profits to fall. A": [
+"learn.js"
+],
+"high P/E": [
+"learn.js"
+],
+"can mean it's pricey, or that people expect fast growth.": [
+"learn.js"
+],
+"Compare P/E with similar companies in the same industry. A bank and a tech company normally have very different P/Es.": [
+"learn.js"
+],
+"Try it: the": [
+"learn.js"
+],
+"can show only stocks with a P/E under 15, and each stock's panel lists its P/E under Company facts.": [
+"learn.js"
+],
+"Price ₹300, profit per share ₹15. What is the P/E?": [
+"learn.js"
+],
+"A low P/E always means a good deal.": [
+"learn.js"
+],
+"True": [
+"learn.js"
+],
+"False": [
+"learn.js"
+],
+"Sometimes it is low because profits are expected to drop.": [
+"learn.js"
+],
+"Reading a price chart": [
+"learn.js"
+],
+"Lines, candles and moving averages": [
+"learn.js"
+],
+"line chart": [
+"learn.js"
+],
+"joins the closing price of each day. Up and to the right = rising.": [
+"learn.js"
+],
+"shows one day: the thick body is where it opened and closed (green if it closed higher), and the thin wicks show the day's highest and lowest prices.": [
+"learn.js"
+],
+"moving average": [
+"learn.js"
+],
+"smooths the line out. The 50-day average shows the medium-term trend and the 200-day the long-term trend. Price above its 200-day average usually means a long-term uptrend.": [
+"learn.js"
+],
+"Golden cross": [
+"learn.js"
+],
+": the 50-day crosses above the 200-day (often seen as a good sign).": [
+"learn.js"
+],
+"Death cross": [
+"learn.js"
+],
+": the opposite.": [
+"learn.js"
+],
+"Open any stock on your": [
+"learn.js"
+],
+"to see its chart with these lines switched on.": [
+"learn.js"
+],
+"A green candle means the price…": [
+"learn.js"
+],
+"closed higher than it opened": [
+"learn.js"
+],
+"closed lower than it opened": [
+"learn.js"
+],
+"did not trade": [
+"learn.js"
+],
+"Green = closed above the open.": [
+"learn.js"
+],
+"Price is above its 200-day average. This usually suggests…": [
+"learn.js"
+],
+"a long-term uptrend": [
+"learn.js"
+],
+"the company is bankrupt": [
+"learn.js"
+],
+"nothing at all": [
+"learn.js"
+],
+"The 200-day average is a common long-term trend line.": [
+"learn.js"
+],
+"RSI: did it move too fast?": [
+"learn.js"
+],
+"Oversold and overbought": [
+"learn.js"
+],
+"(Relative Strength Index) is a score from 0 to 100 that shows how fast a price moved over the last 14 days.": [
+"learn.js"
+],
+"Under 30 = oversold": [
+"learn.js"
+],
+": it fell a lot, quickly. Sometimes it bounces back.": [
+"learn.js"
+],
+"Over 70 = overbought": [
+"learn.js"
+],
+": it rose a lot, quickly. Sometimes it cools off.": [
+"learn.js"
+],
+"RSI is a warning light, not a buy or sell button. Strong stocks can stay \"overbought\" for months, and falling ones can stay \"oversold\".": [
+"learn.js"
+],
+"Find oversold stocks right now with the": [
+"learn.js"
+],
+"'s \"Oversold\" button.": [
+"learn.js"
+],
+"RSI of 25 means the stock…": [
+"learn.js"
+],
+"rose fast": [
+"learn.js"
+],
+"fell fast": [
+"learn.js"
+],
+"is cheap for sure": [
+"learn.js"
+],
+"Under 30 = it dropped quickly (oversold).": [
+"learn.js"
+],
+"RSI over 70 means you should sell right away.": [
+"learn.js"
+],
+"It is only a sign of a fast rise. Strong stocks can stay above 70 a long time.": [
+"learn.js"
+],
+"IPOs": [
+"learn.js",
+"paper.js"
+],
+"When a company first sells shares": [
+"learn.js"
+],
+"(Initial Public Offering) is when a company sells shares to the public for the first time and lists on the exchange.": [
+"learn.js"
+],
+"In India you": [
+"learn.js"
+],
+"during the IPO window (usually 3 days) through your broker or UPI. If more people apply than there are shares (it's \"oversubscribed\"), shares are given out by lottery.": [
+"learn.js"
+],
+"listing day": [
+"learn.js"
+],
+"is when it starts trading. The price can jump or fall a lot that day.": [
+"learn.js"
+],
+"SME IPOs": [
+"learn.js"
+],
+"are for small companies. They're riskier and need bigger minimum amounts.": [
+"learn.js"
+],
+"See what's coming and set reminders on the": [
+"learn.js"
+],
+"page.": [
+"learn.js"
+],
+"An IPO is…": [
+"learn.js"
+],
+"a company selling shares to the public for the first time": [
+"learn.js"
+],
+"a type of tax": [
+"learn.js"
+],
+"a dividend": [
+"learn.js"
+],
+"IPO = first public sale of shares.": [
+"learn.js"
+],
+"If an IPO is 50× oversubscribed…": [
+"learn.js"
+],
+"everyone gets all they asked for": [
+"learn.js"
+],
+"many applicants get nothing": [
+"learn.js"
+],
+"it is cancelled": [
+"learn.js"
+],
+"Demand is 50 times supply, so allotment works like a lottery.": [
+"learn.js"
+],
+"SIPs and compounding": [
+"learn.js"
+],
+"Small amounts, every month": [
+"learn.js"
+],
+"(Systematic Investment Plan) invests a fixed amount every month, often into a mutual fund. ₹5,000 a month is a common start.": [
+"learn.js"
+],
+"Compounding": [
+"learn.js"
+],
+": your gains start earning gains of their own. ₹5,000 a month for 20 years at 12% a year grows to about ₹50 lakh, though you only put in ₹12 lakh.": [
+"learn.js"
+],
+"Investing every month also means you buy more units when prices are low and fewer when high (": [
+"learn.js"
+],
+"rupee cost averaging": [
+"learn.js"
+],
+"The biggest helper is": [
+"learn.js"
+],
+"Compounding means…": [
+"learn.js"
+],
+"your gains also earn gains": [
+"learn.js"
+],
+"paying fees twice": [
+"learn.js"
+],
+"investing only once": [
+"learn.js"
+],
+"Growth on top of growth.": [
+"learn.js"
+],
+"What helps compounding the most?": [
+"learn.js"
+],
+"Time": [
+"learn.js"
+],
+"Checking prices hourly": [
+"learn.js"
+],
+"Luck": [
+"learn.js"
+],
+"The longer money stays invested, the more compounding works.": [
+"learn.js"
+],
+"Don't put all your eggs in one basket": [
+"learn.js"
+],
+"Diversification": [
+"learn.js"
+],
+"means spreading your money across many companies, industries and even types of investment (shares, bonds, gold).": [
+"learn.js"
+],
+"If you own one stock and it falls 50%, you lose half. If it's 1 of 20 stocks, that same fall costs you about 2.5%.": [
+"learn.js"
+],
+"Index funds give you instant diversification. The Portfolio page shows how much of your money is in each holding, so you can spot when one is too big. Add yours on the": [
+"learn.js"
+],
+"Portfolio page": [
+"learn.js"
+],
+"You own 20 equal stocks and one halves. Your total falls about…": [
+"learn.js"
+],
+"1/20 of your money × 50% = 2.5%.": [
+"learn.js"
+],
+"Risk, stop-losses and emotions": [
+"learn.js"
+],
+"Protecting your money": [
+"learn.js"
+],
+"Every investment can lose money. Only invest money you won't need for a few years, and keep an emergency fund in the bank first.": [
+"learn.js"
+],
+"is a price at which you decide to sell to cap a loss, e.g. 8% below what you paid. You can practise with one in": [
+"learn.js"
+],
+", or set a stop-loss alert on any stock in your": [
+"learn.js"
+],
+"The biggest risk is often": [
+"learn.js"
+],
+": buying because everyone is excited, or panic-selling in a crash. A plan written down beforehand (your Journal) helps.": [
+"learn.js"
+],
+"Be careful with tips on WhatsApp, Telegram or social media promising sure profits. Those are often scams.": [
+"learn.js"
+],
+"A stop-loss is…": [
+"learn.js"
+],
+"a price where you sell to limit a loss": [
+"learn.js"
+],
+"a guaranteed profit": [
+"learn.js"
+],
+"a type of IPO": [
+"learn.js"
+],
+"It caps how much you can lose on one trade.": [
+"learn.js"
+],
+"A stranger on Telegram promises 10% a week. This is most likely…": [
+"learn.js"
+],
+"a great deal": [
+"learn.js"
+],
+"a scam": [
+"learn.js"
+],
+"Guaranteed big returns are a classic scam sign.": [
+"learn.js"
+],
+"Dividends, splits and bonuses": [
+"learn.js"
+],
+"When companies share profit": [
+"learn.js"
+],
+"is cash a company pays shareholders out of its profit, e.g. ₹10 per share.": [
+"learn.js"
+],
+"= yearly dividend ÷ price. ₹10 on a ₹500 share = 2%.": [
+"learn.js"
+],
+"To get it, you must own the share before the": [
+"learn.js"
+],
+"(e.g. 1 share becomes 2) or a": [
+"learn.js"
+],
+"issue gives you more shares at a lower price each. Your total value doesn't change.": [
+"learn.js"
+],
+"Turn on dividend alerts in": [
+"learn.js"
+],
+"₹20 yearly dividend on a ₹1,000 share. What is the yield?": [
+"learn.js"
+],
+"After a 1-for-2 split you have more shares and your total value…": [
+"learn.js"
+],
+"stays the same": [
+"learn.js"
+],
+"A split just cuts the same value into more pieces.": [
+"learn.js"
+],
+"This week": [
+"friends.js",
+"paper.js"
+],
+"This month": [
+"friends.js",
+"paper.js"
+],
+"This year": [
+"friends.js"
+],
+"All time": [
+"friends.js",
+"paper.js"
+],
+"Send practice gifts and compete with friends in leagues. Pretend money only.": [
+"friends.js"
+],
+"Send practice gifts and compete with friends. Pretend money only. Also on": [
+"friends.js"
+],
+"My friends": [
+"friends.js"
+],
+"Couldn't load": [
+"friends.js"
+],
+"Join the friends league with code": [
+"friends.js"
+],
+"You joined the league": [
+"friends.js"
+],
+"Your practice returns now count on its leaderboard.": [
+"friends.js"
+],
+"Claimed": [
+"friends.js"
+],
+"Sent back": [
+"friends.js"
+],
+"League closed": [
+"friends.js"
+],
+"Adding…": [
+"friends.js"
+],
+"Joining…": [
+"friends.js"
+],
+"Nothing here yet": [
+"friends.js"
+],
+"Gifts and league invites from friends show up here.": [
+"friends.js"
+],
+"Add a friend": [
+"friends.js"
+],
+"New league": [
+"friends.js"
+],
+"League code": [
+"friends.js"
+],
+"Got a league code?": [
+"friends.js"
+],
+"Join a friend's league with the code they sent you.": [
+"friends.js"
+],
+"Join": [
+"friends.js"
+],
+"No leagues yet": [
+"friends.js"
+],
+"Make a league and invite at least": [
+"friends.js"
+],
+"friends. Whoever grows their practice money the most wins the week, month and year.": [
+"friends.js"
+],
+"Last week": [
+"friends.js"
+],
+"Last month": [
+"friends.js"
+],
+"Last year": [
+"friends.js"
+],
+"Leave": [
+"friends.js"
+],
+"Gained": [
+"friends.js",
+"home.html"
+],
+"Return": [
+"friends.js",
+"home.html"
+],
+"(friends can join with it under Leagues).": [
+"friends.js"
+],
+"6 letters or numbers": [
+"friends.js"
+],
+"Your friend code": [
+"friends.js"
+],
+"Share this code. When a friend enters it, you're both added.": [
+"friends.js"
+],
+"Copy code": [
+"friends.js"
+],
+"Friend not on StockPulse yet? Send them your invite link. When they sign up, you're friends straight away.": [
+"friends.js"
+],
+"Their friend code": [
+"friends.js"
+],
+"· you have": [
+"friends.js"
+],
+"Happy birthday!": [
+"friends.js"
+],
+"Send a gift to": [
+"friends.js"
+],
+"Practice money only. It leaves your practice account now and waits in their inbox until they claim it. If they send it back, you get it back.": [
+"friends.js"
+],
+"Note (optional)": [
+"friends.js"
+],
+"Up to": [
+"friends.js"
+],
+"per gift": [
+"friends.js"
+],
+"e.g. Office traders": [
+"friends.js"
+],
+"Needs at least": [
+"friends.js"
+],
+"people (you plus": [
+"friends.js"
+],
+"friends). Everyone is ranked by how much their practice money grew this week, month, year and all time.": [
+"friends.js"
+],
+"League name": [
+"friends.js"
+],
+"Main account": [
+"friends.js"
+],
+"US $ practice account": [
+"friends.js"
+],
+"India ₹ practice account": [
+"friends.js"
+],
+"Invite friends": [
+"friends.js"
+],
+"Make league": [
+"friends.js"
+],
+"Invite to": [
+"friends.js"
+],
+"They'll get an invite in their Friends inbox.": [
+"friends.js"
+],
+"Send invites": [
+"friends.js"
+],
+"Or send a link, even to people who aren't on StockPulse yet. It makes you friends and puts them in this league.": [
+"friends.js"
+],
+"Remove this friend?": [
+"friends.js"
+],
+"Leave this league?": [
+"friends.js"
+],
+"Friend code copied": [
+"friends.js"
+],
+"Friend added": [
+"friends.js"
+],
+"Invite link": [
+"friends.js"
+],
+"Copy link": [
+"friends.js"
+],
+"WhatsApp": [
+"friends.js"
+],
+"Invite link copied": [
+"friends.js"
+],
+"Paste it in a message to your friend.": [
+"friends.js"
+],
+"Press Ctrl+C to copy the link": [
+"friends.js"
+],
+"invited you": [
+"friends.js"
+],
+"and you'll be friends straight away.": [
+"friends.js"
+],
+"That's your own invite link": [
+"friends.js"
+],
+"Send it to a friend so they can join you.": [
+"friends.js"
+],
+"You and": [
+"friends.js"
+],
+"are now friends.": [
+"friends.js"
+],
+"are already friends.": [
+"friends.js"
+],
+"You're in the league": [
+"friends.js"
+],
+"Invite opened": [
+"friends.js"
+],
+"Bronze": [
+"friends.js"
+],
+"less than a day": [
+"friends.js"
+],
+"Past winners": [
+"friends.js"
+],
+"Your trophy cabinet is empty": [
+"friends.js"
+],
+"Finish in the top 3 of a league for a week, a month (a season) or a year to win gold, silver or bronze. League results are worked out every Monday morning and at the start of each month.": [
+"friends.js"
+],
+"Your trophies": [
+"friends.js"
+],
+"Portfolio today": [
+"grow.js"
+],
+"Add what you own": [
+"grow.js"
+],
+"See your profit or loss every day": [
+"grow.js"
+],
+"Next payout": [
+"grow.js"
+],
+"Market open": [
+"grow.js"
+],
+"Market closed": [
+"grow.js"
+],
+"Close the summary": [
+"grow.js"
+],
+"Your day at a glance": [
+"grow.js"
+],
+"Period": [
+"grow.js"
+],
+"Sign-up funnel": [
+"grow.js"
+],
+"Where visitors came from": [
+"grow.js"
+],
+"By the week people joined": [
+"grow.js"
+],
+"Week of": [
+"grow.js"
+],
+"Visitors": [
+"grow.js"
+],
+"Tried it": [
+"grow.js"
+],
+"Added a stock": [
+"grow.js"
+],
+"Came back": [
+"grow.js"
+],
+"days · visitors counted since": [
+"grow.js"
+],
+", without cookies": [
+"grow.js"
+],
+"days · visitor counting starts with the next visit": [
+"grow.js"
+],
+"Android app link": [
+"grow.js"
+],
+"Checking…": [
+"grow.js"
+],
+"Not set up yet (see PLAY-STORE.md)": [
+"grow.js"
+],
+"/.well-known/assetlinks.json": [
+"grow.js"
+],
+"Set up for": [
+"grow.js"
+],
+"Example practice account": [
+"paper.js"
+],
+"Paper": [
+"paper.js"
+],
+"Make your first trade before you risk your first rupee.": [
+"paper.js"
+],
+"You get": [
+"paper.js"
+],
+"for US stocks, crypto and commodities and": [
+"paper.js"
+],
+"for Indian stocks, at today's real prices. If it goes wrong, press reset.": [
+"paper.js"
+],
+"Buy 5 Infosys shares and watch what a 3% drop really feels like.": [
+"paper.js"
+],
+"Set a stop-loss at −8% and see it sell for you.": [
+"paper.js"
+],
+"Write down why you bought, then check a month later if you were right.": [
+"paper.js"
+],
+"Practice account": [
+"paper.js"
+],
+"Since you started": [
+"paper.js"
+],
+"NIFTY 50 over the same time: +1.9%": [
+"paper.js"
+],
+"You're ahead": [
+"paper.js"
+],
+"Dashboard": [
+"paper.js"
+],
+"Trade": [
+"paper.js"
+],
+"Options": [
+"paper.js"
+],
+"Orders": [
+"paper.js"
+],
+"Challenges": [
+"paper.js"
+],
+"Replay": [
+"paper.js"
+],
+"Report": [
+"paper.js"
+],
+"History": [
+"paper.js"
+],
+"Help": [
+"paper.js"
+],
+"Practice money": [
+"paper.js"
+],
+"StockPulse alerts": [
+"paper.js"
+],
+"join/": [
+"paper.js"
+],
+"Loading your practice account…": [
+"paper.js"
+],
+"Your practice account": [
+"paper.js"
+],
+"Pretend money, real prices. Started": [
+"paper.js"
+],
+"Total value": [
+"paper.js"
+],
+") all time": [
+"paper.js"
+],
+"Cash to spend": [
+"paper.js"
+],
+"Invested": [
+"paper.js"
+],
+"Highest ever": [
+"paper.js"
+],
+"Closed trades": [
+"paper.js"
+],
+"won ·": [
+"paper.js"
+],
+"Account value over time": [
+"paper.js"
+],
+"What you own": [
+"paper.js"
+],
+"Practice only. Nothing here is real money and no real orders are placed. Prices refresh every 30 seconds.": [
+"paper.js"
+],
+"Order cancelled": [
+"paper.js"
+],
+"Highest": [
+"paper.js"
+],
+"You": [
+"home.html",
+"paper.js"
+],
+"since you started": [
+"paper.js"
+],
+"Sell all": [
+"paper.js"
+],
+"for about": [
+"paper.js"
+],
+"holdings in this account for about": [
+"paper.js"
+],
+"? Waiting sell orders for them are cancelled too.": [
+"paper.js"
+],
+"Could not sell": [
+"paper.js"
+],
+"600 12px \"IBM Plex Mono\", monospace": [
+"paper.js"
+],
+"Search: Apple, Reliance, Bitcoin, Gold…": [
+"paper.js"
+],
+"Bet that the price will fall": [
+"paper.js"
+],
+"Buy back shares you shorted": [
+"paper.js"
+],
+"e.g. Results were strong and the price dipped": [
+"paper.js"
+],
+"Search for anything: US or Indian stocks (add .NS for NSE, e.g. TCS.NS), crypto like Bitcoin, or commodities like gold.": [
+"paper.js"
+],
+"Short": [
+"paper.js"
+],
+"Cover": [
+"paper.js"
+],
+"Order type": [
+"paper.js"
+],
+"Market: buy or sell now at the current price": [
+"paper.js"
+],
+"Limit: only at a price I choose": [
+"paper.js"
+],
+"Stop-loss: sell if the price falls to…": [
+"paper.js"
+],
+"Trailing stop: sell if it falls a % from its highest price": [
+"paper.js"
+],
+"Bracket: buy now, with a target and a stop-loss": [
+"paper.js"
+],
+"Take profit at": [
+"paper.js"
+],
+"(target)": [
+"paper.js"
+],
+"Cut the loss at": [
+"paper.js"
+],
+"(stop-loss)": [
+"paper.js"
+],
+"Buys now. Then whichever price is reached first sells all of these shares, and the other order is cancelled.": [
+"paper.js"
+],
+"Amount of money": [
+"paper.js"
+],
+"How many": [
+"paper.js"
+],
+"Why are you making this trade?": [
+"paper.js"
+],
+"(optional, goes in your journal)": [
+"paper.js"
+],
+"Charge real-life costs": [
+"paper.js"
+],
+"Brokerage, taxes and exchange fees, like a real broker. Makes your profit true to life.": [
+"paper.js"
+],
+"Choose something to trade": [
+"paper.js"
+],
+"Want alerts when it hits your price?": [
+"paper.js"
+],
+"Add it to your StockPulse watchlist": [
+"paper.js"
+],
+"Real-life costs are on": [
+"paper.js"
+],
+"Real-life costs are off": [
+"paper.js"
+],
+"Each trade now pays brokerage, taxes and fees, shown before you place it.": [
+"paper.js"
+],
+"Trades are free again.": [
+"paper.js"
+],
+"Getting the price…": [
+"paper.js"
+],
+"No price data for": [
+"paper.js"
+],
+"Stop-loss filled in": [
+"paper.js"
+],
+"It will sell all your shares if the price falls 8% below what you paid. Change the price if you like, then press Place.": [
+"paper.js"
+],
+"this month": [
+"paper.js"
+],
+"· Cash to spend:": [
+"paper.js"
+],
+"means selling shares you don’t own, hoping to buy them back cheaper later. You make money if the price": [
+"paper.js"
+],
+"Buy back the shares you shorted. If the price is lower than when you shorted, you made a profit.": [
+"paper.js"
+],
+"How much money (": [
+"paper.js"
+],
+"How many shares (whole numbers)": [
+"paper.js"
+],
+"Sell if it falls this % from its highest price": [
+"paper.js"
+],
+"Sell if the price falls to": [
+"paper.js"
+],
+"Buy when the price falls to": [
+"paper.js"
+],
+"Sell when the price rises to": [
+"paper.js"
+],
+"Cover all": [
+"paper.js"
+],
+"Short as much as my cash allows": [
+"paper.js"
+],
+"Use all my cash": [
+"paper.js"
+],
+"That's more than your": [
+"paper.js"
+],
+"You're short": [
+"paper.js"
+],
+"You own": [
+"paper.js"
+],
+"You can short up to about": [
+"paper.js"
+],
+"with your cash.": [
+"paper.js"
+],
+"You're only short": [
+"paper.js"
+],
+"You haven't shorted": [
+"paper.js"
+],
+"Pick a trailing distance between 0.5% and 50%.": [
+"paper.js"
+],
+"The target must be above today's price (": [
+"paper.js"
+],
+"The stop-loss must be below today's price (": [
+"paper.js"
+],
+"Buys now at about": [
+"paper.js"
+],
+", about": [
+"paper.js"
+],
+") or at": [
+"paper.js"
+],
+"), whichever comes first. The other order is then cancelled.": [
+"paper.js"
+],
+"You only own": [
+"paper.js"
+],
+"That's not enough for one whole share.": [
+"paper.js"
+],
+"Enter an amount": [
+"paper.js"
+],
+"with target and stop-loss": [
+"paper.js"
+],
+"Place trailing stop": [
+"paper.js"
+],
+"Order not placed": [
+"paper.js"
+],
+"Also in StockPulse:": [
+"paper.js"
+],
+"Price alerts": [
+"paper.js"
+],
+"Real portfolio": [
+"paper.js"
+],
+"Lessons": [
+"paper.js"
+],
+"Privacy": [
+"about.html",
+"home.html",
+"paper.js"
+],
+"Terms": [
+"about.html",
+"home.html",
+"paper.js"
+],
+"Trade history": [
+"paper.js"
+],
+"Every practice trade in this account.": [
+"paper.js"
+],
+"Start over": [
+"paper.js"
+],
+"Wipe this account and get a fresh": [
+"paper.js"
+],
+"Reset the": [
+"paper.js"
+],
+"Reset this practice account? All its trades and holdings will be cleared.": [
+"paper.js"
+],
+"Account reset": [
+"paper.js"
+],
+"Fresh practice money is ready.": [
+"paper.js"
+],
+"Share this trade": [
+"paper.js"
+],
+"Shows the % result only, never your amounts.": [
+"paper.js"
+],
+"600 40px system-ui, sans-serif": [
+"paper.js"
+],
+"StockPulse · Practice trading": [
+"paper.js"
+],
+"800 120px system-ui, sans-serif": [
+"paper.js"
+],
+"800 170px system-ui, sans-serif": [
+"paper.js"
+],
+"44px system-ui, sans-serif": [
+"paper.js"
+],
+"34px system-ui, sans-serif": [
+"paper.js"
+],
+"Pretend money, real prices. Not financial advice.": [
+"paper.js"
+],
+"My practice trade": [
+"paper.js"
+],
+"Sharing pictures isn’t supported here": [
+"paper.js"
+],
+"Use Download instead.": [
+"paper.js"
+],
+"Coach’s review": [
+"paper.js"
+],
+"How you trade, in plain words": [
+"paper.js"
+],
+"Each week, whoever grows their practice money the most wins a badge. First names only. Want to compete with just your friends?": [
+"paper.js"
+],
+"Start a friends league": [
+"paper.js"
+],
+"this week": [
+"paper.js"
+],
+"This week's challenge": [
+"paper.js"
+],
+"h. Make at least one trade this week to enter.": [
+"paper.js"
+],
+"Show me on the leaderboard": [
+"paper.js"
+],
+"Compete with your friends": [
+"paper.js"
+],
+"Make a league with 3 or more friends: weekly, monthly and yearly winners, trophies, and practice-money gifts. All on the Friends page.": [
+"paper.js"
+],
+"You're on the leaderboard": [
+"paper.js"
+],
+"You're hidden from the leaderboard": [
+"paper.js"
+],
+"How it works": [
+"paper.js"
+],
+"Two practice accounts": [
+"paper.js"
+],
+"for US stocks, crypto and commodities, and": [
+"paper.js"
+],
+"for Indian stocks (NSE/BSE). Each is separate.": [
+"paper.js"
+],
+": buy or sell right now at the latest price.": [
+"paper.js"
+],
+": buy only if the price falls to your number, or sell only if it rises to it. It waits until then.": [
+"paper.js"
+],
+"Stop-loss": [
+"paper.js"
+],
+": sell automatically if the price falls to your number, to stop a loss growing.": [
+"paper.js"
+],
+"Waiting orders are checked every minute. You'll get a StockPulse alert when one fills.": [
+"paper.js"
+],
+"Rules": [
+"paper.js"
+],
+"Stocks are bought in whole shares. Crypto and commodities can be bought in small pieces, so you can buy, say, $100 of Bitcoin. Trading costs are off unless you tick “Charge real-life costs” on the Trade page. You can also short-sell from there. Market orders fill even when the market is closed, at the last price, which real brokers don't do.": [
+"paper.js"
+],
+"Why practise?": [
+"paper.js"
+],
+"To learn how prices move, try strategies, and make mistakes without losing anything. Keep a note of why you made each trade (the Journal on any stock in": [
+"paper.js"
+],
+"is good for this), then look back later. New to all this? Start with the": [
+"paper.js"
+],
+"beginner lessons": [
+"paper.js"
+],
+"This is a learning tool. It never places real orders, and past practice results don't mean you'll make real money.": [
+"paper.js"
+],
+"/paper#/trade/": [
+"paper.js"
+],
+"Achievements": [
+"paper.js"
+],
+"New badge:": [
+"paper.js"
+],
+"Trade journal": [
+"paper.js"
+],
+"Why you made each trade, and whether the price went your way afterwards.": [
+"paper.js"
+],
+"No trades yet": [
+"paper.js"
+],
+"When you trade, write down why. Later you'll see here if you were right.": [
+"paper.js"
+],
+"Make a trade": [
+"paper.js"
+],
+"Saved to your journal": [
+"paper.js"
+],
+"Not saved": [
+"paper.js"
+],
+"Performance report": [
+"paper.js"
+],
+"How your trading is going, and how it compares with simply buying the market.": [
+"paper.js"
+],
+"Crunching your numbers…": [
+"paper.js"
+],
+"No trades in this account yet": [
+"paper.js"
+],
+"Win rate": [
+"paper.js"
+],
+"lost of": [
+"paper.js"
+],
+"Average win": [
+"paper.js"
+],
+"Average loss": [
+"paper.js"
+],
+"Average hold": [
+"paper.js"
+],
+"from first buy to sell": [
+"paper.js"
+],
+"Best and worst sale": [
+"paper.js"
+],
+"Profit or loss by holding": [
+"paper.js"
+],
+"Includes profits you've taken (sold) and ones still on paper (holdings you own now). Practice results don't predict real ones.": [
+"paper.js"
+],
+"Bracket target": [
+"paper.js"
+],
+"Bracket stop": [
+"paper.js"
+],
+"Buy limit": [
+"paper.js"
+],
+"Sell limit": [
+"paper.js"
+],
+"% from its top (top so far": [
+"paper.js"
+],
+"falls to": [
+"paper.js"
+],
+"rises to": [
+"paper.js"
+],
+"Orders waiting for a price, and the ones that have filled. Checked every minute.": [
+"paper.js"
+],
+"New order": [
+"paper.js"
+],
+"Waiting": [
+"paper.js"
+],
+"Filled": [
+"paper.js"
+],
+"limit, stop-loss and sell-all orders": [
+"paper.js"
+],
+"Orders are practice only. A waiting order fills at the first price check after the price reaches your trigger, so the fill can be a little different from your number, like on a real broker.": [
+"paper.js"
+],
+"Cancel this order?": [
+"paper.js"
+],
+"Brokerage": [
+"paper.js"
+],
+"Exchange charges": [
+"paper.js"
+],
+"SEBI fee": [
+"paper.js"
+],
+"Stamp duty": [
+"paper.js"
+],
+"Depository charge": [
+"paper.js"
+],
+"Exchange fee (0.1%)": [
+"paper.js"
+],
+"Broker fee (0.05%)": [
+"paper.js"
+],
+"Commission": [
+"paper.js"
+],
+"SEC fee": [
+"paper.js"
+],
+"FINRA fee": [
+"paper.js"
+],
+"The 2020 crash": [
+"paper.js"
+],
+"February 2020. Markets are at record highs and there is news of a new virus spreading. What would you do?": [
+"paper.js"
+],
+"NIFTYBEES.NS": [
+"paper.js"
+],
+"INDIGO.NS": [
+"paper.js"
+],
+"DMART.NS": [
+"paper.js"
+],
+"The 2008 crisis": [
+"paper.js"
+],
+"August 2008. House prices are falling and some banks are in trouble. Can you protect your money?": [
+"paper.js"
+],
+"The 2020–21 rally": [
+"paper.js"
+],
+"November 2020. Vaccines are close and markets are starting to climb. How much can you make?": [
+"paper.js"
+],
+"TATASTEEL.NS": [
+"paper.js"
+],
+"ADANIENT.NS": [
+"paper.js"
+],
+"One year ago": [
+"paper.js"
+],
+"Start exactly a year ago and step through the past twelve months, day by day.": [
+"paper.js"
+],
+"Loading replay…": [
+"paper.js"
+],
+"Couldn't load your replay": [
+"paper.js"
+],
+"Start a new one": [
+"paper.js"
+],
+"Go back in time with": [
+"paper.js"
+],
+"of pretend money. Prices move forward one day at a time, exactly as they really did, and you can't see what's coming, just like back then.": [
+"paper.js"
+],
+"Or pick your own date and stocks": [
+"paper.js"
+],
+"Start date": [
+"paper.js"
+],
+"Up to 4": [
+"paper.js"
+],
+", separated by commas": [
+"paper.js"
+],
+"Trades happen at that day's closing price. Replays last up to 3 years from the start date (or until today). Your normal practice accounts aren't touched.": [
+"paper.js"
+],
+"game. Switch the account at the top to play with": [
+"paper.js"
+],
+"My replay": [
+"paper.js"
+],
+"Setting up your replay…": [
+"paper.js"
+],
+"Getting the old prices.": [
+"paper.js"
+],
+"Couldn't start": [
+"paper.js"
+],
+"Some stocks were left out": [
+"paper.js"
+],
+"That\\'s the end of the replay": [
+"paper.js"
+],
+"You\\'ve caught up with today.": [
+"paper.js"
+],
+"Replays last up to 3 years.": [
+"paper.js"
+],
+"No price that day": [
+"paper.js"
+],
+"Enter how many": [
+"paper.js"
+],
+"Stocks are bought in whole shares.": [
+"paper.js"
+],
+"Not enough cash": [
+"paper.js"
+],
+"That needs": [
+"paper.js"
+],
+"and you have": [
+"paper.js"
+],
+"You don\\'t own that many": [
+"paper.js"
+],
+"Your last replay ·": [
+"paper.js"
+],
+"Play it again": [
+"paper.js"
+],
+"Replay finished ·": [
+"paper.js"
+],
+"Replay ·": [
+"paper.js"
+],
+"· day": [
+"paper.js"
+],
+"Next day": [
+"paper.js"
+],
+"Next month": [
+"paper.js"
+],
+"End": [
+"paper.js"
+],
+"Your money": [
+"paper.js"
+],
+"Cash": [
+"paper.js"
+],
+"If you'd just held": [
+"paper.js"
+],
+"Your money over time": [
+"paper.js"
+],
+"Your trades": [
+"paper.js"
+],
+"at each day's closing price": [
+"paper.js"
+],
+"Tip: the right-arrow key moves forward one day. Your replay is saved, so you can come back to it later.": [
+"paper.js"
+],
+"End this replay and see how you did?": [
+"paper.js"
+],
+"ArrowRight": [
+"paper.js"
+],
+"That order already filled or was cancelled": [
+"paper.js"
+],
+"Bracket target (take profit)": [
+"paper.js"
+],
+"Bracket stop-loss": [
+"paper.js"
+],
+"Edit order:": [
+"paper.js"
+],
+"when the price": [
+"paper.js"
+],
+"your trigger price.": [
+"paper.js"
+],
+"Cancel order": [
+"paper.js"
+],
+"Save changes": [
+"paper.js"
+],
+"Right now it would sell at about": [
+"paper.js"
+],
+"(top so far": [
+"paper.js"
+],
+"). Total about": [
+"paper.js"
+],
+"Total about": [
+"paper.js"
+],
+"Order updated": [
+"paper.js"
+],
+"Main": [
+"paper.js"
+],
+"+ New account…": [
+"paper.js"
+],
+"Switched to “": [
+"paper.js"
+],
+"Main is the account that counts for the leaderboard.": [
+"paper.js"
+],
+"Only Main counts for the leaderboard.": [
+"paper.js"
+],
+"Not switched": [
+"paper.js"
+],
+"Your practice accounts": [
+"paper.js"
+],
+"You’re in": [
+"paper.js"
+],
+"Delete the “": [
+"paper.js"
+],
+"” practice account? Its money, holdings and history are wiped. This can’t be undone.": [
+"paper.js"
+],
+"Not deleted": [
+"paper.js"
+],
+"e.g. Risky": [
+"paper.js"
+],
+"New practice account": [
+"paper.js"
+],
+"Try a different style without touching your Main account, for example a “Safe” and a “Risky” account. Each one gets fresh starting money in both US and India.": [
+"paper.js"
+],
+"Create and switch": [
+"paper.js"
+],
+"” is ready": [
+"paper.js"
+],
+"Fresh practice money. Switch back any time from the Account menu.": [
+"paper.js"
+],
+"Well spread out": [
+"paper.js"
+],
+"A bit concentrated": [
+"paper.js"
+],
+"Risky": [
+"paper.js"
+],
+"% of your account. If it fell 20%, your whole account would drop about": [
+"paper.js"
+],
+"%. Spreading money across more things lowers that risk.": [
+"paper.js"
+],
+"Short sales are": [
+"paper.js"
+],
+"% of your account. Shorts can lose more than you put in if prices jump.": [
+"paper.js"
+],
+"Your biggest holding,": [
+"paper.js"
+],
+", is": [
+"paper.js"
+],
+"% of your account. Under 25% each is usually considered well spread.": [
+"paper.js"
+],
+"Your biggest holding is": [
+"paper.js"
+],
+"% of your account, and you own": [
+"paper.js"
+],
+"different thing": [
+"paper.js"
+],
+"Risk meter": [
+"paper.js"
+],
+"Spread out": [
+"paper.js"
+],
+"Concentrated": [
+"paper.js"
+],
+"every day": [
+"paper.js"
+],
+"every week": [
+"paper.js"
+],
+"every month": [
+"paper.js"
+],
+"Recurring buys": [
+"paper.js"
+],
+"Like a SIP: buy a fixed amount on a schedule": [
+"paper.js"
+],
+"Stop this recurring buy? Shares already bought stay in your account.": [
+"paper.js"
+],
+"Recurring buy stopped": [
+"paper.js"
+],
+"e.g. SPY, AAPL, NIFTYBEES.NS, BTC-USD": [
+"paper.js"
+],
+"New recurring buy": [
+"paper.js"
+],
+"We’ll buy this amount for you on a schedule, in the account that matches the stock (US or India). Stocks are bought in whole shares, so the amount must cover at least one share.": [
+"paper.js"
+],
+"Stock, fund or coin": [
+"paper.js"
+],
+"Amount each time": [
+"paper.js"
+],
+"How often": [
+"paper.js"
+],
+"Every day": [
+"paper.js"
+],
+"Every week": [
+"paper.js"
+],
+"Every month": [
+"paper.js"
+],
+"Start recurring buy": [
+"paper.js"
+],
+"Recurring buy started": [
+"paper.js"
+],
+"^NSEI": [
+"paper.js"
+],
+"Nifty 50": [
+"paper.js"
+],
+"Same price now": [
+"paper.js"
+],
+"If you’d stayed short:": [
+"paper.js"
+],
+"by now": [
+"paper.js"
+],
+"If you’d kept them: worth": [
+"paper.js"
+],
+"Stock symbol": [
+"paper.js"
+],
+"e.g. AAPL": [
+"paper.js"
+],
+"Practise calls and puts with pretend money. US stocks and funds, paid from your US account.": [
+"paper.js"
+],
+"New to options? Read this first": [
+"paper.js"
+],
+"is a contract that lets you bet on a stock’s price without buying the stock. One contract covers": [
+"paper.js"
+],
+"100 shares": [
+"paper.js"
+],
+"gains value when the price goes": [
+"paper.js"
+],
+"You pay a": [
+"paper.js"
+],
+"up front. That’s the most you can lose. Each option has a": [
+"paper.js"
+],
+"price and an": [
+"paper.js"
+],
+"date. At expiry, a call is worth (stock price − strike) if that’s positive, otherwise nothing. A put is worth (strike − stock price) if positive.": [
+"paper.js"
+],
+"Options lose a little value every day as expiry gets closer, so the price has to move": [
+"paper.js"
+],
+"soon enough": [
+"paper.js"
+],
+"Prices here are calculated from the stock’s real recent price swings (the Black-Scholes formula), with a small gap between the buy and sell price like a real market. Real option prices differ.": [
+"paper.js"
+],
+"Show": [
+"paper.js"
+],
+"Loading prices…": [
+"paper.js"
+],
+"Your options": [
+"paper.js"
+],
+"&exp=": [
+"paper.js"
+],
+"· expires in": [
+"paper.js"
+],
+"· swings": [
+"paper.js"
+],
+"Call price": [
+"paper.js"
+],
+"Strike": [
+"paper.js"
+],
+"Put price": [
+"paper.js"
+],
+"Prices shown are what you pay per share; one contract is 100 shares. Shaded = already “in the money”.": [
+"paper.js"
+],
+"Buy a": [
+"paper.js"
+],
+"You’re betting": [
+"paper.js"
+],
+"(the break-even) by": [
+"paper.js"
+],
+"Contracts (each = 100 shares)": [
+"paper.js"
+],
+"You pay": [
+"paper.js"
+],
+"Most you can lose": [
+"paper.js"
+],
+"Break-even at expiry": [
+"paper.js"
+],
+"Cash available": [
+"paper.js"
+],
+"Option bought": [
+"paper.js"
+],
+"Could not buy": [
+"paper.js"
+],
+"US cash": [
+"paper.js"
+],
+"Contract": [
+"paper.js"
+],
+"Now": [
+"paper.js"
+],
+"Profit / loss": [
+"paper.js"
+],
+"Expires": [
+"paper.js"
+],
+"Anything you still hold at expiry is settled automatically: you get its value in cash, or nothing if it finished out of the money.": [
+"paper.js"
+],
+"No options yet. Pick a strike above and press Buy call or Buy put.": [
+"paper.js"
+],
+"Sell how many of your": [
+"paper.js"
+],
+"Sold": [
+"paper.js"
+],
+"Close announcement": [
+"paper.js"
+],
+"a[href],button,input,select,textarea": [
+"a11y.js"
+],
+"a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex=\"-1\"])": [
+"a11y.js"
+],
+"nav a, .pp-nav a, .pp-tabbar a, .pp-moremenu a": [
+"a11y.js"
+],
+"input[placeholder]:not([type=hidden]):not([aria-label]), textarea[placeholder]:not([aria-label])": [
+"a11y.js"
+],
+"canvas:not([role])": [
+"a11y.js"
+],
+"section,.panel,.modal": [
+"a11y.js"
+],
+"(chart)": [
+"a11y.js"
+],
+"Chart": [
+"a11y.js"
+],
+"th[data-k]": [
+"a11y.js"
+],
+"Tab": [
+"a11y.js"
+],
+"main h1": [
+"a11y.js"
+],
+"Skip to content": [
+"a11y.js",
+"about.html",
+"home.html"
+],
+"StockPulse Paper · practice trading": [
+"paper.html"
+],
+"Sections": [
+"home.html"
+],
+"Example league table": [
+"home.html"
+],
+"Product": [
+"about.html",
+"home.html"
+],
+"Company": [
+"about.html",
+"home.html"
+],
+"StockPulse · Stock alerts, practice trading and friends leagues": [
+"home.html"
+],
+"Features": [
+"about.html",
+"home.html"
+],
+"Practice and leagues": [
+"home.html"
+],
+"Questions": [
+"home.html"
+],
+"Get started free": [
+"about.html",
+"home.html"
+],
+"Sign up": [
+"about.html",
+"home.html"
+],
+"Know the moment your stocks move.": [
+"home.html"
+],
+"StockPulse watches the prices you care about all day and sends one clear alert when something happens. Practise with pretend money, and see who's the best investor among your friends.": [
+"home.html"
+],
+"Create a free account": [
+"home.html"
+],
+"Try it without signing up": [
+"home.html"
+],
+"Free. No card, no ads. StockPulse never trades for you.": [
+"home.html"
+],
+"NSE, BSE, NYSE and Nasdaq": [
+"home.html"
+],
+"Crypto, gold and currencies": [
+"home.html"
+],
+"Alerts on your phone": [
+"home.html"
+],
+"English and हिन्दी": [
+"home.html"
+],
+"New buy rating: HDFCBANK": [
+"home.html"
+],
+"Steady uptrend, bounced off its 50-day average": [
+"home.html"
+],
+"Thu": [
+"home.html"
+],
+"Office league · this week": [
+"home.html"
+],
+"Priya": [
+"home.html"
+],
+"Rahul": [
+"home.html"
+],
+"Everything you need to keep an eye on the market": [
+"home.html"
+],
+"Made for people who don't want to stare at charts all day, and who'd like to understand what they're looking at.": [
+"home.html"
+],
+"Alerts in plain words": [
+"home.html"
+],
+"“Tell me if Reliance drops 5%.” Price targets, big moves, results days and IPOs, sent to your phone, Telegram or email.": [
+"home.html"
+],
+"Buy ratings and ideas": [
+"home.html"
+],
+"Every day StockPulse scores stocks on trend, momentum and value, and shows its top buy ratings with the reasons in one line.": [
+"home.html"
+],
+"Your morning in 3 lines": [
+"home.html"
+],
+"How the market did, how your watchlist did, and what's coming up. Tap any stock for a chart explained in simple words.": [
+"home.html"
+],
+"Practice with pretend money": [
+"home.html"
+],
+"Start with $10,000 and ₹1,00,000 of practice money. Buy, sell, short and try options at real prices, without risking a rupee.": [
+"home.html"
+],
+"Leagues with friends": [
+"home.html"
+],
+"Make a league, invite friends, and see who grows their practice money the most each week, month and year.": [
+"home.html"
+],
+"Learn as you go": [
+"home.html"
+],
+"Short lessons with quizzes, a money word every day, and a guide you can ask anything, in English or Hindi.": [
+"home.html"
+],
+"Up and running in two minutes": [
+"home.html"
+],
+"No app store, no forms to fill in.": [
+"home.html"
+],
+"Add the stocks you care about": [
+"home.html"
+],
+"Search any stock, fund, crypto or gold. Or start from the popular list for your market.": [
+"home.html"
+],
+"Say what you're waiting for": [
+"home.html"
+],
+"A price, a fall, a results day. StockPulse checks every few minutes while the market is open.": [
+"home.html"
+],
+"Get one clear alert": [
+"home.html"
+],
+"On your phone, in Telegram or by email, with what happened and what it means.": [
+"home.html"
+],
+"Get good before it's real money": [
+"home.html"
+],
+"The practice site uses real prices and pretend money, so you can learn what works and what doesn't.": [
+"home.html"
+],
+"A coach reviews your trades and points out habits to fix": [
+"home.html"
+],
+"Send friends practice money or shares as gifts": [
+"home.html"
+],
+"Weekly, monthly and yearly winners in every league": [
+"home.html"
+],
+"Badges, challenges and a share card for your best trades": [
+"home.html"
+],
+"Sam": [
+"home.html"
+],
+"Is StockPulse free?": [
+"home.html"
+],
+"Yes. Every feature is free, with no ads.": [
+"home.html"
+],
+"Does StockPulse buy or sell shares for me?": [
+"home.html"
+],
+"No. It never trades and never asks for your broker or bank details. It watches prices and tells you when something happens; you decide what to do with your own broker.": [
+"home.html"
+],
+"Are the buy ratings advice I should follow?": [
+"home.html"
+],
+"They're automated scores from a formula, the same for everyone, and they can be wrong. Treat them as a starting point for your own research. StockPulse is not a SEBI-registered adviser.": [
+"home.html"
+],
+"Read the disclaimer": [
+"home.html"
+],
+"Where do the prices come from?": [
+"home.html"
+],
+"From Yahoo Finance's public data. Some exchanges are delayed by about 15 minutes. Mutual fund prices come from AMFI.": [
+"home.html"
+],
+"More about our data": [
+"home.html"
+],
+"Do I need to know about investing?": [
+"home.html"
+],
+"No. Everything is written in plain words, there are short lessons with quizzes, and you can practise with pretend money first.": [
+"home.html"
+],
+"What happens to my data?": [
+"home.html"
+],
+"It's used only to run StockPulse for you. It's never sold, and you can download or delete it at any time from your Account page.": [
+"home.html"
+],
+"Privacy policy": [
+"home.html"
+],
+"Start watching your stocks today": [
+"home.html"
+],
+"Free, in under two minutes.": [
+"home.html"
+],
+"Stock alerts, practice trading and friends leagues. StockPulse watches prices and sends alerts; it never trades. Ratings and signals are automated and are not personal financial advice.": [
+"about.html",
+"home.html"
+],
+"Create an account": [
+"about.html",
+"home.html"
+],
+"Contact": [
+"about.html",
+"home.html"
+],
+"Pages": [
+"about.html"
+],
+"About · StockPulse": [
+"about.html"
+],
+"About StockPulse": [
+"about.html"
+],
+"A calm way to keep an eye on the market": [
+"about.html"
+],
+"What it is": [
+"about.html"
+],
+"Our data": [
+"about.html"
+],
+"Contact us": [
+"about.html"
+],
+"What StockPulse is": [
+"about.html"
+],
+"StockPulse watches the stocks, funds, crypto and gold you care about, in India and the US, and sends one clear alert when something you asked about happens. It also has a practice site where you can trade with pretend money at real prices, and leagues where you can compete with friends.": [
+"about.html"
+],
+"It's built and run by an independent developer. It is free, has no ads, and never sells your data.": [
+"about.html"
+],
+"StockPulse never trades for you.": [
+"about.html"
+],
+"It doesn't connect to your broker or bank and never asks for those details. You decide what to do, with your own broker.": [
+"about.html"
+],
+"Where our data comes from": [
+"about.html"
+],
+"Stock, index, crypto, currency and commodity prices:": [
+"about.html"
+],
+"Yahoo Finance's public data. US prices are close to live during market hours; some exchanges, including NSE and BSE, can be delayed by about 15 minutes. Each stock shows the time of its last price.": [
+"about.html"
+],
+"Mutual fund prices (NAV):": [
+"about.html"
+],
+"AMFI (Association of Mutual Funds in India), updated once a day.": [
+"about.html"
+],
+"Company details, results dates and dividends:": [
+"about.html"
+],
+"Yahoo Finance.": [
+"about.html"
+],
+"News:": [
+"about.html"
+],
+"headlines from the publishers' own public feeds, linked to the original article.": [
+"about.html"
+],
+"IPOs and the economic calendar:": [
+"about.html"
+],
+"public exchange and calendar listings.": [
+"about.html"
+],
+"Data can be late, missing or wrong, and sources sometimes go down. When prices stop updating, StockPulse shows a “Prices delayed” label. Always check the price with your broker before you trade.": [
+"about.html"
+],
+"How the buy ratings work": [
+"about.html"
+],
+"Every day StockPulse scores stocks with a fixed formula that looks at trend (is the price above its 50-day and 200-day averages), momentum (RSI and recent returns), how close the price is to its 1-year high and low, and value where it's available. The highest scores get a": [
+"about.html"
+],
+"rating, with the main reasons in one line.": [
+"about.html"
+],
+"The ratings are the same for everyone and don't know your situation, goals or how much risk you can take. They can be wrong, and past patterns don't guarantee future returns. Read the": [
+"about.html"
+],
+"before using them.": [
+"about.html"
+],
+"Found a bug, have an idea, or need help with your account? Send a message and we'll reply by email.": [
+"about.html"
+],
+"Your email": [
+"about.html"
+],
+"What's it about?": [
+"about.html"
+],
+"I need help": [
+"about.html"
+],
+"Something isn't working": [
+"about.html"
+],
+"An idea or feedback": [
+"about.html"
+],
+"My data or privacy": [
+"about.html"
+],
+"Something else": [
+"about.html"
+],
+"Send message": [
+"about.html"
+]
+},
+"dynamic": {
+"{}Continue as guest": [
+"app.js"
+],
+"{}Your password is stored as a salted PBKDF2 hash{}. StockPulse only watches prices and sends alerts. It never buys or sells anything, and its ratings are automated, not personal financial advice.": [
+"app.js"
+],
+"{}Practice trading{}": [
+"app.js"
+],
+"{}shared{}stock{}with you.": [
+"app.js"
+],
+"{}Add to my watchlist": [
+"app.js"
+],
+"Added{}stock{}": [
+"app.js"
+],
+"Share your{}watchlist": [
+"app.js"
+],
+"Anyone with this link can see the{}stocks and copy them into their own StockPulse. Your targets, positions and notes stay private.": [
+"app.js"
+],
+"{}Copy": [
+"app.js",
+"more.js"
+],
+"Prices updated{}· checking every{}": [
+"app.js"
+],
+"{}{}all time": [
+"app.js"
+],
+"Search above, or tap a popular one to start getting alerts.{}": [
+"app.js"
+],
+"{}Take the tour": [
+"app.js"
+],
+"{}removed from your watchlist": [
+"app.js"
+],
+"{}Sectors": [
+"app.js"
+],
+"{}Upcoming IPOs": [
+"app.js"
+],
+"{}Calendar": [
+"app.js"
+],
+"{}Big investors": [
+"app.js"
+],
+"{}Most watched": [
+"app.js"
+],
+"{}News": [
+"app.js"
+],
+"{}Earnings": [
+"app.js"
+],
+"{}Green means up and red means down; the stronger the colour, the bigger the move. Tap a tile for its chart.": [
+"app.js"
+],
+"Open · closes in{}day{}": [
+"app.js"
+],
+"Opens in{}days": [
+"app.js"
+],
+"In{}days": [
+"app.js"
+],
+"Buy signals from price patterns.{}Automated, not personal advice.": [
+"app.js"
+],
+"{}Scan now": [
+"app.js"
+],
+"{}added to your watchlist": [
+"app.js"
+],
+"{}Mark all read": [
+"app.js"
+],
+"Everything StockPulse noticed about your stocks ·{}saved ·{}unread": [
+"app.js"
+],
+"{}Install StockPulse as an app": [
+"app.js"
+],
+"{}Add to Home Screen": [
+"app.js"
+],
+"{}Account": [
+"app.js"
+],
+"{}Notifications": [
+"app.js"
+],
+"{}Advanced settings": [
+"app.js"
+],
+"{}Send a test notification": [
+"app.js"
+],
+"Member since{}": [
+"app.js"
+],
+"{}Sign out": [
+"app.js"
+],
+"{}Take the tour again": [
+"app.js"
+],
+"{}Compare": [
+"app.js",
+"more2.js"
+],
+"How did signals do on{}?": [
+"app.js"
+],
+"{}alerts saved": [
+"app.js"
+],
+"Remove{}from your watchlist? Its targets and position will be deleted.": [
+"app.js"
+],
+"{}Suggested levels": [
+"app.js"
+],
+"Filled \"{}\" with{}": [
+"app.js"
+],
+"{}% rose": [
+"app.js"
+],
+"{}× · last{}": [
+"app.js"
+],
+"{}{}({}) today": [
+"app.js"
+],
+"· avg{}": [
+"app.js"
+],
+"· last{}": [
+"app.js"
+],
+"Compare{}with…": [
+"app.js"
+],
+"Open{}· High{}· Low{}": [
+"app.js"
+],
+"50-day avg{}": [
+"app.js"
+],
+"200-day avg{}": [
+"app.js"
+],
+"Volume{}{}": [
+"app.js"
+],
+"Step{}of{}": [
+"app.js"
+],
+"Hi{}! I can explain anything in StockPulse, look up prices, and help you set up alerts. What would you like to know?": [
+"app.js"
+],
+"{}Refresh": [
+"app.js"
+],
+"{}· checked{}ago": [
+"app.js"
+],
+"{}symbols in{}s,{}failed": [
+"app.js"
+],
+"{}Practice trading": [
+"app.js",
+"more.js"
+],
+"{}({}guests)": [
+"app.js"
+],
+"Only you can open this page. Bookmark it: it isn't linked from the app. Updated{}.": [
+"app.js"
+],
+"Prices updated{}": [
+"app.js"
+],
+"{}Excel": [
+"more.js",
+"paper.js"
+],
+"{}Add": [
+"friends.js",
+"more.js",
+"paper.js"
+],
+"Edit{}": [
+"more.js"
+],
+"{}Stock finder": [
+"more.js"
+],
+"{}Calculators": [
+"more.js"
+],
+"{}Learn": [
+"more.js"
+],
+"{}Weekly report": [
+"more.js"
+],
+"Loading{}stocks… (first time takes a few seconds)": [
+"more.js"
+],
+"{}Try again": [
+"more.js"
+],
+"You put in{}": [
+"more.js"
+],
+"Growth{}": [
+"more.js"
+],
+"After{}years you could have": [
+"more.js"
+],
+"to reach{}in{}years{}.": [
+"more.js"
+],
+"{}Save as a goal and track it": [
+"more.js"
+],
+"After{}years it could grow to": [
+"more.js"
+],
+"in today's money after inflation. Your money{}× over.": [
+"more.js"
+],
+"Short lessons, about 3 minutes each, with a quick quiz at the end.{}of{}done.": [
+"more.js"
+],
+"Lesson{}of{}": [
+"more.js"
+],
+"Lesson done:{}/{}right": [
+"more.js"
+],
+"{}You'll get an alert when this happens in a stock you watch (turn off in": [
+"more.js"
+],
+"What StockPulse members watch most in{}. Anonymous: no names, just counts. Popular doesn't mean good.": [
+"more.js"
+],
+"{}Telegram alerts": [
+"more.js"
+],
+"The site owner hasn't switched this on yet.{}": [
+"more.js"
+],
+"{}Connected to": [
+"more.js"
+],
+"{}Send a test": [
+"more.js"
+],
+"in the chat with @{}.": [
+"more.js"
+],
+"{}Where you're signed in": [
+"more.js"
+],
+"{}Two-step sign-in": [
+"more.js"
+],
+"{}Download your data": [
+"more.js"
+],
+"Signing in needs your password and a 6-digit code from your authenticator app.{}backup codes left.": [
+"more.js"
+],
+"{}Copy key": [
+"more.js"
+],
+"Only{}backup codes left": [
+"more.js"
+],
+"{}My portfolio": [
+"more.js"
+],
+"{}IPOs": [
+"more.js"
+],
+"{}Economic calendar": [
+"more.js"
+],
+"{}Ideas": [
+"more.js"
+],
+"{}SIP calculator": [
+"more.js"
+],
+"{}Learn the basics": [
+"more.js"
+],
+"Get it on your{}in seconds. It opens like a normal app, loads faster, and can send alerts to your{}even when it's closed.": [
+"more.js"
+],
+"{}Yes, take me there": [
+"more.js"
+],
+"₹{}per{}": [
+"more2.js"
+],
+"({}) at{}": [
+"more2.js"
+],
+"Your{}watchlist": [
+"grow.js",
+"more2.js"
+],
+"{}New folder": [
+"more2.js"
+],
+"Nothing in \"{}\" for{}": [
+"more2.js"
+],
+"Moved to \"{}\"": [
+"more2.js"
+],
+"back to{}, the price you picked": [
+"more2.js"
+],
+"{}{}% from{}": [
+"more2.js"
+],
+"{}Practice trade": [
+"more2.js"
+],
+"Open practice site{}": [
+"more2.js"
+],
+"You have{}practice cash{}.": [
+"more2.js"
+],
+"{}about{}.{}": [
+"more2.js"
+],
+"{}Track this fund": [
+"more2.js"
+],
+"{}· NAV ₹{}{}": [
+"more2.js"
+],
+"{}Mutual funds": [
+"more2.js"
+],
+"{}{}in the{}practice account of{}?": [
+"more2.js"
+],
+"Done:{}now has{}cash": [
+"more2.js"
+],
+"Starting money is{}.": [
+"more2.js"
+],
+"{}Gift, take or reset practice money": [
+"more2.js"
+],
+"{}Send gift": [
+"friends.js",
+"more2.js"
+],
+"Gift{}of practice money to{}?": [
+"more2.js"
+],
+"Take{}of practice money from{}?{}": [
+"more2.js"
+],
+"Reset{}’s{}practice account? Their holdings, orders and trade history in it are wiped and they go back to{}. This can’t be undone.": [
+"more2.js"
+],
+"Done for{}people": [
+"more2.js"
+],
+"Skipped some:{}": [
+"more2.js"
+],
+"Gift sent to{}": [
+"more2.js"
+],
+"Money taken from{}": [
+"more2.js"
+],
+"{}’s account was reset": [
+"more2.js"
+],
+"They now have{}cash and will see your message.": [
+"more2.js"
+],
+"{}Announcement for everyone": [
+"more2.js"
+],
+"Show this message to{}?": [
+"more2.js"
+],
+", until{}": [
+"more2.js"
+],
+"Showing now{}{}:": [
+"more2.js"
+],
+"{}people ·{}trades ·{}traded this week": [
+"more2.js"
+],
+"{}holdings ·{}trades{}": [
+"more2.js"
+],
+"cash{}· today{}{}": [
+"more2.js"
+],
+"Badges:{}{}": [
+"more2.js"
+],
+"No buy ratings in{}right now": [
+"more2.js"
+],
+"None of the{}checked reach 5 out of 10, so there's nothing to rate until things improve. Checked{}.": [
+"more2.js"
+],
+"Analysing{}…": [
+"more2.js"
+],
+"Updated{}·{}·{}checked": [
+"more2.js"
+],
+"{}8.5 or more with a risk of 6 or less ·{}6.5 or more ·{}5 to 6.4. Stocks below 5 aren't listed.": [
+"more2.js"
+],
+"The{}market is closed{}, so prices and patterns won't change until it opens. Patterns use daily closing prices, so they mostly change once a day.": [
+"more2.js"
+],
+"{}Buy ratings": [
+"more2.js"
+],
+"{}Today's buy signals": [
+"more2.js"
+],
+"{}Read the full story{}": [
+"more2.js"
+],
+"{}List": [
+"more2.js"
+],
+"{}Heat map": [
+"more2.js"
+],
+"Calmest ride:{}(swings about{}% a year){}.": [
+"more2.js"
+],
+"{}Compare them": [
+"more2.js"
+],
+"{}Import from broker": [
+"more2.js"
+],
+"holding{}using the columns": [
+"more2.js"
+],
+"Import{}holding{}": [
+"more2.js"
+],
+"Replace your{}current holdings with the ones in this file?": [
+"more2.js"
+],
+"Imported{}holding{}": [
+"more2.js"
+],
+"{}new{}{}.": [
+"more2.js"
+],
+"{}couldn't be imported": [
+"more2.js"
+],
+"{}Quiet hours": [
+"more2.js"
+],
+"{}Remind me later": [
+"more2.js"
+],
+"{}History player": [
+"more2.js"
+],
+"{}% margin": [
+"more2.js"
+],
+"{}{}% sales": [
+"more2.js"
+],
+"{}× its equity": [
+"more2.js"
+],
+"{}{}price history": [
+"more2.js"
+],
+"{}Play": [
+"more2.js"
+],
+"When companies report their results in the next 10 days. Prices often jump on these days.{}": [
+"more2.js"
+],
+"{}Currency": [
+"more2.js"
+],
+"{}Ask about it": [
+"money.js"
+],
+"a month for{}to get there.{}": [
+"money.js"
+],
+"{}by{}· expecting{}% a year": [
+"money.js"
+],
+"of{}·{}%": [
+"money.js"
+],
+"{}New goal": [
+"money.js"
+],
+"Saved so far{}({})": [
+"money.js"
+],
+"(now{})": [
+"money.js"
+],
+"{}·{}a share ×{}": [
+"money.js"
+],
+"Foreign shares, short-term (your slab,{}%)": [
+"money.js"
+],
+"Tax report · FY{}": [
+"money.js"
+],
+"{}Record a sale": [
+"money.js"
+],
+"{}Download": [
+"coach.js",
+"money.js",
+"paper.js"
+],
+"{}sale{}since 1 Apr{}": [
+"money.js"
+],
+"On{}holding{}": [
+"money.js"
+],
+"Indian shares held over 12 months are long-term: 12.5% on gains above ₹1.25 lakh a year, otherwise 20%. Foreign shares like US stocks are long-term after 24 months (12.5%); before that the gain is added to your income at your slab rate. Crypto is taxed at 30% and its losses can't reduce other gains. Plus 4% cess. Dollar amounts use the USD/INR rate at the end of the month before each date{}. Not included: surcharge on very high incomes, brokerage and STT, losses from earlier years, and the special rule for shares bought before 1 February 2018. Check with a chartered accountant before you file.": [
+"money.js"
+],
+"Record a sale:{}": [
+"money.js"
+],
+"How many you sold (you have{})": [
+"money.js"
+],
+"Price you sold at, each ({})": [
+"money.js"
+],
+"{}Messages": [
+"pro.js"
+],
+"{}Backups and email": [
+"pro.js"
+],
+"{}Owner activity": [
+"pro.js"
+],
+"{}waiting for a reply": [
+"pro.js"
+],
+"{}When someone uses the contact form, it shows up here and you get an alert.": [
+"pro.js"
+],
+"{}{}accounts,{}alerts saved.": [
+"pro.js"
+],
+"{}Download full backup": [
+"pro.js"
+],
+"{}Email me one now": [
+"pro.js"
+],
+"{}Restore from a backup": [
+"pro.js"
+],
+"{}Send me a test email": [
+"pro.js"
+],
+"{}sent to your email.": [
+"pro.js"
+],
+"{}accounts were restored from the backup made{}. The site restarts now: wait a minute, then sign in again.": [
+"pro.js"
+],
+"{}{}· from Yahoo Finance · may be up to 15 minutes late ·": [
+"pro.js"
+],
+"{}Growth": [
+"social.js"
+],
+"{}Switches": [
+"social.js"
+],
+"{}Suspend": [
+"social.js"
+],
+"{}→ today": [
+"social.js"
+],
+"Turn off “{}” for everyone?": [
+"social.js"
+],
+"{}Suspend{}": [
+"social.js"
+],
+"{}is suspended": [
+"social.js"
+],
+"{}Suspended accounts": [
+"social.js"
+],
+"{}Discussions": [
+"social.js"
+],
+"{}Explain": [
+"coach.js"
+],
+"{}What this chart says": [
+"coach.js"
+],
+"{}· lesson{}of{}": [
+"coach.js"
+],
+"{}level complete!": [
+"coach.js"
+],
+"{}of{}lessons done": [
+"coach.js"
+],
+"{}Spot the mistake": [
+"coach.js"
+],
+"Real-life money stories. Can you spot what went wrong?{}of{}solved": [
+"coach.js"
+],
+"Spot the mistake ·{}of{}": [
+"coach.js"
+],
+"{}Your certificate": [
+"coach.js"
+],
+"italic 700{}px Georgia, serif": [
+"coach.js"
+],
+"has completed the{}": [
+"coach.js"
+],
+"700{}px system-ui, sans-serif": [
+"coach.js"
+],
+"StockPulse-certificate-{}.png": [
+"coach.js"
+],
+"{}Inbox": [
+"friends.js"
+],
+"{}Leagues": [
+"friends.js"
+],
+"{}My friends": [
+"friends.js"
+],
+"{}Trophies": [
+"friends.js"
+],
+"Join the friends league with code{}?": [
+"friends.js"
+],
+"{}Add a friend": [
+"friends.js"
+],
+"{}New league": [
+"friends.js"
+],
+"Make a league and invite at least{}friends. Whoever grows their practice money the most wins the week, month and year.": [
+"friends.js"
+],
+"{}Invite": [
+"friends.js"
+],
+"{}Copy code": [
+"friends.js"
+],
+"{}· you have{}": [
+"friends.js"
+],
+"Send a gift to{}": [
+"friends.js"
+],
+"{}Money": [
+"friends.js"
+],
+"{}Shares": [
+"friends.js"
+],
+"Up to{}per gift": [
+"friends.js"
+],
+"Needs at least{}people (you plus{}friends). Everyone is ranked by how much their practice money grew this week, month, year and all time.": [
+"friends.js"
+],
+"{}Make league": [
+"friends.js"
+],
+"Invite to{}": [
+"friends.js"
+],
+"{}Send invites": [
+"friends.js"
+],
+"{}/join/{}{}": [
+"friends.js"
+],
+"{}Copy link": [
+"friends.js"
+],
+"invited you{}.{}and you'll be friends straight away.": [
+"friends.js"
+],
+"You and{}are now friends.": [
+"friends.js"
+],
+"You and{}are already friends.": [
+"friends.js"
+],
+"You're in the league{}.": [
+"friends.js"
+],
+"{}Past winners": [
+"friends.js"
+],
+"{}Your trophies": [
+"friends.js"
+],
+"Goal:{}": [
+"grow.js"
+],
+"{}Sign-up funnel": [
+"grow.js"
+],
+"last{}days · visitors counted since{}, without cookies": [
+"grow.js"
+],
+"last{}days · visitor counting starts with the next visit": [
+"grow.js"
+],
+"Set up for{}": [
+"grow.js"
+],
+"{}StockPulse": [
+"paper.js"
+],
+"Pretend money, real prices. Started{}with{}.": [
+"paper.js"
+],
+"{}({}) all time": [
+"paper.js"
+],
+"{}won ·{}lost{}": [
+"paper.js"
+],
+"{}History": [
+"paper.js"
+],
+"{}Trade": [
+"paper.js"
+],
+"Sell all{}{}for about{}?": [
+"paper.js"
+],
+"Sell all{}holdings in this account for about{}? Waiting sell orders for them are cancelled too.": [
+"paper.js"
+],
+"{}this month": [
+"paper.js"
+],
+"{}· Cash to spend:": [
+"paper.js"
+],
+"How much money ({})": [
+"paper.js"
+],
+"Sell all{}": [
+"paper.js"
+],
+"Cover all{}": [
+"paper.js"
+],
+"That's more than your{}cash{}.": [
+"paper.js"
+],
+"You're short{}. Use Cover to buy it back.": [
+"paper.js"
+],
+"You own{}. Sell your shares before shorting it.": [
+"paper.js"
+],
+"You can short up to about{}with your cash.": [
+"paper.js"
+],
+"You're only short{}.": [
+"paper.js"
+],
+"You haven't shorted{}.": [
+"paper.js"
+],
+"The target must be above today's price ({}).": [
+"paper.js"
+],
+"The stop-loss must be below today's price ({}).": [
+"paper.js"
+],
+"Buys now at about{}. Sells all of them at": [
+"paper.js"
+],
+"({}, about{}) or at": [
+"paper.js"
+],
+"({}, about{}), whichever comes first. The other order is then cancelled.": [
+"paper.js"
+],
+"You only own{}.": [
+"paper.js"
+],
+"Buy{}{}with target and stop-loss": [
+"paper.js"
+],
+"Place{}order": [
+"paper.js"
+],
+"Wipe this account and get a fresh{}. This can't be undone.": [
+"paper.js"
+],
+"Reset the{}account": [
+"paper.js"
+],
+"trade-{}.png": [
+"paper.js"
+],
+"New badge:{}": [
+"paper.js"
+],
+"{}won ·{}lost of{}closed": [
+"paper.js"
+],
+"falls{}% from its top (top so far{})": [
+"paper.js"
+],
+"{}New order": [
+"paper.js"
+],
+"Go back in time with{}of pretend money. Prices move forward one day at a time, exactly as they really did, and you can't see what's coming, just like back then.": [
+"paper.js"
+],
+"Up to 4{}, separated by commas": [
+"paper.js"
+],
+"{}{}in the{}game. Switch the account at the top to play with{}.": [
+"paper.js"
+],
+"That needs{}and you have{}.": [
+"paper.js"
+],
+"You own{}.": [
+"paper.js"
+],
+"Your last replay ·{}": [
+"paper.js"
+],
+"{}to{},{}trades.": [
+"paper.js"
+],
+"Replay finished ·{}": [
+"paper.js"
+],
+"From{}to{},{}trade{}.": [
+"paper.js"
+],
+"Replay ·{}· day{}": [
+"paper.js"
+],
+"Started{}with{}. Use the buttons to move time forward.": [
+"paper.js"
+],
+"Next month{}": [
+"paper.js"
+],
+"{}since you started": [
+"paper.js"
+],
+"If you'd just held{}": [
+"paper.js"
+],
+"Edit order:{}": [
+"paper.js"
+],
+"(top so far{}). Total about": [
+"paper.js"
+],
+"Switched to “{}”": [
+"paper.js"
+],
+"Delete the “{}” practice account? Its money, holdings and history are wiped. This can’t be undone.": [
+"paper.js"
+],
+"“{}” is ready": [
+"paper.js"
+],
+"is{}% of your account. If it fell 20%, your whole account would drop about{}%. Spreading money across more things lowers that risk.": [
+"paper.js"
+],
+"Short sales are{}% of your account. Shorts can lose more than you put in if prices jump.": [
+"paper.js"
+],
+", is{}% of your account. Under 25% each is usually considered well spread.": [
+"paper.js"
+],
+"Your biggest holding is{}% of your account, and you own{}different thing{}. Nice and balanced.": [
+"paper.js"
+],
+"{}by now": [
+"paper.js"
+],
+"If you’d kept them: worth{}now,": [
+"paper.js"
+],
+"{}{}· expires in{}day{}· swings{}% a year": [
+"paper.js"
+],
+"Buy a{}:{}{}": [
+"paper.js"
+],
+"You’re betting{}{}": [
+"paper.js"
+],
+"(the break-even) by{}.": [
+"paper.js"
+],
+"US cash{}": [
+"paper.js"
+],
+"Sell how many of your{}contracts?": [
+"paper.js"
+]
+}
+}

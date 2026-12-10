@@ -1,0 +1,90 @@
+. StockPulse only watches prices and sends alerts. It never buys or sells anything, and its ratings are automated, not personal financial advice.|। StockPulse सिर्फ़ भावों पर नज़र रखता है और अलर्ट भेजता है। यह कभी कुछ नहीं ख़रीदता या बेचता, और इसकी रेटिंग स्वचालित हैं, निजी निवेश सलाह नहीं।
+shared|ने शेयर किए
+stock|स्टॉक
+stocks|स्टॉक
+Added|जोड़े गए:
+Share your|शेयर करें: आपकी
+watchlist|वॉचलिस्ट
+Copy|कॉपी करें
+· checking every|· जाँच हर
+day|दिन
+days|दिन
+unread|अनपढ़े
+from your watchlist? Its targets and position will be deleted.|— वॉचलिस्ट से? इसके टारगेट और पोज़ीशन मिट जाएँगे।
+× · last|× · पिछला
+with…|से तुलना…
+Step|चरण
+Hi|नमस्ते
+Refresh|ताज़ा करें
+ago|पहले
+symbols in|सिंबल, समय
+failed|विफल
+guests)|मेहमान)
+years|साल
+done.|पूरे।
+Lesson|पाठ
+right|सही
+. Anonymous: no names, just counts. Popular doesn't mean good.|। गुमनाम: कोई नाम नहीं, सिर्फ़ गिनती। लोकप्रिय का मतलब अच्छा नहीं।
+Only|सिर्फ़
+per|प्रति
+Your|आपकी
+about|लगभग
+Done:|हो गया:
+now has|के पास अब है
+cash|कैश
+Gift|तोहफ़ा
+. This can’t be undone.|। यह वापस नहीं होगा।
+. This can't be undone.|। यह वापस नहीं होगा।
+Done for|इतने लोगों के लिए हो गया:
+people|लोग
+trades|ट्रेड
+trades.|ट्रेड।
+trade|ट्रेड
+Badges:|बैज:
+Analysing|जाँच हो रही है:
+checked|जाँचे
+List|सूची
+holding|होल्डिंग
+Imported|इम्पोर्ट हुईं:
+new|नए
+(now|(अभी
+Download|डाउनलोड
+sale|बिक्री
+. Not included: surcharge on very high incomes, brokerage and STT, losses from earlier years, and the special rule for shares bought before 1 February 2018. Check with a chartered accountant before you file.|। इसमें शामिल नहीं: बहुत ऊँची आय पर सरचार्ज, ब्रोकरेज और STT, पिछले सालों का घाटा, और 1 फ़रवरी 2018 से पहले ख़रीदे शेयरों का ख़ास नियम। फ़ाइल करने से पहले किसी चार्टर्ड अकाउंटेंट से जाँच लें।
+Messages|संदेश
+accounts,|खाते,
+. The site restarts now: wait a minute, then sign in again.|। साइट अब फिर से शुरू होगी: एक मिनट रुकें, फिर दोबारा साइन इन करें।
+Switches|स्विच
+Discussions|चर्चाएँ
+Explain|समझाएँ
+solved|हल
+Inbox|इनबॉक्स
+Leagues|लीग
+Trophies|ट्रॉफ़ियाँ
+Invite|बुलाएँ
+Money|पैसा
+Goal:|लक्ष्य:
+last|पिछले
+lost|हारे
+. Use Cover to buy it back.|। वापस ख़रीदने के लिए कवर इस्तेमाल करें।
+. Sell your shares before shorting it.|। शॉर्ट करने से पहले अपने शेयर बेचें।
+. Sells all of them at|। फिर सब बेचता है, भाव
+Place|लगाएँ
+order|ऑर्डर
+account|खाता
+falls|गिरे
+Started|शुरू:
+. Use the buttons to move time forward.|। समय आगे बढ़ाने के लिए बटन इस्तेमाल करें।
+. Nice and balanced.|। अच्छा संतुलन।
+contracts?|कॉन्ट्रैक्ट?
+disclaimer|अस्वीकरण
+Disclaimer|अस्वीकरण
+Skip to content|सीधे सामग्री पर जाएँ
+(chart)|(चार्ट)
+Earned:|मिला:
+Not earned yet:|अभी नहीं मिला:
+Opening…|खुल रहा है…
+Please fill in your name, a valid email and a message.|कृपया अपना नाम, सही ईमेल और संदेश भरें।
+Sending…|भेजा जा रहा है…
+Thanks, your message was sent. We usually reply within a couple of days.|धन्यवाद, आपका संदेश भेज दिया गया। हम आमतौर पर एक-दो दिन में जवाब देते हैं।
+Something went wrong. Please try again.|कुछ गड़बड़ हो गई। कृपया फिर कोशिश करें।

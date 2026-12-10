@@ -1,0 +1,163 @@
+re:^(\d) of 3 added\. Search by name or ticker\.$	3 में से {1} जुड़े। नाम या टिकर से खोजें।
+re:^Over the last (year|\d+ trading days) the price went from (.+?) to (.+?), ([+−-][\d.]+%)\. That's (.+)\.$	पिछले {1} में भाव {2} से {3} हुआ, {4}। यह {5} रहा।
+re:^(\d+) trading days$	{1} कारोबारी दिन
+re:^Its highest price this year was (.+?) and its lowest (.+?)\. Today it's (.+?) that range, (\d+)% below the high\.$	इस साल इसका सबसे ऊँचा भाव {1} और सबसे निचला {2} रहा। आज यह उस दायरे {3} है, ऊँचे स्तर से {4}% नीचे।
+re:^Its highest price this year was (.+?) and its lowest (.+?)\. Today it's (.+?) that range, right at the high\.$	इस साल इसका सबसे ऊँचा भाव {1} और सबसे निचला {2} रहा। आज यह उस दायरे {3} है, ठीक ऊँचे स्तर पर।
+re:^The price is above both its 50-day and 200-day average lines\. Traders call this an uptrend\.(?: (.+))?$	भाव अपनी 50-दिन और 200-दिन, दोनों औसत लाइनों से ऊपर है। ट्रेडर इसे अपट्रेंड कहते हैं। {1}
+re:^The price is below both its 50-day and 200-day average lines\. Traders call this a downtrend\.(?: (.+))?$	भाव अपनी 50-दिन और 200-दिन, दोनों औसत लाइनों से नीचे है। ट्रेडर इसे डाउनट्रेंड कहते हैं। {1}
+re:^The price is above its 200-day average \(the long-term trend is up\) but has wobbled recently\.(?: (.+))?$	भाव अपने 200-दिन के औसत से ऊपर है (लंबी अवधि का ट्रेंड ऊपर है), पर हाल में डगमगाया है। {1}
+re:^The price is below its 200-day average \(the long-term trend is down\) but has bounced recently\.(?: (.+))?$	भाव अपने 200-दिन के औसत से नीचे है (लंबी अवधि का ट्रेंड नीचे है), पर हाल में उछला है। {1}
+re:^A (golden|death) cross happened (today|\d+ days ago): the 50-day line crossed (above|below) the 200-day\.$	{2} {1} क्रॉस हुआ: 50-दिन की लाइन 200-दिन की लाइन से {3} गई।
+re:^(\d+) days ago$	{1} दिन पहले
+re:^RSI is (\d+), above 70\. It has risen fast lately and sometimes cools off after a run like this\.$	RSI {1} है, 70 से ऊपर। हाल में यह तेज़ी से बढ़ा है और ऐसी तेज़ी के बाद कभी-कभी ठंडा पड़ता है।
+re:^RSI is (\d+), under 30\. It has fallen fast lately and sometimes bounces after a drop like this\.$	RSI {1} है, 30 से नीचे। हाल में यह तेज़ी से गिरा है और ऐसी गिरावट के बाद कभी-कभी उछलता है।
+re:^RSI is (\d+), in the normal 30 to 70 zone\. No unusually fast move right now\.$	RSI {1} है, सामान्य 30 से 70 के दायरे में। अभी कोई असामान्य तेज़ चाल नहीं।
+re:^On a typical day it moves about ([\d.]+)%, which is (.+?)\. Its worst fall from a high this year was (\d+)%\.(?: (.+))?$	आम दिन में यह लगभग {1}% हिलता है, जो {2} है। इस साल ऊँचे स्तर से इसकी सबसे बड़ी गिरावट {3}% रही। {4}
+re:^In the last month it's ([+−-][\d.]+%), and ([+−-][\d.]+%) in the last week\.$	पिछले महीने में यह {1} रहा, और पिछले हफ़्ते में {2}।
+re:^In the last month it's ([+−-][\d.]+%)\.$	पिछले महीने में यह {1} रहा।
+re:^(.+): (a strong year|a good year|a flat year|a weak year|a rough year), (trending up|trending down|mixed signals)\.$	{1}: {2}, {3}।
+re:^(.+) (jumped|rose|fell sharply|slipped|barely moved) today \((.+)\)\.$	आज {1} {2} ({3})।
+re:^(\d+) of your (\d+) watchlist stocks are up\. Best: (\S+) ([^;]+); worst: (\S+) (.+)\.$	आपकी वॉचलिस्ट के {2} में से {1} स्टॉक ऊपर हैं। सबसे अच्छा: {3} {4}; सबसे बुरा: {5} {6}।
+re:^(\d+) of your (\d+) watchlist stocks are up\. Best: (\S+) (.+)\.$	आपकी वॉचलिस्ट के {2} में से {1} स्टॉक ऊपर हैं। सबसे अच्छा: {3} {4}।
+re:^(\d+) of your (\d+) watchlist stocks are up\. worst: (\S+) (.+)\.$	आपकी वॉचलिस्ट के {2} में से {1} स्टॉक ऊपर हैं। सबसे बुरा: {3} {4}।
+re:^(\d+) of your (\d+) watchlist stocks are up\.$	आपकी वॉचलिस्ट के {2} में से {1} स्टॉक ऊपर हैं।
+re:^You got (\d+) alerts? in the last 24 hours\. Your practice money is (.+) since yesterday\.$	पिछले 24 घंटों में आपको {1} अलर्ट मिले। कल से आपका प्रैक्टिस पैसा {2} है।
+re:^You got (\d+) alerts? in the last 24 hours\.$	पिछले 24 घंटों में आपको {1} अलर्ट मिले।
+re:^No alerts for you in the last 24 hours\. Your practice money is (.+) since yesterday\.$	पिछले 24 घंटों में आपके लिए कोई अलर्ट नहीं। कल से आपका प्रैक्टिस पैसा {1} है।
+re:^Close at least 3 trades \(sell something you bought\) and I'll review how you're doing\. So far: (\d+)\.$	कम से कम 3 ट्रेड बंद करें (जो ख़रीदा उसे बेचें), फिर मैं बताऊँगा कि आप कैसा कर रहे हैं। अब तक: {1}।
+re:^Your average loss \((.+?)\) is bigger than your average win \((.+?)\)\. Try a stop-loss order so one bad trade can't wipe out several good ones\.$	आपका औसत घाटा ({1}) आपकी औसत जीत ({2}) से बड़ा है। स्टॉप-लॉस ऑर्डर आज़माएँ ताकि एक बुरा ट्रेड कई अच्छे ट्रेड का फ़ायदा न मिटा दे।
+re:^You keep losing trades about (.+?) but winners only (.+?)\. Many beginners sell winners too early and hold losers hoping they'll come back\. Try the opposite\.$	आप घाटे वाले ट्रेड लगभग {1} रखते हैं, पर मुनाफ़े वाले सिर्फ़ {2}। कई नए लोग मुनाफ़े वाले जल्दी बेच देते हैं और घाटे वाले इस उम्मीद में रखते हैं कि वे लौट आएँगे। इसका उल्टा करके देखें।
+re:^(\d+) min$	{1} मिनट
+re:^(\d+) h$	{1} घंटे
+re:^You won (\d+)% of your trades\. Nice\.$	आपने अपने {1}% ट्रेड जीते। बढ़िया।
+re:^Only (\d+)% of trades were winners\. Before buying, write down why in the Journal, and check later which reasons worked\.$	सिर्फ़ {1}% ट्रेड मुनाफ़े में रहे। ख़रीदने से पहले डायरी में वजह लिखें, और बाद में देखें कि कौन-सी वजहें काम आईं।
+re:^You made (\d+) trades this week\. Trading very often usually adds costs and mistakes\. Fewer, better-planned trades tend to do better\.$	आपने इस हफ़्ते {1} ट्रेड किए। बहुत ज़्यादा ट्रेडिंग से अक्सर ख़र्च और ग़लतियाँ बढ़ती हैं। कम पर बेहतर सोचे हुए ट्रेड आमतौर पर बेहतर रहते हैं।
+re:^Costs \((.+?)\) ate a big part of your result\. Fewer trades means fewer costs\.$	ख़र्च ({1}) ने आपके नतीजे का बड़ा हिस्सा खा लिया। कम ट्रेड यानी कम ख़र्च।
+re:^(\S+) is (\d+)% of your account\. If it falls hard, so does everything\. Spreading money over more stocks lowers that risk\.$	{1} आपके खाते का {2}% है। अगर यह ज़ोर से गिरा तो सब कुछ गिरेगा। ज़्यादा स्टॉक में पैसा बाँटने से यह जोखिम घटता है।
+re:^About break-even across (\d+) closed trades\.$	{1} बंद ट्रेड में लगभग न नफ़ा न नुक़सान।
+re:^Up (.+) across (\d+) closed trades\.$	{2} बंद ट्रेड में {1} ऊपर।
+re:^Down (.+) across (\d+) closed trades\.$	{2} बंद ट्रेड में {1} नीचे।
+re:^1 share costs (.+?)\. Many US apps let you buy a fraction of a share from about \$5\.$	1 शेयर की क़ीमत {1} है। कई अमेरिकी ऐप लगभग $5 से शेयर का एक हिस्सा ख़रीदने देते हैं।
+re:^1 share costs (.+?)\. With a typical ₹20 brokerage fee, buy at least about ₹2,000 so fees stay under 1%\.$	1 शेयर की क़ीमत {1} है। आम ₹20 ब्रोकरेज फ़ीस के साथ, कम से कम लगभग ₹2,000 का ख़रीदें ताकि फ़ीस 1% से कम रहे।
+re:^Couldn't get a price for (.+?) right now\. Try again in a minute\.$	अभी {1} का भाव नहीं मिल सका। एक मिनट में फिर कोशिश करें।
+re:^Couldn't get a price for (.+?) right now$	अभी {1} का भाव नहीं मिल सका
+re:^Couldn't get a price for (.+)$	{1} का भाव नहीं मिल सका
+re:^Couldn't load prices for (.+) from that date\. It may not have been trading yet, or the symbol may be wrong\.$	उस तारीख़ से {1} के भाव नहीं मिल सके। हो सकता है तब इसका कारोबार शुरू न हुआ हो, या सिंबल ग़लत हो।
+re:^Couldn't find (.+)$	{1} नहीं मिला
+re:^Not enough cash: this needs (.+)$	कैश काफ़ी नहीं: इसके लिए {1} चाहिए
+re:^One gift can be worth at most (.+) \(this is (.+)\)$	एक तोहफ़ा ज़्यादा से ज़्यादा {1} का हो सकता है (यह {2} का है)
+re:^One gift can be at most (.+)$	एक तोहफ़ा ज़्यादा से ज़्यादा {1} का हो सकता है
+re:^Recurring buy set: (.+) of (.+) every (.+)\. The first buy happens within a minute\.$	बार-बार की ख़रीद तय: हर {3} {2} का {1}। पहली ख़रीद एक मिनट के अंदर होगी।
+re:^Restore failed, nothing was changed: (.+)$	रीस्टोर नहीं हुआ, कुछ नहीं बदला: {1}
+re:^That's less than one share \((.+)\)\. Stocks are bought in whole shares, so raise the amount\.$	यह एक शेयर से कम है ({1})। स्टॉक पूरे शेयरों में ख़रीदे जाते हैं, इसलिए रक़म बढ़ाएँ।
+re:^The email service said: (.+)$	ईमेल सेवा ने कहा: {1}
+re:^The stop-loss must be below today's price \((.+)\)$	स्टॉप-लॉस आज के भाव ({1}) से नीचे होना चाहिए
+re:^The target must be above today's price \((.+)\)$	टारगेट आज के भाव ({1}) से ऊपर होना चाहिए
+re:^They only have (.+) in cash$	उनके पास सिर्फ़ {1} कैश है
+re:^You can have up to (\d+) goals$	आपके ज़्यादा से ज़्यादा {1} लक्ष्य हो सकते हैं
+re:^You can send up to (\d+) gifts a day$	आप दिन में ज़्यादा से ज़्यादा {1} तोहफ़े भेज सकते हैं
+re:^You don't have (.+) shares of (.+) to give$	आपके पास देने के लिए {2} के {1} शेयर नहीं हैं
+re:^You only have (.+) to spend$	ख़र्च के लिए आपके पास सिर्फ़ {1} है
+re:^You only have (.+) of (.+)$	आपके पास {2} के सिर्फ़ {1} हैं
+re:^You only own (.+?)\.?$	आपके पास सिर्फ़ {1} हैं।
+re:^(.+) didn't trade yet on that date\. Try a later date\.$	उस तारीख़ पर {1} का कारोबार शुरू नहीं हुआ था। बाद की तारीख़ आज़माएँ।
+re:^(.+) has no prices after that date$	उस तारीख़ के बाद {1} के भाव नहीं हैं
+re:^No price history for (.+)$	{1} का भाव इतिहास नहीं है
+re:^(\S+) hit your (.+) target$	{1} आपके {2} के टारगेट पर पहुँचा
+re:^(\S+) fell to your (.+) level$	{1} गिरकर आपके {2} के स्तर पर आया
+re:^Now (.+) \(([+-][\d.]+)% today\)$	अभी {1} (आज {2}%)
+re:^Now (.+)\. Price (.+) \(([+-][\d.]+)% today\)\.$	अभी {1}। भाव {2} (आज {3}%)।
+re:^(\S+) reached your stop-loss level$	{1} आपके स्टॉप-लॉस स्तर पर पहुँचा
+re:^(\S+) reached your take-profit level$	{1} आपके टेक-प्रॉफ़िट स्तर पर पहुँचा
+re:^Position ([+-][\d.]+)% \((.+) vs cost (.+)\)$	पोज़ीशन {1}% ({2}, लागत {3})
+re:^(\S+) up ([+-][\d.]+)% today$	{1} आज {2}% ऊपर
+re:^(\S+) down ([+-][\d.]+)% today$	{1} आज {2}% नीचे
+re:^(.+), crossed ([+-][\d.]+)% \(prev close (.+)\)$	{1}, {2}% पार (पिछला बंद {3})
+re:^(\S+) surging: ([+-][\d.]+)% in 15 min$	{1} में तेज़ उछाल: 15 मिनट में {2}%
+re:^(\S+) dropping fast: ([+-][\d.]+)% in 15 min$	{1} तेज़ी से गिर रहा: 15 मिनट में {2}%
+re:^([$₹][\d.,]+) to ([$₹][\d.,]+)$	{1} से {2}
+re:^(\S+) down ([+-]?[\d.]+)% from today's high$	{1} आज के ऊँचे स्तर से {2}% नीचे
+re:^High (.+), now (.+)$	ऊँचा {1}, अभी {2}
+re:^(\S+) gapped up ([+-][\d.]+)% at the open$	{1} खुलते ही {2}% ऊपर
+re:^(\S+) gapped down ([+-][\d.]+)% at the open$	{1} खुलते ही {2}% नीचे
+re:^Open (.+) vs prev close (.+)$	खुला {1}, पिछला बंद {2}
+re:^(\S+) is oversold \(RSI (\d+)\)$	{1} ओवरसोल्ड है (RSI {2})
+re:^(\S+) is overbought \(RSI (\d+)\)$	{1} ओवरबॉट है (RSI {2})
+re:^RSI\(14\) under (\S+) at (.+)\. Possible bounce setup\.$	RSI(14) {1} से नीचे, भाव {2}। उछाल की संभावना।
+re:^RSI\(14\) over (\S+) at (.+)\. Stretched; pullback risk\.$	RSI(14) {1} से ऊपर, भाव {2}। ज़्यादा खिंचा हुआ; गिरावट का जोखिम।
+re:^(\S+) at a 52-week high$	{1} 52 हफ़्ते के ऊँचे स्तर पर
+re:^(\S+) at a 52-week low$	{1} 52 हफ़्ते के निचले स्तर पर
+re:^(.+) vs 52-week high (.+)$	{1}, 52 हफ़्ते का ऊँचा {2}
+re:^(.+) vs 52-week low (.+)$	{1}, 52 हफ़्ते का निचला {2}
+re:^(\S+) golden cross$	{1} गोल्डन क्रॉस
+re:^(\S+) death cross$	{1} डेथ क्रॉस
+re:^50-day average crossed above the 200-day today$	आज 50-दिन का औसत 200-दिन से ऊपर गया
+re:^50-day average crossed below the 200-day today$	आज 50-दिन का औसत 200-दिन से नीचे गया
+re:^50-day average crossed above the 200-day (\d+) session\(s\) ago$	{1} सत्र पहले 50-दिन का औसत 200-दिन से ऊपर गया
+re:^50-day average crossed below the 200-day (\d+) session\(s\) ago$	{1} सत्र पहले 50-दिन का औसत 200-दिन से नीचे गया
+re:^(\S+) trading on unusual volume \(([\d.]+)x\)$	{1} में असामान्य कारोबार ({2}x)
+re:^Projected ([\d.]+)M vs avg ([\d.]+)M, price ([+-][\d.]+)%$	अनुमान {1}M, औसत {2}M, भाव {3}%
+re:^([+-][\d.]+)% day$	दिन में {1}%
+re:^([+-][\d.]+)% in 15m$	15 मिनट में {1}%
+re:^Gap ([+-][\d.]+)%$	गैप {1}%
+re:^Oversold · RSI (\d+)$	ओवरसोल्ड · RSI {1}
+re:^Overbought · RSI (\d+)$	ओवरबॉट · RSI {1}
+re:^(\S+) in the news$	{1} ख़बरों में
+re:^New IPO: (.+)$	नया IPO: {1}
+re:^IPO opens today: (.+)$	IPO आज खुला: {1}
+re:^Last day to apply: (.+) IPO$	आवेदन का आख़िरी दिन: {1} IPO
+re:^(.+) is expected to start trading tomorrow$	{1} का कारोबार कल शुरू होने की उम्मीद है
+re:^(.+) is expected to start trading today$	{1} का कारोबार आज शुरू होने की उम्मीद है
+re:^(\S+) reports earnings (today|tomorrow)$	{1} {2} नतीजे देगा
+re:^(\S+) paid a dividend of (.+) per share$	{1} ने प्रति शेयर {2} का डिविडेंड दिया
+re:^(\S+) had a (\S+) stock split$	{1} में {2} स्टॉक स्प्लिट हुआ
+re:^You're the (.+) practice-trading champion!$	आप {1} के प्रैक्टिस-ट्रेडिंग चैंपियन हैं!
+re:^In under an hour: (.+) \((.+)\)$	एक घंटे के अंदर: {1} ({2})
+re:^(\d+) updates on (.+)$	{2} पर {1} अपडेट
+re:^Your portfolio is down ([\d.]+)% today$	आपका पोर्टफोलियो आज {1}% नीचे है
+re:^Paper order cancelled: (buy|sell) (\S+) (\S+)$	प्रैक्टिस ऑर्डर रद्द: {3} के {2} ({1})
+re:^Recurring buy skipped: (\S+)$	बार-बार की ख़रीद छूटी: {1}
+re:^Paper trade filled: bought (\S+) (\S+)$	प्रैक्टिस ट्रेड पूरा: {2} के {1} ख़रीदे
+re:^Paper trade filled: sold (\S+) (\S+)$	प्रैक्टिस ट्रेड पूरा: {2} के {1} बेचे
+re:^(Limit|Stop-loss|Trailing stop|Recurring buy) order filled at (.+)\. Practice money only\.$	{1} ऑर्डर {2} पर पूरा हुआ। सिर्फ़ प्रैक्टिस पैसा।
+re:^Bracket (target|stop-loss) hit at (.+), so the other half was cancelled\. Practice money only\.$	ब्रैकेट का {1} {2} पर लगा, इसलिए दूसरा हिस्सा रद्द हुआ। सिर्फ़ प्रैक्टिस पैसा।
+re:^New (strong buy|buy) rating: (\S+)$	नई {1} रेटिंग: {2}
+re:^(Strong buy signal|Buy signal|Worth watching): (\S+), (.+)$	{1}: {2}, {3}
+re:^League results: you won (.+) for (.+)!$	लीग के नतीजे: आपने {2} के लिए {1} जीती!
+re:^League results: (second|third) in (.+) for (.+)$	लीग के नतीजे: {3} के लिए {2} में {1} स्थान
+re:^League results: (.+) won (.+) for (.+)$	लीग के नतीजे: {3} के लिए {2} में {1} जीते
+re:^Your practice money grew ([+-][\d.]+)%, the best of (\d+)\. A gold trophy is in your cabinet\.(?: (.+))?$	आपका प्रैक्टिस पैसा {1}% बढ़ा, {2} में सबसे अच्छा। आपकी अलमारी में सोने की ट्रॉफ़ी है। {3}
+re:^You finished (\S+) of (\d+) with ([+-][\d.]+)%\. (.+) won with ([+-][\d.]+)%\. A (silver|bronze) trophy is in your cabinet\.(?: (.+))?$	आप {2} में से {1} स्थान पर रहे, {3}% के साथ। {4} {5}% के साथ जीते। आपकी अलमारी में {6} ट्रॉफ़ी है। {7}
+re:^(.+) grew their practice money ([+-][\d.]+)%\. You finished (\S+) of (\d+) with ([+-][\d.]+)%\.(?: (.+))?$	{1} का प्रैक्टिस पैसा {2}% बढ़ा। आप {4} में से {3} स्थान पर रहे, {5}% के साथ। {6}
+re:^Practice dividend: (\S+) paid you (.+)$	प्रैक्टिस डिविडेंड: {1} ने आपको {2} दिए
+re:^Practice dividend: (\S+) cost you (.+)$	प्रैक्टिस डिविडेंड: {1} से आपके {2} कटे
+re:^(\S+) paid (.+) a share on your (\S+) shares: (.+) added to your cash\.$	{1} ने आपके {3} शेयरों पर प्रति शेयर {2} दिए: आपके कैश में {4} जुड़े।
+re:^You're short (\S+), so you paid its (.+) dividend: (.+) taken from your cash\.$	आपका {1} में शॉर्ट है, इसलिए उसका {2} डिविडेंड आपने दिया: आपके कैश से {3} कटे।
+re:^Stock split: (\S+) (\S+)$	स्टॉक स्प्लिट: {1} {2}
+re:^(\S+) split (\S+): you now have (\S+) shares at (.+) each\. Same total value\.$	{1} का {2} स्प्लिट: अब आपके पास {4} प्रति शेयर पर {3} शेयर हैं। कुल क़ीमत वही।
+re:^([+−-]\d+)% over the past year, ([+−-]\d+)% over 6 months$	पिछले एक साल में {1}%, 6 महीनों में {2}%
+re:^Cooled off recently \(RSI (\d+), (\d+)% below its 1-year high\), a calmer entry point$	हाल में ठंडा पड़ा (RSI {1}, 1 साल के ऊँचे स्तर से {2}% नीचे), ख़रीदने का शांत मौक़ा
+re:^Rose very fast lately \(RSI (\d+)\): often pauses or dips after this$	हाल में बहुत तेज़ी से बढ़ा (RSI {1}): इसके बाद अक्सर रुकता या गिरता है
+re:^Fell as much as (\d+)% from a peak this year$	इस साल शिखर से {1}% तक गिरा
+re:^Recent news: (\d+) positive and (\d+) negative headlines of (\d+)$	हाल की ख़बरें: {3} में से {1} अच्छी और {2} बुरी सुर्ख़ियाँ
+re:^Analysts' average view: (.+)$	एनालिस्टों की औसत राय: {1}
+re:^Expensive or loss-making on earnings \(P/E (-?\d+)\)$	कमाई के हिसाब से महँगा या घाटे में (P/E {1})
+re:^(\d+)m ago( ·)?$	{1} मिनट पहले{2}
+re:^(\d+)h ago( ·)?$	{1} घंटे पहले{2}
+re:^(\d+)d ago( ·)?$	{1} दिन पहले{2}
+re:^Start: (.+)$	शुरू करें: {1}
+re:^(\d)\. (Beginner|Intermediate|Advanced)$	{1}. {2}
+re:^Stock (\d)$	स्टॉक {1}
+re:^(\d+) of (\d+) match$	{2} में से {1} मेल खाते हैं
+re:^Best % return from Monday to Sunday \((US|India) account\)\. Ends in (\d+) days? (\d+) h\. Make at least one trade this week to enter\.$	सोमवार से रविवार तक सबसे अच्छा % रिटर्न ({1} खाता)। {2} दिन {3} घंटे में ख़त्म। हिस्सा लेने के लिए इस हफ़्ते कम से कम एक ट्रेड करें।
+re:^Best % return from Monday to Sunday \((US|India) account\)\. Ends in (\d+) h\. Make at least one trade this week to enter\.$	सोमवार से रविवार तक सबसे अच्छा % रिटर्न ({1} खाता)। {2} घंटे में ख़त्म। हिस्सा लेने के लिए इस हफ़्ते कम से कम एक ट्रेड करें।
+re:^(\d+) trades? this week$	इस हफ़्ते {1} ट्रेड
+re:^(\d+) open$	{1} खुले
+re:^Pretend money, real prices\. Started (.+) with (.+)\.$	नकली पैसा, असली भाव। {1} को {2} से शुरू किया।
+re:^(.+) all time$	शुरुआत से {1}
+re:^Updated (.+)$	{1} अपडेट हुआ
+re:^(.+?) ?Green means up and red means down; the stronger the colour, the bigger the move\. Tap a tile for its chart\.$	{1} हरा मतलब ऊपर, लाल मतलब नीचे; रंग जितना गहरा, चाल उतनी बड़ी। चार्ट के लिए किसी टाइल पर टैप करें।
+re:^US sectors are tracked through their sector funds \(XLK for technology, XLF for financials…\)\.$	अमेरिकी सेक्टर उनके सेक्टर फ़ंड से ट्रैक होते हैं (टेक्नोलॉजी के लिए XLK, वित्तीय के लिए XLF…)।
+re:^India sectors use the NSE sector indices \(NIFTY IT, BANK NIFTY…\)\.$	भारतीय सेक्टर NSE के सेक्टर इंडेक्स इस्तेमाल करते हैं (NIFTY IT, BANK NIFTY…)।
+re:^Metals and energy, priced in US dollars \(futures\)\.$	धातु और ऊर्जा, अमेरिकी डॉलर में भाव (फ़्यूचर्स)।
+re:^The 12 largest coins\.$	12 सबसे बड़े कॉइन।

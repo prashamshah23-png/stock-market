@@ -1,0 +1,41 @@
+First trade|पहला ट्रेड
+Made your first practice trade|आपने अपना पहला प्रैक्टिस ट्रेड किया
+First profit|पहला मुनाफ़ा
+Sold something for more than you paid|कुछ ऐसा बेचा जो ख़रीद से ज़्यादा में बिका
+Safety first|सुरक्षा पहले
+A stop-loss order protected you|एक स्टॉप-लॉस ऑर्डर ने आपको बचाया
+Patient buyer|धैर्यवान ख़रीदार
+A limit order filled at your price|एक लिमिट ऑर्डर आपके भाव पर पूरा हुआ
+Spread out|फैला हुआ निवेश
+Own 5 different things at once|एक साथ 5 अलग-अलग चीज़ें रखें
+Globetrotter|दुनिया का सैलानी
+Traded in both the US and India accounts|अमेरिका और भारत, दोनों खातों में ट्रेड किया
+Getting going|शुरुआत हो गई
+Made 10 trades|10 ट्रेड किए
+Seasoned trader|मँजा हुआ ट्रेडर
+Made 50 trades|50 ट्रेड किए
+Up 10%|10% ऊपर
+An account grew 10% above its starting money|एक खाता अपनी शुरुआती रक़म से 10% बढ़ा
+Thinker|विचारक
+Wrote a reason for 5 trades|5 ट्रेड के लिए वजह लिखी
+On a roll|लगातार जारी
+Traded 5 days in a row|लगातार 5 दिन ट्रेड किया
+Weekly winner|हफ़्ते का विजेता
+Best return in a week's challenge|हफ़्ते के मुक़ाबले में सबसे अच्छा रिटर्न
+Monthly champion|महीने का चैंपियन
+Best return over a whole month|पूरे महीने में सबसे अच्छा रिटर्न
+better|बेहतर
+worse|ख़राब
+beating|बाज़ार से आगे हैं
+Listen|सुनें
+Certificate|सर्टिफ़िकेट
+Claim|स्वीकार करें
+Worth|क़ीमत
+date estimated|तारीख़ अनुमानित
+from Yahoo Finance|Yahoo Finance से
+may be up to 15 minutes late|15 मिनट तक देर हो सकती है
+may be up to 15 minutes late ·|15 मिनट तक देर हो सकती है ·
+downloaded|डाउनलोड किया गया
+stop-loss|स्टॉप-लॉस
+Expected yearly return (%)|अनुमानित सालाना रिटर्न (%)
+Opened|खुला

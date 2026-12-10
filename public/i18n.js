@@ -138,7 +138,7 @@ function hiDialogs() {
 let hiLoading = null, hiFull = false;
 function loadHi() {
   if (!hiLoading) hiLoading = window.SP_HI ? Promise.resolve() : new Promise(res => {
-    const s = document.createElement('script'); s.src = '/hi.js?v=2'; s.onload = s.onerror = () => res(); document.head.appendChild(s);
+    const s = document.createElement('script'); s.src = '/hi.js?v=3'; s.onload = s.onerror = () => res(); document.head.appendChild(s);
   });
   return hiLoading.then(() => { if (window.SP_HI && !hiFull) { Object.assign(HI, window.SP_HI); hiFull = true; hiPats = null; } });
 }

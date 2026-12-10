@@ -14,6 +14,7 @@ const NAMES = { 'GC=F': 'Gold', 'SI=F': 'Silver', 'HG=F': 'Copper', 'CL=F': 'Cru
 const label = s => NAMES[s] || String(s).replace(/\.NS$|-USD$/, '');
 const acctOf = s => /\.(NS|BO)$/.test(s) ? 'INR' : 'USD';
 const whole = s => !/(-USD|=F)$/.test(s);
+const isHi = () => store.get('sp_lang', 'en') === 'hi';   // paragraphs with bold words inside get a whole Hindi version
 const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const I = {
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -273,7 +274,7 @@ function trade(v) {
       <label class="pp-costs"><input type="checkbox" id="costsOn"><span><b>Charge real-life costs</b><span class="t3 small">Brokerage, taxes and exchange fees, like a real broker. Makes your profit true to life.</span></span></label>
       <div class="pp-est" id="est"></div>
       <button class="btn primary wide" id="go" disabled>Choose something to trade</button>
-      <p class="t3 small" style="margin:12px 0 0">Want alerts when it hits your price? <a href="/">Add it to your StockPulse watchlist</a>. Practice money only. Real prices from Yahoo Finance (some delayed ~15 min). Market orders fill straight away, even when the market is closed, at the last price.</p>
+      <p class="t3 small" style="margin:12px 0 0">${isHi() ? 'अपने भाव पर पहुँचने पर अलर्ट चाहिए? <a href="/">इसे अपनी StockPulse वॉचलिस्ट में जोड़ें</a>। सिर्फ़ प्रैक्टिस पैसा। असली भाव Yahoo Finance से (कुछ ~15 मिनट देर से)। मार्केट ऑर्डर तुरंत पूरे होते हैं, बाज़ार बंद होने पर भी, आख़िरी भाव पर।' : 'Want alerts when it hits your price? <a href="/">Add it to your StockPulse watchlist</a>. Practice money only. Real prices from Yahoo Finance (some delayed ~15 min). Market orders fill straight away, even when the market is closed, at the last price.'}</p>
     </form></section></div>`;
   const inp = $('#sym'), sug = $('#sug'); let t = 0;
   inp.oninput = () => { clearTimeout(t); const q = inp.value.trim(); if (!q) { sug.classList.add('hidden'); return; }
@@ -576,7 +577,7 @@ function ordersPage(v) {
         <td class="r num">${money(o.now, o.acct)}</td><td class="r">${dist(o)}</td>
         <td class="t3 small">${new Date(o.ts * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' })}</td>
         <td class="r" style="white-space:nowrap"><button class="btn sm primary" data-edit="${o.id}">Edit</button> <button class="btn sm danger" data-cancel="${o.id}">Cancel</button></td></tr>`).join('')}</tbody></table></div>`
-      : `<div class="empty"><h3>No waiting orders</h3><p>Place a <b>limit</b> order to buy only when the price falls to your number, or a <b>stop-loss</b> to sell automatically if it drops. Tip: the <b>Stop-loss</b> button next to each holding on the Dashboard fills one in for you.</p><a class="btn primary" href="#/trade">Place an order</a></div>`}</section>
+      : `<div class="empty"><h3>No waiting orders</h3><p>${isHi() ? 'भाव आपके तय नंबर तक गिरने पर ही ख़रीदने के लिए <b>लिमिट</b> ऑर्डर लगाएँ, या भाव गिरने पर अपने-आप बेचने के लिए <b>स्टॉप-लॉस</b>। टिप: डैशबोर्ड पर हर होल्डिंग के पास का <b>स्टॉप-लॉस</b> बटन इसे आपके लिए भर देता है।' : 'Place a <b>limit</b> order to buy only when the price falls to your number, or a <b>stop-loss</b> to sell automatically if it drops. Tip: the <b>Stop-loss</b> button next to each holding on the Dashboard fills one in for you.'}</p><a class="btn primary" href="#/trade">Place an order</a></div>`}</section>
     <section class="panel" style="margin-top:20px"><div class="panel-h"><h2>Filled</h2><span class="t3 small">limit, stop-loss and sell-all orders</span></div>
     ${done.length ? `<div class="scroll-x"><table><tbody>${done.map(t => `<tr><td class="t2 small">${new Date(t.ts * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td>
       <td><span class="chip ${t.side === 'buy' ? 'up' : 'down'}">${t.how === 'stop' ? 'Stop-loss' : t.how === 'trail' ? 'Trailing stop' : t.how === 'recurring' ? 'Recurring buy' : t.how === 'limit' ? (t.side === 'buy' ? 'Buy limit' : 'Sell limit') : t.how === 'bracket' ? 'Bracket buy' : 'Sell all'}</span></td>
@@ -975,10 +976,15 @@ let OPT = { sym: store.get('pp_opt_sym', 'AAPL'), exp: null, chain: null };
 function optionsPage(v) {
   v.innerHTML = `<div id="opView"><div class="pp-head"><div><h1>Options</h1><p class="t2">Practise calls and puts with pretend money. US stocks and funds, paid from your US account.</p></div></div>
     <details class="panel pp-optintro" ${store.get('pp_opt_seen', '') ? '' : 'open'}><summary><b>New to options? Read this first</b></summary><div class="panel-b">
-      <p>An <b>option</b> is a contract that lets you bet on a stock’s price without buying the stock. One contract covers <b>100 shares</b>.</p>
+${isHi() ? `      <p><b>ऑप्शन</b> एक कॉन्ट्रैक्ट है जिससे आप स्टॉक ख़रीदे बिना उसके भाव पर दाँव लगा सकते हैं। एक कॉन्ट्रैक्ट में <b>100 शेयर</b> होते हैं।</p>
+      <p><b>कॉल</b> की क़ीमत तब बढ़ती है जब भाव <b class="up">ऊपर</b> जाता है। <b>पुट</b> की क़ीमत तब बढ़ती है जब भाव <b class="down">नीचे</b> जाता है।</p>
+      <p>आप पहले एक <b>प्रीमियम</b> देते हैं। आप ज़्यादा से ज़्यादा इतना ही गँवा सकते हैं। हर ऑप्शन का एक <b>स्ट्राइक</b> भाव और एक <b>एक्सपायरी</b> तारीख़ होती है। एक्सपायरी पर कॉल की क़ीमत (स्टॉक का भाव − स्ट्राइक) होती है अगर यह धनात्मक हो, वरना कुछ नहीं। पुट की क़ीमत (स्ट्राइक − स्टॉक का भाव) होती है अगर धनात्मक हो।</p>
+      <p>एक्सपायरी पास आने के साथ ऑप्शन हर दिन थोड़ी क़ीमत खोते हैं, इसलिए भाव को <b>काफ़ी</b> और <b>जल्दी</b> चलना होता है। नए लोगों के ख़रीदे ज़्यादातर ऑप्शन बेकार होकर ख़त्म होते हैं: इसीलिए पहले अभ्यास करना समझदारी है।</p>
+` : `      <p>An <b>option</b> is a contract that lets you bet on a stock’s price without buying the stock. One contract covers <b>100 shares</b>.</p>
       <p>A <b>call</b> gains value when the price goes <b class="up">up</b>. A <b>put</b> gains value when the price goes <b class="down">down</b>.</p>
       <p>You pay a <b>premium</b> up front. That’s the most you can lose. Each option has a <b>strike</b> price and an <b>expiry</b> date. At expiry, a call is worth (stock price − strike) if that’s positive, otherwise nothing. A put is worth (strike − stock price) if positive.</p>
       <p>Options lose a little value every day as expiry gets closer, so the price has to move <b>enough</b> and <b>soon enough</b>. Most options bought by beginners expire worthless: that’s why practising first is smart.</p>
+`}
       <p class="t3 small">Prices here are calculated from the stock’s real recent price swings (the Black-Scholes formula), with a small gap between the buy and sell price like a real market. Real option prices differ.</p></div></details>
     <section class="panel" style="margin-top:16px"><div class="panel-h pp-opth"><form id="opSym" class="pp-optsym"><input class="input mono" name="s" value="${esc(OPT.sym)}" maxlength="12" aria-label="Stock symbol" placeholder="e.g. AAPL"><button class="btn sm">Show</button></form><div id="opExp" class="seg"></div><div class="spacer"></div><span class="t3 small" id="opInfo"></span></div>
       <div id="opChain"><div class="empty">Loading prices…</div></div></section>

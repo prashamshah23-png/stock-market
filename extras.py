@@ -2595,11 +2595,17 @@ def set_announce(data):
     return {"ok": True, "announce": v}, 200
 
 
-def word_of_day():
+def word_of_day(lang="en"):
     import assistant
     g = assistant.GLOSSARY
     day = int(time.time() // 86400)
-    keys, text = g[(day * 7) % len(g)]
+    i = (day * 7) % len(g)
+    keys, text = g[i]
+    if lang == "hi":
+        import glossary_hi
+        if len(glossary_hi.WORDS) == len(g):
+            word, text = glossary_hi.WORDS[i]
+            return {"word": word, "text": text, "day": day}
     m = re.search(r"\*\*(.+?)\*\*", text)
     word = m.group(1) if m else (keys[0].upper() if len(keys[0]) <= 4 else keys[0].title())
     return {"word": word[:1].upper() + word[1:], "text": re.sub(r"\s*Ask me [^.]*\.?\s*$", "", text), "day": day}

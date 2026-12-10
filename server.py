@@ -2319,7 +2319,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/state":
                 return self.send_json(public_state(uid))
             if path == "/api/word":
-                return self.send_json(extras.word_of_day())
+                return self.send_json(extras.word_of_day("hi" if (qs.get("lang") or [""])[0] == "hi" else "en"))
             if path == "/api/announce":
                 return self.send_json(extras.get_announce() or {})
             if path.startswith("/api/explain/"):

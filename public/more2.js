@@ -782,9 +782,10 @@ let WOTD = null;
 async function paintWotd() {
   const el = $('#wotd'); if (!el) return;
   if (store.get('sp_wotd_x', '') === todayISO()) { el.innerHTML = ''; return; }
-  try { WOTD = WOTD || await api('/api/word'); } catch { return; }
+  const wl = store.get('sp_lang', 'en') === 'hi' ? 'hi' : 'en';
+  try { if (!WOTD || WOTD.lang !== wl) { WOTD = await api('/api/word' + (wl === 'hi' ? '?lang=hi' : '')); WOTD.lang = wl; } } catch { return; }
   if (!$('#wotd') || el.innerHTML) return;
-  const html = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  const html = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]\(((?:#|\/)[^)\s]*)\)/g, '<a href="$2">$1</a>');
   el.innerHTML = `<div class="wotd">${icon('book')}<div style="flex:1"><div class="label">Money word of the day</div><div class="w">${esc(WOTD.word)}</div><div class="d">${html(WOTD.text)}</div></div><button class="btn quiet sm icon" id="wotdX" aria-label="Hide until tomorrow">${icon('x')}</button></div>`;
   $('#wotdX').onclick = () => { store.set('sp_wotd_x', todayISO()); el.innerHTML = ''; };
 }
