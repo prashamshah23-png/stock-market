@@ -1275,3 +1275,8 @@ html[data-size="big"] #modal .box,html[data-size="big"] .modal-box{font-size:17p
 .skip-link:focus{top:12px}
 main h1[tabindex="-1"]:focus,main[tabindex="-1"]:focus,.modal[tabindex="-1"]:focus{outline:none}
 [role=button][tabindex="0"]:focus-visible,.alert[tabindex="0"]:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+
+/* Mid-size screens: the six watchlist columns didn't fit, so the last one (Signals) was cut off */
+@media (min-width:901px) and (max-width:1240px){
+  .thead,.row{grid-template-columns:minmax(110px,1fr) 92px 96px 84px 48px minmax(96px,1.2fr);gap:12px}
+}

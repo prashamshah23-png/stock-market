@@ -1004,9 +1004,9 @@ async function loadChain() {
   $('#opInfo').textContent = `${c.name} ${money(c.price)} · expires in ${c.days} day${c.days === 1 ? '' : 's'} · swings ${c.vol}% a year`;
   const atm = c.rows.reduce((b, r) => Math.abs(r.strike - c.price) < Math.abs(b.strike - c.price) ? r : b, c.rows[0]);
   box.innerHTML = `<div class="scroll-x"><table class="pp-chain"><thead><tr><th class="label r">Call price</th><th class="label"></th><th class="label c">Strike</th><th class="label"></th><th class="label r">Put price</th></tr></thead><tbody>
-    ${c.rows.map(r => `<tr class="${r === atm ? 'atm' : ''}"><td class="r num ${r.strike < c.price ? 'itm' : ''}">${money(r.call.ask)}<div class="t3 small">${money(r.call.ask * 100, 'USD', 0)} a contract</div></td>
+    ${c.rows.map(r => `<tr class="${r === atm ? 'atm' : ''}"><td class="r num ${r.strike < c.price ? 'itm' : ''}">${money(r.call.ask)}<div class="t3 small">${money(r.call.ask * 100, 'USD', 0)} ${isHi() ? 'प्रति कॉन्ट्रैक्ट' : 'a contract'}</div></td>
       <td><button class="btn sm" data-buy="call|${r.strike}">Buy call</button></td><td class="c num"><b>${money(r.strike)}</b>${r === atm ? '<div class="t3 small">near today’s price</div>' : ''}</td>
-      <td><button class="btn sm" data-buy="put|${r.strike}">Buy put</button></td><td class="r num ${r.strike > c.price ? 'itm' : ''}">${money(r.put.ask)}<div class="t3 small">${money(r.put.ask * 100, 'USD', 0)} a contract</div></td></tr>`).join('')}</tbody></table></div>
+      <td><button class="btn sm" data-buy="put|${r.strike}">Buy put</button></td><td class="r num ${r.strike > c.price ? 'itm' : ''}">${money(r.put.ask)}<div class="t3 small">${money(r.put.ask * 100, 'USD', 0)} ${isHi() ? 'प्रति कॉन्ट्रैक्ट' : 'a contract'}</div></td></tr>`).join('')}</tbody></table></div>
     <p class="t3 small" style="padding:0 16px 12px">Prices shown are what you pay per share; one contract is 100 shares. Shaded = already “in the money”.</p>`;
   $$('[data-buy]').forEach(b => b.onclick = () => { const [t, k] = b.dataset.buy.split('|'); buyOptDialog(t, +k); });
 }

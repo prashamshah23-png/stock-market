@@ -155,6 +155,14 @@ re:^(\d+) trades? this week$	इस हफ़्ते {1} ट्रेड
 re:^(\d+) open$	{1} खुले
 re:^Pretend money, real prices\. Started (.+) with (.+)\.$	नकली पैसा, असली भाव। {1} को {2} से शुरू किया।
 re:^(.+) all time$	शुरुआत से {1}
+re:^Sharp (-?[\d.]+)% drop inside an uptrend$	अपट्रेंड के बीच {1}% की तेज़ गिरावट
+re:^Deeply oversold \(RSI (\d+)\)$	बहुत ज़्यादा ओवरसोल्ड (RSI {1})
+re:^closes (.+)$	{1} पर बंद होगा
+re:^opens (.+)$	{1} पर खुलेगा
+re:^(.+) \(([+-]?[\d.]+)% today\), RSI (\d+), score ([\d.]+)$	{1} (आज {2}%), RSI {3}, स्कोर {4}
+re:^(\d+) watchers?$	{1} देखने वाले
+re:^Everyone \((\d+) people\)$	सभी ({1} लोग)
+re:^Posted an announcement for (\d+) days: (.+)$	{1} दिन के लिए घोषणा पोस्ट की: {2}
 re:^Updated (.+)$	{1} अपडेट हुआ
 re:^(.+?) ?Green means up and red means down; the stronger the colour, the bigger the move\. Tap a tile for its chart\.$	{1} हरा मतलब ऊपर, लाल मतलब नीचे; रंग जितना गहरा, चाल उतनी बड़ी। चार्ट के लिए किसी टाइल पर टैप करें।
 re:^US sectors are tracked through their sector funds \(XLK for technology, XLF for financials…\)\.$	अमेरिकी सेक्टर उनके सेक्टर फ़ंड से ट्रैक होते हैं (टेक्नोलॉजी के लिए XLK, वित्तीय के लिए XLF…)।

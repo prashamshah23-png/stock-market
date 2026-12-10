@@ -65,6 +65,8 @@ const getLang = () => { try { return localStorage.getItem('sp_lang') || 'en'; } 
 /* Hindi engine. The full word list (hi.js) is downloaded only when Hindi is chosen and merged into HI.
    Text is matched whole; text with live values in it ("Opens in 3 days") is matched by the patterns in hi.js. */
 const HAS_DEV = /[\u0900-\u097F]/, HAS_LAT = /[A-Za-z]/;
+// Already Hindi? Mostly-Devanagari text is left alone; an English sentence with a Hindi date inside still gets translated
+const isHindi = t => { const d = (t.match(/[\u0900-\u097F]/g) || []).length; return d > 0 && d >= (t.match(/[A-Za-z]/g) || []).length; };
 const normT = s => s.replace(/\s+/g, ' ').trim();
 const tidyT = s => s.replace(/ {2,}/g, ' ').replace(/ ([!?।,:)])/g, '$1').replace(/\( /g, '(').trim();
 let hiPats = null;
@@ -98,14 +100,14 @@ function hiTitle() { const t = document.title; if (t && !HAS_DEV.test(t)) { cons
 
 function translateTree(rootEl, dict, words) {
   const hi = dict === HI;
-  const skip = words ? 'script,style,.mono,.num,input,textarea,select,.nm,code,[translate=no]' : 'script,style,.mono,.num,input,textarea,.nm,.alert,[translate=no]';
+  const skip = words ? 'script,style,.mono,.num,input,textarea,select,.nm,code,[translate=no]' : 'script,style,.mono,.num,input,textarea,.nm,[translate=no]';
   const w = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement && !n.parentElement.closest(skip) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
   const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
   for (const n of nodes) {
     const raw = n.nodeValue, t = raw.trim();
     if (!t) continue;
     if (hi) {
-      if (HAS_DEV.test(t)) continue;
+      if (isHindi(t)) continue;
       const v = trHi(normT(t));
       if (v != null) n.nodeValue = raw.slice(0, raw.length - raw.trimStart().length) + v + raw.slice(raw.trimEnd().length);
       continue;

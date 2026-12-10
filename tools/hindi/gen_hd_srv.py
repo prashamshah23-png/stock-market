@@ -332,6 +332,16 @@ Advanced|एडवांस्ड
 Only your first name and your % return are shown.|सिर्फ़ आपका पहला नाम और आपका % रिटर्न दिखता है।
 Quantity|मात्रा
 limit|लिमिट
+Oversold dip in a long-term uptrend|लंबी अवधि के अपट्रेंड में ओवरसोल्ड गिरावट
+Breaking out near its 52-week high|52 हफ़्ते के ऊँचे स्तर के पास ब्रेकआउट
+Fresh golden cross (50-day over 200-day)|नया गोल्डन क्रॉस (50-दिन, 200-दिन से ऊपर)
+Near its 52-week low (high risk)|52 हफ़्ते के निचले स्तर के पास (ज़्यादा जोखिम)
+· gave|· दिए
+· took|· लिए
+· reset to|· रीसेट किया
+a browser on an unknown device|किसी अनजान डिवाइस पर एक ब्राउज़र
+Direct or a shared link|सीधे या शेयर किए गए लिंक से
+Downloaded a full backup|पूरा बैकअप डाउनलोड किया
 Size ▼|आकार ▼
 Size ▲|आकार ▲
 Steady uptrend: above its 50- and 200-day averages|स्थिर अपट्रेंड: अपने 50- और 200-दिन के औसत से ऊपर
@@ -508,6 +518,14 @@ RAW = [
     (r'^(\d+) open$', '{1} खुले'),
     (r'^Pretend money, real prices\. Started (.+) with (.+)\.$', 'नकली पैसा, असली भाव। {1} को {2} से शुरू किया।'),
     (r'^(.+) all time$', 'शुरुआत से {1}'),
+    (r'^Sharp (-?[\d.]+)% drop inside an uptrend$', 'अपट्रेंड के बीच {1}% की तेज़ गिरावट'),
+    (r'^Deeply oversold \(RSI (\d+)\)$', 'बहुत ज़्यादा ओवरसोल्ड (RSI {1})'),
+    (r'^closes (.+)$', '{1} पर बंद होगा'),
+    (r'^opens (.+)$', '{1} पर खुलेगा'),
+    (r'^(.+) \(([+-]?[\d.]+)% today\), RSI (\d+), score ([\d.]+)$', '{1} (आज {2}%), RSI {3}, स्कोर {4}'),
+    (r'^(\d+) watchers?$', '{1} देखने वाले'),
+    (r'^Everyone \((\d+) people\)$', 'सभी ({1} लोग)'),
+    (r'^Posted an announcement for (\d+) days: (.+)$', '{1} दिन के लिए घोषणा पोस्ट की: {2}'),
     (r'^Updated (.+)$', '{1} अपडेट हुआ'),
     (r'^(.+?) ?Green means up and red means down; the stronger the colour, the bigger the move\. Tap a tile for its chart\.$', '{1} हरा मतलब ऊपर, लाल मतलब नीचे; रंग जितना गहरा, चाल उतनी बड़ी। चार्ट के लिए किसी टाइल पर टैप करें।'),
     (r'^US sectors are tracked through their sector funds \(XLK for technology, XLF for financials…\)\.$', 'अमेरिकी सेक्टर उनके सेक्टर फ़ंड से ट्रैक होते हैं (टेक्नोलॉजी के लिए XLK, वित्तीय के लिए XLF…)।'),

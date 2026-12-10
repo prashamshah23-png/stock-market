@@ -326,6 +326,16 @@ Advanced|एडवांस्ड
 Only your first name and your % return are shown.|सिर्फ़ आपका पहला नाम और आपका % रिटर्न दिखता है।
 Quantity|मात्रा
 limit|लिमिट
+Oversold dip in a long-term uptrend|लंबी अवधि के अपट्रेंड में ओवरसोल्ड गिरावट
+Breaking out near its 52-week high|52 हफ़्ते के ऊँचे स्तर के पास ब्रेकआउट
+Fresh golden cross (50-day over 200-day)|नया गोल्डन क्रॉस (50-दिन, 200-दिन से ऊपर)
+Near its 52-week low (high risk)|52 हफ़्ते के निचले स्तर के पास (ज़्यादा जोखिम)
+· gave|· दिए
+· took|· लिए
+· reset to|· रीसेट किया
+a browser on an unknown device|किसी अनजान डिवाइस पर एक ब्राउज़र
+Direct or a shared link|सीधे या शेयर किए गए लिंक से
+Downloaded a full backup|पूरा बैकअप डाउनलोड किया
 Size ▼|आकार ▼
 Size ▲|आकार ▲
 Steady uptrend: above its 50- and 200-day averages|स्थिर अपट्रेंड: अपने 50- और 200-दिन के औसत से ऊपर
