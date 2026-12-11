@@ -1902,7 +1902,7 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("inde
           "/sw.js": ("sw.js", "text/javascript; charset=utf-8"), "/icon-192.png": ("icon-192.png", "image/png"),
           "/icon-512.png": ("icon-512.png", "image/png"), "/apple-touch-icon.png": ("icon-192.png", "image/png"),
           "/robots.txt": ("robots.txt", "text/plain; charset=utf-8"), "/guide-suit.webp": ("guide-suit.webp", "image/webp"),
-          "/paper": ("paper.html", "text/html; charset=utf-8"), "/paper.js": ("paper.js", "text/javascript; charset=utf-8"),
+          "/paper": ("paper.html", "text/html; charset=utf-8"), "/paper.js": ("paper.js", "text/javascript; charset=utf-8"), "/tips.js": ("tips.js", "text/javascript; charset=utf-8"),
           "/paper.css": ("paper.css", "text/css; charset=utf-8"), "/i18n.js": ("i18n.js", "text/javascript; charset=utf-8"),
           "/learn.js": ("learn.js", "text/javascript; charset=utf-8"),
           "/more.js": ("more.js", "text/javascript; charset=utf-8"), "/more2.js": ("more2.js", "text/javascript; charset=utf-8"),

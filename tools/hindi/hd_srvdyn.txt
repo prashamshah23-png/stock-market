@@ -163,6 +163,7 @@ re:^(.+) \(([+-]?[\d.]+)% today\), RSI (\d+), score ([\d.]+)$	{1} (आज {2}%),
 re:^(\d+) watchers?$	{1} देखने वाले
 re:^Everyone \((\d+) people\)$	सभी ({1} लोग)
 re:^Posted an announcement for (\d+) days: (.+)$	{1} दिन के लिए घोषणा पोस्ट की: {2}
+re:^Hi( .+)?! I can explain trading words, look up prices and show you how practice trading works\. What would you like to know\?$	नमस्ते{1}! मैं ट्रेडिंग के शब्द समझा सकता हूँ, भाव देख सकता हूँ और बता सकता हूँ कि प्रैक्टिस ट्रेडिंग कैसे काम करती है। आप क्या जानना चाहेंगे?
 re:^Updated (.+)$	{1} अपडेट हुआ
 re:^(.+?) ?Green means up and red means down; the stronger the colour, the bigger the move\. Tap a tile for its chart\.$	{1} हरा मतलब ऊपर, लाल मतलब नीचे; रंग जितना गहरा, चाल उतनी बड़ी। चार्ट के लिए किसी टाइल पर टैप करें।
 re:^US sectors are tracked through their sector funds \(XLK for technology, XLF for financials…\)\.$	अमेरिकी सेक्टर उनके सेक्टर फ़ंड से ट्रैक होते हैं (टेक्नोलॉजी के लिए XLK, वित्तीय के लिए XLF…)।

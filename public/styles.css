@@ -1280,3 +1280,7 @@ main h1[tabindex="-1"]:focus,main[tabindex="-1"]:focus,.modal[tabindex="-1"]:foc
 @media (min-width:901px) and (max-width:1240px){
   .thead,.row{grid-template-columns:minmax(110px,1fr) 92px 96px 84px 48px minmax(96px,1.2fr);gap:12px}
 }
+
+/* feature pop-ups (tips.js) */
+.tip-art>svg.i{width:44px;height:44px;padding:10px;border-radius:14px;background:var(--primary-fill);color:var(--primary);flex:none}
+body.paper .tip-art>svg.i{color:var(--paper-accent,#2ED3B0)}

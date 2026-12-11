@@ -342,6 +342,76 @@ Near its 52-week low (high risk)|52 हफ़्ते के निचले �
 a browser on an unknown device|किसी अनजान डिवाइस पर एक ब्राउज़र
 Direct or a shared link|सीधे या शेयर किए गए लिंक से
 Downloaded a full backup|पूरा बैकअप डाउनलोड किया
+Try something new|कुछ नया आज़माएँ
+New in practice trading|प्रैक्टिस ट्रेडिंग में नया
+StockPulse Paper|StockPulse पेपर
+Get told the moment a price moves|भाव हिलते ही ख़बर पाएँ
+Open any stock and set a price alert. StockPulse watches it all day and tells you on your phone, by Telegram or by email.|कोई भी स्टॉक खोलें और भाव अलर्ट लगाएँ। StockPulse दिन भर उस पर नज़र रखता है और आपको फ़ोन, Telegram या ईमेल से बताता है।
+Set an alert|अलर्ट लगाएँ
+See today’s buy ideas|आज के ख़रीद आइडिया देखें
+Ideas scores stocks on trend, momentum, news and analysts every day and shows the best-rated ones, with the reasons.|आइडिया हर दिन ट्रेंड, रफ़्तार, ख़बरों और एनालिस्टों के आधार पर स्टॉक को स्कोर देता है और सबसे अच्छी रेटिंग वाले, वजहों के साथ, दिखाता है।
+Show me the ideas|आइडिया दिखाएँ
+Compete with your friends|अपने दोस्तों से मुक़ाबला करें
+Make a private league, invite friends with a code, and see who grows their practice money the most each week.|एक निजी लीग बनाएँ, कोड से दोस्तों को बुलाएँ, और देखें कि हर हफ़्ते किसका प्रैक्टिस पैसा सबसे ज़्यादा बढ़ता है।
+Open Friends|दोस्त खोलें
+Compare stocks side by side|स्टॉक की आमने-सामने तुलना करें
+Put up to 4 stocks next to each other: price moves, how bumpy they are, valuation and dividends.|4 तक स्टॉक साथ-साथ रखें: भाव की चाल, कितने ऊबड़-खाबड़ हैं, वैल्यूएशन और डिविडेंड।
+Compare stocks|स्टॉक की तुलना करें
+Find stocks with the screener|स्क्रीनर से स्टॉक खोजें
+Filter by P/E, RSI, size, dividend and how far below the high a stock is, then sort the results.|P/E, RSI, आकार, डिविडेंड और ऊँचे स्तर से दूरी से छाँटें, फिर नतीजों को क्रम में लगाएँ।
+Open the screener|स्क्रीनर खोलें
+Never miss results day|नतीजों का दिन कभी न चूकें
+The earnings calendar shows when the companies you follow report, and can remind you the day before.|नतीजों का कैलेंडर दिखाता है कि आपकी कंपनियाँ कब नतीजे देंगी, और एक दिन पहले याद दिला सकता है।
+See the calendar|कैलेंडर देखें
+Set a money goal|पैसे का एक लक्ष्य तय करें
+Tell StockPulse what you are saving for and by when. It works out how much to put away each month.|StockPulse को बताएँ कि आप किसके लिए और कब तक बचत कर रहे हैं। यह हिसाब लगाता है कि हर महीने कितना अलग रखना है।
+Set a goal|लक्ष्य तय करें
+Try the SIP calculator|SIP कैलकुलेटर आज़माएँ
+See what a monthly SIP could grow to over 5, 10 or 20 years, and how much of it is growth.|देखें कि मासिक SIP 5, 10 या 20 साल में कितनी बढ़ सकती है, और उसमें कितनी बढ़त है।
+Open the calculator|कैलकुलेटर खोलें
+Learn investing in 10 short lessons|10 छोटे पाठों में निवेश सीखें
+From “what is a share?” to stop-losses and diversification, with quick quizzes and real-life examples.|“शेयर क्या है?” से लेकर स्टॉप-लॉस और विविधीकरण तक, छोटे क्विज़ और असल ज़िंदगी के उदाहरणों के साथ।
+Start learning|सीखना शुरू करें
+Ask the guide anything|गाइड से कुछ भी पूछें
+The “Ask me” button in the corner answers questions about stocks, prices and how to use StockPulse.|कोने का “मुझसे पूछें” बटन स्टॉक, भाव और StockPulse इस्तेमाल करने के सवालों के जवाब देता है।
+Ask a question|सवाल पूछें
+StockPulse in Hindi|हिंदी में StockPulse
+The whole site now works in Hindi too. Switch language any time in Settings.|पूरी साइट अब हिंदी में भी चलती है। सेटिंग्स में कभी भी भाषा बदलें।
+Open Settings|सेटिंग्स खोलें
+Try options with pretend money|नकली पैसे से ऑप्शंस आज़माएँ
+Buy calls and puts on US stocks and see how options really behave, without risking anything.|अमेरिकी स्टॉक पर कॉल और पुट ख़रीदें और देखें कि ऑप्शंस असल में कैसे चलते हैं, बिना कोई जोखिम।
+Try options|ऑप्शंस आज़माएँ
+Protect a trade with a stop-loss|स्टॉप-लॉस से ट्रेड बचाएँ
+A stop-loss or trailing stop sells for you automatically if the price falls too far. A bracket order adds a profit target too.|भाव बहुत गिरने पर स्टॉप-लॉस या ट्रेलिंग स्टॉप अपने-आप बेच देता है। ब्रैकेट ऑर्डर मुनाफ़े का टारगेट भी जोड़ता है।
+Place an order|ऑर्डर लगाएँ
+Enter this week’s challenge|इस हफ़्ते के चैलेंज में हिस्सा लें
+Make at least one trade this week to join. The best % return from Monday to Sunday wins.|हिस्सा लेने के लिए इस हफ़्ते कम से कम एक ट्रेड करें। सोमवार से रविवार तक सबसे अच्छा % रिटर्न जीतता है।
+See the leaderboard|लीडरबोर्ड देखें
+Start a league with friends|दोस्तों के साथ लीग शुरू करें
+Invite friends with a code and compete every week. You can even send each other practice money as gifts.|कोड से दोस्तों को बुलाएँ और हर हफ़्ते मुक़ाबला करें। आप एक-दूसरे को तोहफ़े में प्रैक्टिस पैसा भी भेज सकते हैं।
+Trade through a real crash|असली क्रैश में ट्रेड करें
+Replay lets you trade through famous market crashes day by day, at the real prices of the time.|रीप्ले आपको मशहूर बाज़ार क्रैश में दिन-ब-दिन, उस समय के असली भावों पर ट्रेड करने देता है।
+Start a replay|रीप्ले शुरू करें
+Keep a trading diary|ट्रेडिंग डायरी रखें
+Write down why you bought. Later you can check which reasons actually worked.|लिखें कि आपने क्यों ख़रीदा। बाद में देख सकते हैं कि कौन-सी वजहें सच में काम आईं।
+Open the diary|डायरी खोलें
+Get your trade review|अपने ट्रेड की समीक्षा पाएँ
+After a few closed trades, the report shows your win rate, best and worst trades, and tips to improve.|कुछ ट्रेड बंद होने के बाद रिपोर्ट आपकी जीत की दर, सबसे अच्छे और बुरे ट्रेड, और सुधार के टिप्स दिखाती है।
+See my report|मेरी रिपोर्ट देखें
+Practise with Indian stocks|भारतीय स्टॉक से अभ्यास करें
+Switch to the India account for ₹1,00,000 of practice money to trade NSE and BSE stocks.|NSE और BSE स्टॉक में ट्रेड करने के लिए ₹1,00,000 के प्रैक्टिस पैसे वाले भारत खाते पर जाएँ।
+Switch to India|भारत पर जाएँ
+Ask the guide while you trade|ट्रेड करते हुए गाइड से पूछें
+Not sure what a limit order or P/E is? The “Ask me” button in the corner explains it.|लिमिट ऑर्डर या P/E क्या है, पक्का नहीं? कोने का “मुझसे पूछें” बटन समझाता है।
+Trading words, prices and how practice trading works|ट्रेडिंग के शब्द, भाव और प्रैक्टिस ट्रेडिंग कैसे काम करती है
+What is a stop-loss?|स्टॉप-लॉस क्या है?
+What is a limit order?|लिमिट ऑर्डर क्या है?
+How do options work?|ऑप्शंस कैसे काम करते हैं?
+How does the weekly challenge work?|हफ़्ते का चैलेंज कैसे काम करता है?
+What is P/E?|P/E क्या है?
+Ask about a stock or how to trade…|किसी स्टॉक या ट्रेड करने के बारे में पूछें…
+Practice money only. Not financial advice. The guide never trades for you.|सिर्फ़ प्रैक्टिस पैसा। वित्तीय सलाह नहीं। गाइड कभी आपके लिए ट्रेड नहीं करता।
+Your question|आपका सवाल
 Size ▼|आकार ▼
 Size ▲|आकार ▲
 Steady uptrend: above its 50- and 200-day averages|स्थिर अपट्रेंड: अपने 50- और 200-दिन के औसत से ऊपर
@@ -526,6 +596,7 @@ RAW = [
     (r'^(\d+) watchers?$', '{1} देखने वाले'),
     (r'^Everyone \((\d+) people\)$', 'सभी ({1} लोग)'),
     (r'^Posted an announcement for (\d+) days: (.+)$', '{1} दिन के लिए घोषणा पोस्ट की: {2}'),
+    (r'^Hi( .+)?! I can explain trading words, look up prices and show you how practice trading works\. What would you like to know\?$', 'नमस्ते{1}! मैं ट्रेडिंग के शब्द समझा सकता हूँ, भाव देख सकता हूँ और बता सकता हूँ कि प्रैक्टिस ट्रेडिंग कैसे काम करती है। आप क्या जानना चाहेंगे?'),
     (r'^Updated (.+)$', '{1} अपडेट हुआ'),
     (r'^(.+?) ?Green means up and red means down; the stronger the colour, the bigger the move\. Tap a tile for its chart\.$', '{1} हरा मतलब ऊपर, लाल मतलब नीचे; रंग जितना गहरा, चाल उतनी बड़ी। चार्ट के लिए किसी टाइल पर टैप करें।'),
     (r'^US sectors are tracked through their sector funds \(XLK for technology, XLF for financials…\)\.$', 'अमेरिकी सेक्टर उनके सेक्टर फ़ंड से ट्रैक होते हैं (टेक्नोलॉजी के लिए XLK, वित्तीय के लिए XLF…)।'),

@@ -476,7 +476,5 @@ let promoTick = 0, installShownThisVisit = false;
 setInterval(() => {
   promoTick++;
   if (!promoReady()) return;
-  // every time the site is opened in a browser (not from the installed app), ask once to install it
-  if (!isStandalone() && !installShownThisVisit) { installShownThisVisit = true; return showInstallPromo(); }
-  if (promoAge('sp_paper_seen') > 7 * DAY && promoAge('sp_install_seen') > 40000) return showPaperPromo();
+  // the install and practice-trading pop-ups now take turns with the other feature pop-ups (tips.js), one per visit
 }, 5000);
